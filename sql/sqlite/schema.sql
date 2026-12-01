@@ -45,7 +45,8 @@ CREATE TABLE ticketsystem_ticket (
   attachment_count INTEGER(11) NOT NULL DEFAULT '0',
   merged_into INTEGER(11) NOT NULL DEFAULT '0',
   time_minutes INTEGER(11) NOT NULL DEFAULT '0',
-  billable_minutes INTEGER(11) NOT NULL DEFAULT '0'
+  billable_minutes INTEGER(11) NOT NULL DEFAULT '0',
+  project_key varchar(32) NOT NULL DEFAULT ''
 );
 
 CREATE  INDEX ticketsystem_ticket_account ON ticketsystem_ticket  ( account_key, status );
@@ -59,6 +60,8 @@ CREATE  UNIQUE INDEX ticketsystem_ticket_number ON ticketsystem_ticket  ( number
 CREATE  UNIQUE INDEX ticketsystem_ticket_object ON ticketsystem_ticket  ( contentobject_id );
 
 CREATE  INDEX ticketsystem_ticket_opener ON ticketsystem_ticket  ( opener_id );
+
+CREATE  INDEX ticketsystem_ticket_project ON ticketsystem_ticket  ( project_key, status );
 
 CREATE  INDEX ticketsystem_ticket_status ON ticketsystem_ticket  ( status, modified );
 

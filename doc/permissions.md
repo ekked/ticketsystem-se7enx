@@ -4,8 +4,8 @@
 
 | Function | Limitation | Grants |
 |---|---|---|
-| `read` | Scope: 1 Own, 2 Account, 3 All | the list and the ticket view |
-| `reply` | Scope: 1 Own, 2 Account, 3 All | posting, marking solved, reopening |
+| `read` | Scope: 1 Own, 2 Account, 3 All, 4 Project | the list and the ticket view |
+| `reply` | Scope: 1 Own, 2 Account, 3 All, 4 Project | posting, marking solved, reopening |
 | `create` | none | opening a ticket |
 | `manage` | none | staff: posts count as support posts, any status can be set |
 | `report` | none | staff: reports, the CSV export and the search, within the read scope ([reports.md](reports.md), [search.md](search.md)) |

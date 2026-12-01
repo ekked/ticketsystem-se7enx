@@ -104,7 +104,9 @@ $Scope = array(
     'values' => array(
         array( 'Name' => 'Own', 'value' => '1' ),
         array( 'Name' => 'Account', 'value' => '2' ),
-        array( 'Name' => 'All', 'value' => '3' ) ) );
+        array( 'Name' => 'All', 'value' => '3' ),
+        // 1.3: the tickets of the projects the project resolvers grant (doc/projects.md)
+        array( 'Name' => 'Project', 'value' => '4' ) ) );
 
 $FunctionList = array();
 $FunctionList['read'] = array( 'Scope' => $Scope );

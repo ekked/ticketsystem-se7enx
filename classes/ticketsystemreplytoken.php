@@ -17,7 +17,8 @@
  */
 class ticketsystemReplyToken
 {
-    const PATTERN = '/\bts\.([A-Za-z0-9]{1,16}-\d{4}-\d{1,9})\.(\d{1,10})\.([a-f0-9]{20})\b/i';
+    // 1.3: also project numbers without a year (EXP-123)
+    const PATTERN = '/\bts\.([A-Za-z0-9]{1,16}-\d{4}-\d{1,9}|[A-Za-z][A-Za-z0-9]{0,15}-\d{1,9})\.(\d{1,10})\.([a-f0-9]{20})\b/i';
     const SITE_DATA = 'ticketsystem_reply_secret';
     /** The first line of the text of every ticket mail when reply by e-mail is on: a reply's new text stands above it */
     const MARKER = '## Reply above this line ##';

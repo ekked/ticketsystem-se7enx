@@ -43,6 +43,9 @@ PHP 8.0 to 8.5, and it was cleaned up, re-documented and extended.
   ([doc/staff-opened-tickets.md](doc/staff-opened-tickets.md)).
 - **Automatic tickets** (1.2): other extensions and jobs open an internal ticket per problem, repeats are added to it
   ([doc/auto-tickets.md](doc/auto-tickets.md)).
+- **Projects** (1.3): a ticket can belong to a project that another extension knows (a project board); the project
+  numbers its tickets with its own prefix (EXP-123) and the policy limitation Scope "Project" shares them with the
+  project's people ([doc/projects.md](doc/projects.md)).
 - **Every database of the kernel** (1.1): MySQL/MariaDB, PostgreSQL, SQLite, Oracle and MongoDB, from one schema
   definition; the installer also upgrades the tables of an older release.
 - **Mobile-first views**, light and dark, with no inline CSS; inside the Katalyst customer console they use its
@@ -83,6 +86,7 @@ Then activate the extension and run the installer; see [doc/install.md](doc/inst
 | How it works: objects, index, numbers | [doc/architecture.md](doc/architecture.md) |
 | Views and forms | [doc/views.md](doc/views.md) |
 | Policies, roles and sharing | [doc/permissions.md](doc/permissions.md) |
+| Projects of tickets | [doc/projects.md](doc/projects.md) |
 | Status sets | [doc/statuses.md](doc/statuses.md) |
 | Mail | [doc/mail.md](doc/mail.md) |
 | Reply by e-mail | [doc/mail-in.md](doc/mail-in.md) |

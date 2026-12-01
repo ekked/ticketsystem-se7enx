@@ -94,6 +94,8 @@ class ticketsystemSchema
                     'merged_into' => $int,
                     'time_minutes' => $int,
                     'billable_minutes' => $int,
+                    // 1.3: the project of the ticket ('' = none)
+                    'project_key' => $varchar( 32 ),
                 ),
                 'indexes' => array(
                     'PRIMARY' => array( 'type' => 'primary', 'fields' => array( 'id' ) ),
@@ -104,6 +106,7 @@ class ticketsystemSchema
                     'ticketsystem_ticket_status' => $index( 'status', 'modified' ),
                     'ticketsystem_ticket_assignee' => $index( 'assignee_id', 'status' ),
                     'ticketsystem_ticket_escal' => $index( 'escalation', 'status' ),
+                    'ticketsystem_ticket_project' => $index( 'project_key', 'status' ),
                 ),
             ),
             'ticketsystem_counter' => array(

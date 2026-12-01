@@ -16,6 +16,7 @@ All in `settings/ticketsystem.ini`, each with a comment there. Override them in
 | CategorySettings | Categories[], Default | general ... other | identifier => label |
 | PrioritySettings | Priorities[], Default | low, medium, high, urgent; medium | identifier => label |
 | AccountSettings | Resolver | auto | `auto`, `katalyst`, `owner` ([permissions.md](permissions.md)) |
+| ProjectSettings | Resolvers[] | none | classes implementing `ticketsystemProjectResolver` ([projects.md](projects.md)) |
 | MailSettings | Sender, SenderName, ReplyTo | site.ini | the sender of the mails ([mail.md](mail.md)) |
 | | SiteURL | site.ini SiteURL | the start of the links in mails |
 | | Brand | site.ini SiteName | the name in mails |

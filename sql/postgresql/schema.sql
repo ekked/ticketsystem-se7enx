@@ -52,7 +52,8 @@ CREATE TABLE IF NOT EXISTS ticketsystem_ticket (
   attachment_count integer DEFAULT 0 NOT NULL,
   merged_into integer DEFAULT 0 NOT NULL,
   time_minutes integer DEFAULT 0 NOT NULL,
-  billable_minutes integer DEFAULT 0 NOT NULL
+  billable_minutes integer DEFAULT 0 NOT NULL,
+  project_key character varying(32) DEFAULT ''::character varying NOT NULL
 );
 
 CREATE UNIQUE INDEX ticketsystem_ticket_number ON ticketsystem_ticket USING btree ( number );
@@ -68,6 +69,8 @@ CREATE INDEX ticketsystem_ticket_status ON ticketsystem_ticket USING btree ( sta
 CREATE INDEX ticketsystem_ticket_assignee ON ticketsystem_ticket USING btree ( assignee_id, status );
 
 CREATE INDEX ticketsystem_ticket_escal ON ticketsystem_ticket USING btree ( escalation, status );
+
+CREATE INDEX ticketsystem_ticket_project ON ticketsystem_ticket USING btree ( project_key, status );
 
 ALTER TABLE ONLY ticketsystem_ticket ADD CONSTRAINT ticketsystem_ticket_pkey PRIMARY KEY ( id );
 

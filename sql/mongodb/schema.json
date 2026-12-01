@@ -75,6 +75,15 @@
                     "options": {
                         "name": "ticketsystem_ticket_escal"
                     }
+                },
+                {
+                    "keys": {
+                        "project_key": 1,
+                        "status": 1
+                    },
+                    "options": {
+                        "name": "ticketsystem_ticket_project"
+                    }
                 }
             ]
         },

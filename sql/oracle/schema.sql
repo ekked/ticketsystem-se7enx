@@ -53,6 +53,7 @@ CREATE TABLE ticketsystem_ticket (
   merged_into INTEGER DEFAULT 0 NOT NULL,
   time_minutes INTEGER DEFAULT 0 NOT NULL,
   billable_minutes INTEGER DEFAULT 0 NOT NULL,
+  project_key VARCHAR2(32),
   PRIMARY KEY ( id )
 );
 
@@ -74,6 +75,8 @@ CREATE UNIQUE INDEX ticketsystem_ticket_number ON ticketsystem_ticket ( "NUMBER"
 CREATE UNIQUE INDEX ticketsystem_ticket_object ON ticketsystem_ticket ( contentobject_id );
 
 CREATE INDEX ticketsystem_ticket_opener ON ticketsystem_ticket ( opener_id );
+
+CREATE INDEX ticketsystem_ticket_project ON ticketsystem_ticket ( project_key, status );
 
 CREATE INDEX ticketsystem_ticket_status ON ticketsystem_ticket ( status, modified );
 

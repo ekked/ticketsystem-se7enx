@@ -154,8 +154,30 @@ class ticketsystemService
             $category = $this->settings->defaultCategory();
         if ( !isset( $this->settings->priorities()[$priority] ) )
             $priority = $this->settings->defaultPriority();
+        $project = isset( $in['project_key'] ) ? ticketsystemProject::cleanKey( $in['project_key'] ) : '';
+        if ( isset( $in['project_key'] ) && trim( (string)$in['project_key'] ) !== '' && $project === '' )
+            $errors['project_key'] = 'This project is not known.';
         return array( $errors, array( 'subject' => $subject, 'body' => $body, 'category' => $category, 'priority' => $priority,
-                                      'subscription_id' => isset( $in['subscription_id'] ) ? max( 0, (int)$in['subscription_id'] ) : 0 ) );
+                                      'subscription_id' => isset( $in['subscription_id'] ) ? max( 0, (int)$in['subscription_id'] ) : 0,
+                                      'project_key' => $project ) );
+    }
+
+    /**
+     * 1.3: whether $userId may open a ticket in the project of $v, and its numbering (doc/projects.md).
+     *
+     * @return array ok (bool), numbering (array|null; null = the site's numbering), message
+     */
+    public static function projectCheck( array $v, $userId )
+    {
+        $key = isset( $v['project_key'] ) ? (string)$v['project_key'] : '';
+        if ( $key === '' )
+            return array( true, null, '' );
+        if ( !ticketsystemProject::mayCreate( $userId, $key ) )
+            return array( false, null, 'You cannot open tickets in this project.' );
+        $numbering = ticketsystemProject::numberingFor( $key );
+        if ( $numbering === null )
+            return array( false, null, 'This project cannot take tickets right now.' );
+        return array( true, $numbering, '' );
     }
 
     public function validateReply( $body )
@@ -205,6 +227,9 @@ class ticketsystemService
             return self::fail( 'Please check the form.', $errors );
         $user = $this->access->user();
         $uid = $this->access->userId();
+        list( $projectOk, , $projectWhy ) = self::projectCheck( $v, $uid );
+        if ( !$projectOk )
+            return self::fail( $projectWhy, array( 'project_key' => $projectWhy ) );
         $limit = $this->settings->limit( 'MaxOpenPerHour', 10 );
         if ( $limit > 0 && ticketsystemTicket::countOpenedSince( $uid, time() - 3600 ) >= $limit )
             return self::fail( 'You opened many tickets in the last hour. Please add to an open ticket, or try again later.' );
@@ -244,10 +269,15 @@ class ticketsystemService
         if ( !$have )
             return self::fail( 'Tickets cannot be stored right now. Please contact us another way.' );
 
+        // 1.3: a project ticket takes its number from the project's counter (checked by the caller: projectCheck())
+        $project = isset( $v['project_key'] ) ? ticketsystemProject::cleanKey( $v['project_key'] ) : '';
+        $numbering = $project !== '' ? ticketsystemProject::numberingFor( $project ) : null;
+        if ( $project !== '' && $numbering === null )
+            return self::fail( 'This project cannot take tickets right now.' );
         $db = eZDB::instance();
-        ticketsystemNumber::prepareTake( $this->settings );
+        ticketsystemNumber::prepareTake( $this->settings, null, $numbering );
         $db->begin();
-        list( $number, $prefix, $year, $seq ) = ticketsystemNumber::take( $this->settings );
+        list( $number, $prefix, $year, $seq ) = ticketsystemNumber::take( $this->settings, null, $numbering );
         $attributes = array( 'name' => $v['subject'], 'description' => ticketsystemText::toXml( $v['body'] ) );
         if ( isset( $have['ticket_number'] ) )
             $attributes['ticket_number'] = $number;
@@ -283,7 +313,8 @@ class ticketsystemService
             'last_post_staff' => !empty( $o['staff_post'] ) && $creatorId !== $openerId ? 1 : 0, 'created' => $now, 'modified' => $now,
             'resolved' => 0, 'closed' => 0, 'source' => $source,
             'external_id' => isset( $o['external_id'] ) ? mb_substr( (string)$o['external_id'], 0, 64 ) : '',
-            'sla_level' => (string)$level['level'], 'response_due' => $responseDue, 'resolve_due' => $resolveDue ) );
+            'sla_level' => (string)$level['level'], 'response_due' => $responseDue, 'resolve_due' => $resolveDue,
+            'project_key' => $project ) );
         $ticket->store();
         self::subscribe( (int)$object->attribute( 'main_node_id' ), $openerId );
         if ( $creatorId !== $openerId )
@@ -366,6 +397,12 @@ class ticketsystemService
         list( $customer, $accountKey, $why ) = $this->customerFor( isset( $in['user'] ) ? $in['user'] : '', isset( $in['customer'] ) ? (int)$in['customer'] : 0 );
         if ( !$customer )
             $errors['customer'] = $why;
+        if ( !$errors )
+        {
+            list( $projectOk, , $projectWhy ) = self::projectCheck( $v, $this->access->userId() );
+            if ( !$projectOk )
+                $errors['project_key'] = $projectWhy;
+        }
         if ( $errors )
             return self::fail( 'Please check the form.', $errors );
         if ( $v['subscription_id'] && !( preg_match( '/^katalyst:(\d+)$/', $accountKey, $m ) && class_exists( 'expKatalystAccessService' )

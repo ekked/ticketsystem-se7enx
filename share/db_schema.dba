@@ -305,6 +305,13 @@ $schema = array (
         'not_null' => '1',
         'default' => 0,
       ),
+      'project_key' => 
+      array (
+        'length' => 32,
+        'type' => 'varchar',
+        'not_null' => '1',
+        'default' => '',
+      ),
     ),
     'indexes' => 
     array (
@@ -373,6 +380,15 @@ $schema = array (
         'fields' => 
         array (
           0 => 'escalation',
+          1 => 'status',
+        ),
+      ),
+      'ticketsystem_ticket_project' => 
+      array (
+        'type' => 'non-unique',
+        'fields' => 
+        array (
+          0 => 'project_key',
           1 => 'status',
         ),
       ),

@@ -46,6 +46,7 @@ CREATE TABLE ticketsystem_ticket (
   merged_into int(11) NOT NULL DEFAULT '0',
   time_minutes int(11) NOT NULL DEFAULT '0',
   billable_minutes int(11) NOT NULL DEFAULT '0',
+  project_key varchar(32) NOT NULL DEFAULT '',
   PRIMARY KEY ( id ),
   UNIQUE KEY ticketsystem_ticket_number ( number ),
   UNIQUE KEY ticketsystem_ticket_object ( contentobject_id ),
@@ -53,7 +54,8 @@ CREATE TABLE ticketsystem_ticket (
   KEY ticketsystem_ticket_opener ( opener_id ),
   KEY ticketsystem_ticket_status ( status, modified ),
   KEY ticketsystem_ticket_assignee ( assignee_id, status ),
-  KEY ticketsystem_ticket_escal ( escalation, status )
+  KEY ticketsystem_ticket_escal ( escalation, status ),
+  KEY ticketsystem_ticket_project ( project_key, status )
 ) ENGINE=InnoDB;
 
 CREATE TABLE ticketsystem_counter (

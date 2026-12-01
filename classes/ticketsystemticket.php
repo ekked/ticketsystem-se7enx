@@ -63,6 +63,8 @@ class ticketsystemTicket extends eZPersistentObject
                 'merged_into' => $int( 'MergedInto' ),
                 'time_minutes' => $int( 'TimeMinutes' ),
                 'billable_minutes' => $int( 'BillableMinutes' ),
+                // 1.3: the project of the ticket ('' = none; doc/projects.md)
+                'project_key' => $str( 'ProjectKey' ),
             ),
             'keys' => array( 'id' ),
             'increment_key' => 'id',

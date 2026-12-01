@@ -21,6 +21,11 @@ class ticketsystemAccess
     const OWN = 1;
     const ACCOUNT = 2;
     const ALL = 3;
+    /**
+     * 1.3: Scope "Project" (doc/projects.md): the tickets of the projects the resolvers grant the user. It is not a
+     * step on the Own < Account < All scale, so scopeOf() never counts it; projectScopeOf() and projectKeys() do.
+     */
+    const PROJECT = 4;
 
     /** @var eZUser */
     protected $user;
@@ -73,9 +78,46 @@ class ticketsystemAccess
             if ( !isset( $limits['Scope'] ) )
                 return self::ALL;
             foreach ( (array)$limits['Scope'] as $v )
-                $best = max( $best, min( self::ALL, max( 0, (int)$v ) ) );
+            {
+                // only Own, Account and All are steps of the scale; Project (4) and unknown values grant nothing here
+                $v = (int)$v;
+                if ( $v >= self::OWN && $v <= self::ALL )
+                    $best = max( $best, $v );
+            }
         }
         return $best;
+    }
+
+    /**
+     * 1.3: whether a policy result grants Scope "Project" (pure). 'yes' (no limitation) is All already, so it does
+     * not count here.
+     *
+     * @param array $result eZUser::hasAccessTo()
+     */
+    public static function projectScopeOf( array $result )
+    {
+        if ( !isset( $result['accessWord'] ) || $result['accessWord'] !== 'limited' )
+            return false;
+        foreach ( isset( $result['policies'] ) ? (array)$result['policies'] : array() as $limits )
+            if ( isset( $limits['Scope'] ) && in_array( (string)self::PROJECT, array_map( 'strval', (array)$limits['Scope'] ), true ) )
+                return true;
+        return false;
+    }
+
+    /**
+     * 1.3: the project keys whose tickets this user reaches with read or reply: the resolvers' projects, when a
+     * policy of the function has Scope "Project"; none otherwise.
+     *
+     * @return string[]
+     */
+    public function projectKeys( $function )
+    {
+        $function = $function === 'reply' ? 'reply' : 'read';
+        $id = 'projects:' . $function;
+        if ( !isset( $this->cache[$id] ) )
+            $this->cache[$id] = $this->isSignedIn() && self::projectScopeOf( $this->user->hasAccessTo( 'ticketsystem', $function ) )
+                ? ticketsystemProject::keysFor( $this->userId(), $function ) : array();
+        return $this->cache[$id];
     }
 
     /** The scope of read or reply for this user. */
@@ -137,10 +179,17 @@ class ticketsystemAccess
         return $this->cache['canned'];
     }
 
-    /** Whether a scope reaches a ticket (pure). */
-    public static function reaches( $scope, array $ticket, $userId, array $accountKeys )
+    /**
+     * Whether a scope reaches a ticket (pure).
+     *
+     * @param string[] $projectKeys 1.3: the projects the user reaches by Scope "Project" (projectKeys())
+     */
+    public static function reaches( $scope, array $ticket, $userId, array $accountKeys, array $projectKeys = array() )
     {
         if ( $scope >= self::ALL )
+            return true;
+        $project = isset( $ticket['project_key'] ) ? (string)$ticket['project_key'] : '';
+        if ( $project !== '' && in_array( $project, $projectKeys, true ) )
             return true;
         if ( $scope <= 0 )
             return false;
@@ -152,17 +201,18 @@ class ticketsystemAccess
     /** The values of a ticket the scope check needs. */
     protected static function facts( ticketsystemTicket $t )
     {
-        return array( 'opener_id' => (int)$t->attribute( 'opener_id' ), 'account_key' => (string)$t->attribute( 'account_key' ) );
+        return array( 'opener_id' => (int)$t->attribute( 'opener_id' ), 'account_key' => (string)$t->attribute( 'account_key' ),
+                      'project_key' => $t->hasAttribute( 'project_key' ) ? (string)$t->attribute( 'project_key' ) : '' );
     }
 
     public function canRead( ticketsystemTicket $t )
     {
-        return self::reaches( $this->scope( 'read' ), self::facts( $t ), $this->userId(), $this->keys() );
+        return self::reaches( $this->scope( 'read' ), self::facts( $t ), $this->userId(), $this->keys(), $this->projectKeys( 'read' ) );
     }
 
     public function canReply( ticketsystemTicket $t )
     {
-        return $this->canRead( $t ) && self::reaches( $this->scope( 'reply' ), self::facts( $t ), $this->userId(), $this->keys() );
+        return $this->canRead( $t ) && self::reaches( $this->scope( 'reply' ), self::facts( $t ), $this->userId(), $this->keys(), $this->projectKeys( 'reply' ) );
     }
 
     public function keys()
@@ -180,19 +230,41 @@ class ticketsystemAccess
     public function listConditions( array $statuses = array() )
     {
         $scope = $this->scope( 'read' );
-        if ( $scope <= 0 )
+        $projects = $scope >= self::ALL ? array() : $this->projectKeys( 'read' );
+        if ( $scope <= 0 && !$projects )
             return null;
         $db = eZDB::instance();
+        $quote = function ( $s ) use ( $db ) { return "'" . $db->escapeString( (string)$s ) . "'"; };
         $parts = array();
-        if ( $scope < self::ALL )
-        {
-            $or = array( 'opener_id=' . $this->userId() );
-            if ( $scope >= self::ACCOUNT && $this->keys() )
-                $or[] = 'account_key IN (' . implode( ',', array_map( function ( $k ) use ( $db ) { return "'" . $db->escapeString( $k ) . "'"; }, $this->keys() ) ) . ')';
-            $parts[] = '(' . implode( ' OR ', $or ) . ')';
-        }
+        $reach = self::reachCondition( $scope, $this->userId(), $scope >= self::ACCOUNT ? $this->keys() : array(), $projects, $quote );
+        if ( $reach !== '' )
+            $parts[] = $reach;
         if ( $statuses )
-            $parts[] = 'status IN (' . implode( ',', array_map( function ( $s ) use ( $db ) { return "'" . $db->escapeString( (string)$s ) . "'"; }, $statuses ) ) . ')';
+            $parts[] = 'status IN (' . implode( ',', array_map( $quote, $statuses ) ) . ')';
         return $parts ? implode( ' AND ', $parts ) : '1=1';
+    }
+
+    /**
+     * The SQL condition of the tickets a scope reaches (pure): '' for All, else an OR of the opener, the account keys
+     * (Account) and the project keys (Project), every value cast or quoted by $quote.
+     *
+     * @param int $scope 0, OWN, ACCOUNT or ALL
+     * @param callable $quote string => quoted SQL literal
+     * @return string
+     */
+    public static function reachCondition( $scope, $userId, array $accountKeys, array $projectKeys, callable $quote )
+    {
+        if ( $scope >= self::ALL )
+            return '';
+        $or = array();
+        if ( $scope > 0 )
+        {
+            $or[] = 'opener_id=' . (int)$userId;
+            if ( $scope >= self::ACCOUNT && $accountKeys )
+                $or[] = 'account_key IN (' . implode( ',', array_map( $quote, $accountKeys ) ) . ')';
+        }
+        if ( $projectKeys )
+            $or[] = 'project_key IN (' . implode( ',', array_map( $quote, $projectKeys ) ) . ')';
+        return $or ? '(' . implode( ' OR ', $or ) . ')' : '1=0';
     }
 }

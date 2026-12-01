@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.3.0 (2026-11-30)
+
+Projects of tickets. Run `bin/php/install.php` after updating: it adds the column `ticketsystem_ticket.project_key`
+(default `''`) and its index `ticketsystem_ticket_project` on every database (MySQL/MariaDB, PostgreSQL, SQLite,
+Oracle and MongoDB). Existing tickets keep the project `''`; without a project resolver nothing changes.
+
+- Added: Projects of tickets ([doc/projects.md](doc/projects.md)): the column `ticketsystem_ticket.project_key` and
+  its index, project resolvers (`ticketsystemProjectResolver`, `[ProjectSettings] Resolvers[]`), numbers per project
+  with the project's prefix and an optional yearless counter (EXP-123), the policy limitation Scope 4 "Project" for
+  `read` and `reply`, and `project_key` in `open()` and `openFor()`.
+- Updated: The policy limitation Scope counts only 1 Own, 2 Account and 3 All on its scale; an unknown value above 3
+  no longer counts as All.
+- Updated: The ticket lookup and reply-by-e-mail references accept project numbers without a year (EXP-123); the
+  search finds them as a number or as words of a subject.
+
 ## 1.1.1 (2026-11-25)
 
 Merge and split, followers and CC, time tracking, tickets for customers, automatic tickets. Run `bin/php/install.php`

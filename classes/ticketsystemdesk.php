@@ -22,6 +22,8 @@ class ticketsystemDesk
 
     /** A ticket number as ticketsystem writes it (%prefix-%year-%seq). */
     const NUMBER_PATTERN = '/^[A-Za-z0-9]{1,16}-[0-9]{4}-[0-9]{1,10}$/D';
+    /** 1.3: a project ticket number without a year (%prefix-%seq, e.g. EXP-123; doc/projects.md) */
+    const PROJECT_NUMBER_PATTERN = '/^[A-Za-z][A-Za-z0-9]{0,15}-[0-9]{1,10}$/D';
 
     /** @var ticketsystemAccess */
     protected $access;
@@ -179,6 +181,9 @@ class ticketsystemDesk
             $q = trim( (string)$filter['q'] );
             if ( preg_match( self::NUMBER_PATTERN, $q ) )
                 $parts[] = 'number = ' . $quote( strtoupper( $q ) );
+            else if ( preg_match( self::PROJECT_NUMBER_PATTERN, $q ) && ( $like = self::likePattern( $q ) ) !== '' )
+                // EXP-12 may be a project ticket number or words of a subject ("php-8"): either
+                $parts[] = '( number = ' . $quote( strtoupper( $q ) ) . ' OR LOWER(subject) LIKE ' . $quote( $like ) . ' )';
             else if ( ( $like = self::likePattern( $q ) ) !== '' )
                 $parts[] = 'LOWER(subject) LIKE ' . $quote( $like );
         }
@@ -372,7 +377,8 @@ class ticketsystemDesk
     {
         $number = trim( (string)$number );
         $t = ctype_digit( $number ) ? ticketsystemTicket::fetch( (int)$number )
-           : ( preg_match( self::NUMBER_PATTERN, $number ) ? ticketsystemTicket::fetchByNumber( $number ) : null );
+           : ( preg_match( self::NUMBER_PATTERN, $number ) || preg_match( self::PROJECT_NUMBER_PATTERN, $number )
+               ? ticketsystemTicket::fetchByNumber( $number ) : null );
         return $t && $this->access->canRead( $t ) ? $t : null;
     }
 }

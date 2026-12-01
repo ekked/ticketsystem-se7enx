@@ -57,11 +57,33 @@ class ticketsystemNumber
         ticketsystemSchema::tryQuery( $db, "INSERT INTO ticketsystem_counter ( prefix, year, last_value ) VALUES ( '$p', $y, $start )" );
     }
 
-    /** prepare() for the counter take() will use. */
-    public static function prepareTake( ?ticketsystemSettings $settings = null, $time = null )
+    /**
+     * prepare() for the counter take() will use.
+     *
+     * @param array|null $numbering 1.3: a project's numbering (ticketsystemProject::numberingFor()), null = the settings
+     */
+    public static function prepareTake( ?ticketsystemSettings $settings = null, $time = null, ?array $numbering = null )
     {
-        $settings = $settings ?: ticketsystemSettings::instance();
-        self::prepare( self::cleanPrefix( $settings->value( 'NumberSettings', 'Prefix', 'TS' ) ), (int)date( 'Y', $time === null ? time() : (int)$time ) );
+        list( $prefix, $year ) = self::counterOf( $settings ?: ticketsystemSettings::instance(), $time, $numbering );
+        self::prepare( $prefix, $year );
+    }
+
+    /**
+     * The counter (prefix, year) and the format and digits of a new number (pure but for the settings): the site's
+     * [NumberSettings], or a project's numbering. A yearless numbering counts in year 0, one counter for all years.
+     *
+     * @return array prefix, year, format, digits
+     */
+    public static function counterOf( ticketsystemSettings $settings, $time = null, ?array $numbering = null )
+    {
+        $year = (int)date( 'Y', $time === null ? time() : (int)$time );
+        if ( $numbering !== null && isset( $numbering['prefix'] ) )
+            return array( self::cleanPrefix( $numbering['prefix'] ), !empty( $numbering['yearless'] ) ? 0 : $year,
+                          isset( $numbering['format'] ) ? (string)$numbering['format'] : '%prefix-%seq',
+                          isset( $numbering['digits'] ) ? (int)$numbering['digits'] : 1 );
+        return array( self::cleanPrefix( $settings->value( 'NumberSettings', 'Prefix', 'TS' ) ), $year,
+                      (string)$settings->value( 'NumberSettings', 'Format', '%prefix-%year-%seq' ),
+                      (int)$settings->value( 'NumberSettings', 'Digits', 5 ) );
     }
 
     /**
@@ -132,13 +154,10 @@ class ticketsystemNumber
     /**
      * The next number from the settings: array( number, prefix, year, seq ).
      */
-    public static function take( ?ticketsystemSettings $settings = null, $time = null )
+    public static function take( ?ticketsystemSettings $settings = null, $time = null, ?array $numbering = null )
     {
-        $settings = $settings ?: ticketsystemSettings::instance();
-        $prefix = self::cleanPrefix( $settings->value( 'NumberSettings', 'Prefix', 'TS' ) );
-        $year = (int)date( 'Y', $time === null ? time() : (int)$time );
+        list( $prefix, $year, $format, $digits ) = self::counterOf( $settings ?: ticketsystemSettings::instance(), $time, $numbering );
         $seq = self::next( $prefix, $year );
-        return array( self::format( $settings->value( 'NumberSettings', 'Format', '%prefix-%year-%seq' ), $prefix, $year, $seq,
-                                    (int)$settings->value( 'NumberSettings', 'Digits', 5 ) ), $prefix, $year, $seq );
+        return array( self::format( $format, $prefix, $year, $seq, $digits ), $prefix, $year, $seq );
     }
 }
