@@ -221,23 +221,29 @@ class ticketsystemTime
     }
 
     /**
-     * Records time on a ticket (staff only; the caller checked the reader). $billable null = the default of the ticket.
+     * Records time on a ticket (staff only; the caller checked the reader). $billable null = the default of the ticket
+     * and activity. $activity null or '' = the default activity of the ticket's queue.
      *
+     * @throws InvalidArgumentException when the activity is not one that can be chosen; nothing is recorded then
      * @return ticketsystemTimeEntry|null null for 0 minutes
      */
-    public function record( ticketsystemTicket $t, $userId, $minutes, $billable = null, $postId = 0, $noteId = 0, $remark = '', $workDate = null )
+    public function record( ticketsystemTicket $t, $userId, $minutes, $billable = null, $postId = 0, $noteId = 0, $remark = '', $workDate = null, $activity = null )
     {
         $minutes = (int)$minutes;
         if ( $minutes <= 0 )
             return null;
+        list( $error, $activity ) = $this->checkActivity( $activity, (string)$t->attribute( 'category' ) );
+        if ( $error !== '' )
+            throw new InvalidArgumentException( $error );
         $covered = $this->coveredBy( (string)$t->attribute( 'account_key' ), (int)$t->attribute( 'subscription_id' ), (string)$t->attribute( 'sla_level' ) );
         if ( $billable === null )
-            $billable = $this->defaultBillable( $t );
+            $billable = $this->defaultBillable( $t, $activity );
         $e = ticketsystemTimeEntry::make( array(
             'ticket_id' => (int)$t->attribute( 'id' ), 'post_id' => (int)$postId, 'note_id' => (int)$noteId, 'user_id' => (int)$userId,
             'minutes' => $minutes, 'billable' => $billable ? 1 : 0, 'covered' => $covered,
             'work_date' => $workDate === null ? time() : (int)$workDate, 'remark' => mb_substr( trim( (string)$remark ), 0, 255 ),
-            'account_key' => (string)$t->attribute( 'account_key' ), 'created' => time(), 'billed' => 0, 'billing_ref' => '' ) );
+            'account_key' => (string)$t->attribute( 'account_key' ), 'created' => time(), 'billed' => 0, 'billing_ref' => '',
+            'activity' => $activity ) );
         $e->store();
         self::resum( $t );
         ticketsystemService::event( $t, (int)$userId, 'time', '', $minutes . ( $billable ? ' billable' : '' ) );
@@ -298,7 +304,8 @@ class ticketsystemTime
                       'remark' => (string)$e->attribute( 'remark' ), 'post_id' => (int)$e->attribute( 'post_id' ),
                       'note_id' => (int)$e->attribute( 'note_id' ), 'account_key' => (string)$e->attribute( 'account_key' ),
                       'account_label' => ticketsystemAccount::label( (string)$e->attribute( 'account_key' ) ),
-                      'billed' => (int)$e->attribute( 'billed' ), 'billing_ref' => (string)$e->attribute( 'billing_ref' ) );
+                      'billed' => (int)$e->attribute( 'billed' ), 'billing_ref' => (string)$e->attribute( 'billing_ref' ),
+                      'activity' => (string)$e->attribute( 'activity' ), 'activity_name' => $this->activityName( (string)$e->attribute( 'activity' ) ) );
     }
 
     /**

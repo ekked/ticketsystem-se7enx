@@ -42,4 +42,104 @@ class ticketsystemTimeActivityDatabaseTest extends ticketsystemDatabaseTestCase
         $this->assertTrue( $again->ok, implode( "\n", $again->lines ) );
         $this->assertStringNotContainsString( 'add column', implode( "\n", $again->lines ) );
     }
+
+    /** A time service with activities configured (open tickets first: the fixed settings carry no queues); $over replaces keys of [TimeSettings]. */
+    private function timeService( array $over = array() ): ticketsystemTime
+    {
+        $time = array( 'Enabled' => 'enabled',
+            'Activities' => array( 'development' => 'Development', 'support' => 'Support', 'meeting' => 'Meeting' ),
+            'InactiveActivities' => array(), 'DefaultActivity' => 'support', 'QueueActivities' => array( 'technical' => 'development' ),
+            'ActivityBillable' => array( 'meeting' => 'never' ), 'DefaultBillable' => 'uncovered', 'CoveredLevels' => array() );
+        $settings = new ticketsystemSettings( array( 'TimeSettings' => $over + $time ) );
+        ticketsystemSettings::setInstance( $settings );
+        return new ticketsystemTime( $settings );
+    }
+
+    private function ticketIn( string $category ): ticketsystemTicket
+    {
+        return $this->openTicket( $this->admin(), array( 'category' => $category ) );
+    }
+
+    public function testPositionalCallTakesTheQueueDefault()
+    {
+        $t = $this->ticketIn( 'technical' );
+        $time = $this->timeService();
+        $e = $time->record( $t, 14, 30, null, 0, 0, 'call' );
+        $this->assertSame( 'development', $e->attribute( 'activity' ) );
+        $this->assertSame( 1, (int)$e->attribute( 'billable' ) );
+    }
+
+    public function testExplicitActivityIsStored()
+    {
+        $t = $this->ticketIn( 'billing' );
+        $time = $this->timeService();
+        $e = $time->record( $t, 14, 15, null, 0, 0, '', null, 'development' );
+        $this->assertSame( 'development', $e->attribute( 'activity' ) );
+        $this->assertSame( 'development', $time->entries( $t )[0]['activity'] );
+        $this->assertSame( 'Development', $time->entries( $t )[0]['activity_name'] );
+    }
+
+    public function testSwitchedOffActivityIsRefused()
+    {
+        $t = $this->ticketIn( 'billing' );
+        $time = $this->timeService( array( 'InactiveActivities' => array( 'meeting' ) ) );
+        $this->expectException( InvalidArgumentException::class );
+        $this->expectExceptionMessage( 'This activity cannot be chosen.' );
+        $time->record( $t, 14, 15, null, 0, 0, '', null, 'meeting' );
+    }
+
+    public function testRefusedActivityRecordsNothing()
+    {
+        $t = $this->ticketIn( 'billing' );
+        $time = $this->timeService( array( 'InactiveActivities' => array( 'meeting' ) ) );
+        $time->record( $t, 14, 20, null );
+        try
+        {
+            $time->record( $t, 14, 15, null, 0, 0, '', null, 'meeting' );
+            $this->fail( 'the switched-off activity was accepted' );
+        }
+        catch ( InvalidArgumentException $e )
+        {
+        }
+        $this->assertSame( 1, ticketsystemTimeEntry::countBy( array( 'ticket_id' => (int)$t->attribute( 'id' ) ) ) );
+        $this->assertSame( 20, (int)$t->attribute( 'time_minutes' ) );
+    }
+
+    public function testMeetingIsNotBillableByDefault()
+    {
+        $t = $this->ticketIn( 'billing' );
+        $time = $this->timeService();
+        $e = $time->record( $t, 14, 60, null, 0, 0, '', null, 'meeting' );
+        $this->assertSame( 0, (int)$e->attribute( 'billable' ) );
+        $e = $time->record( $t, 14, 60, true, 0, 0, '', null, 'meeting' );
+        $this->assertSame( 1, (int)$e->attribute( 'billable' ) );
+    }
+
+    public function testSwitchedOffActivityKeepsItsNameInTheList()
+    {
+        $t = $this->ticketIn( 'billing' );
+        $this->timeService()->record( $t, 14, 30, null, 0, 0, '', null, 'meeting' );
+        $off = $this->timeService( array( 'InactiveActivities' => array( 'meeting' ) ) );
+        $row = $off->entries( $t )[0];
+        $this->assertSame( 'meeting', $row['activity'] );
+        $this->assertSame( 'Meeting', $row['activity_name'] );
+    }
+
+    public function testRemovedActivityShowsItsIdentifier()
+    {
+        $t = $this->ticketIn( 'billing' );
+        $this->timeService()->record( $t, 14, 30, null, 0, 0, '', null, 'meeting' );
+        $gone = $this->timeService( array( 'Activities' => array( 'development' => 'Development' ) ) );
+        $this->assertSame( 'meeting', $gone->entries( $t )[0]['activity_name'] );
+    }
+
+    public function testNoActivitiesConfiguredRecordsNone()
+    {
+        $t = $this->ticketIn( 'billing' );
+        $time = $this->timeService( array( 'Activities' => array(), 'QueueActivities' => array(), 'DefaultActivity' => '' ) );
+        $e = $time->record( $t, 14, 10, null );
+        $this->assertSame( '', $e->attribute( 'activity' ) );
+        $this->expectException( InvalidArgumentException::class );
+        $time->record( $t, 14, 10, null, 0, 0, '', null, 'support' );
+    }
 }
