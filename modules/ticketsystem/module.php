@@ -121,6 +121,8 @@ $FunctionList['canned'] = array( 'CannedScope' => array(
     'values' => array(
         array( 'Name' => 'Personal', 'value' => '1' ),
         array( 'Name' => 'Shared', 'value' => '2' ) ) ) );
+// create, change, retire and delete custom field definitions
+$FunctionList['fields'] = array();
 // the functions of ticketsystem 1.x, kept for the roles that use them
 $FunctionList['use'] = array();
 $FunctionList['deligate'] = array();
