@@ -242,4 +242,36 @@ class ticketsystemAdmin4TemplatesTest extends TestCase
         foreach ( $files as $tpl )
             $this->assertDoesNotMatchRegularExpression( '/\bfa-(?:solid|regular|brands|[a-z0-9-]+)\b/', file_get_contents( $tpl ), basename( $tpl ) );
     }
+
+    /** Two templates of the classic content-edit frame predate the guard and still carry an inline handler. */
+    private const LEGACY_INLINE = array( 'design/standard/override/templates/edit_ticket.tpl', 'design/standard/templates/ticketsystem/ticketsystem.tpl' );
+
+    public function testNoJqueryAndNoInlineScriptOrStyle()
+    {
+        $root = dirname( __DIR__ );
+        $js = glob( "$root/design/*/javascript/*.js" );
+        $this->assertNotEmpty( $js );
+        foreach ( $js as $file )
+            $this->assertDoesNotMatchRegularExpression( '/jquery|\$\(|\$\./i', file_get_contents( $file ), basename( $file ) );
+
+        $tpl = array();
+        foreach ( new RecursiveIteratorIterator( new RecursiveDirectoryIterator( "$root/design", FilesystemIterator::SKIP_DOTS ) ) as $f )
+            if ( $f->getExtension() === 'tpl' )
+                $tpl[] = $f->getPathname();
+        $this->assertNotEmpty( $tpl );
+        $checked = 0;
+        foreach ( $tpl as $file )
+        {
+            $rel = substr( $file, strlen( $root ) + 1 );
+            $src = preg_replace( '/\{\*.*?\*\}/s', '', file_get_contents( $file ) );
+            $this->assertDoesNotMatchRegularExpression( '/jquery|\$\(|\$\./i', $src, $rel );
+            if ( in_array( $rel, self::LEGACY_INLINE, true ) )
+                continue;
+            $checked++;
+            $this->assertDoesNotMatchRegularExpression( '/\son[a-z]+\s*=|<style\b|<script\b(?![^>]*\ssrc=)|\sstyle\s*=/i', $src, $rel );
+        }
+        $this->assertGreaterThan( 45, $checked );
+        foreach ( self::LEGACY_INLINE as $rel )
+            $this->assertFileExists( "$root/$rel" );
+    }
 }
