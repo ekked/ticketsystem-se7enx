@@ -228,7 +228,18 @@ class ticketsystemAdmin4TemplatesTest extends TestCase
             foreach ( $u[1] as $name )
                 $used[$name] = basename( $tpl );
         }
+        $this->assertNotEmpty( $used, 'the customer templates use icons' );
         foreach ( $used as $name => $tpl )
             $this->assertContains( $name, $rules, "ts-bi-$name in $tpl has no rule" );
+        foreach ( $rules as $name )
+            $this->assertArrayHasKey( $name, $used, "ts-bi-$name is shipped but no template uses it" );
+    }
+
+    public function testNoFontAwesomeInCustomerTemplates()
+    {
+        $files = glob( __DIR__ . '/../design/standard/{templates,override/templates}/{,*/,*/*/,*/*/*/}*.tpl', GLOB_BRACE );
+        $this->assertNotEmpty( $files );
+        foreach ( $files as $tpl )
+            $this->assertDoesNotMatchRegularExpression( '/\bfa-(?:solid|regular|brands|[a-z0-9-]+)\b/', file_get_contents( $tpl ), basename( $tpl ) );
     }
 }
