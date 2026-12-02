@@ -140,6 +140,21 @@ abstract class ticketsystemDatabaseTestCase extends ezpDatabaseTestCase
         return $r['ticket'];
     }
 
+    /** Stores a custom field definition with defaults for what $in leaves out and drops the request cache. */
+    protected function makeField( array $in ): ticketsystemField
+    {
+        $in += array( 'field_type' => 'text', 'categories' => '', 'options' => '{}', 'required' => 0, 'staff_only' => 0,
+                      'searchable' => 0, 'retired' => 0, 'position' => 0, 'description' => '', 'created' => time(), 'modified' => time() );
+        if ( !isset( $in['name'] ) )
+            $in['name'] = $in['identifier'];
+        if ( is_array( $in['options'] ) )
+            $in['options'] = json_encode( $in['options'] );
+        $field = ticketsystemField::make( $in );
+        $field->store();
+        ticketsystemField::forget();
+        return $field;
+    }
+
     /** Sets a ticketsystem.ini value for this test; the first old value is restored in tearDown(). */
     protected function setIni( string $block, string $name, $value ): void
     {
