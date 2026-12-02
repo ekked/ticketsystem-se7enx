@@ -124,12 +124,54 @@ class ticketsystemFields
     }
 
     /**
+     * The ids of the tickets whose text in a searchable text or long text field matches a LIKE pattern. Retired fields
+     * and, for a reader who is not staff, staff-only fields are left out. Long text is matched in its first 255 characters.
+     *
+     * @param string $like a pattern of ticketsystemDesk::likePattern()
+     * @return array ticket id => true, the newest first, at most $max
+     */
+    public function textMatches( $like, $max )
+    {
+        $staff = $this->access->isStaff();
+        $ids = array();
+        foreach ( ticketsystemField::all() as $f )
+        {
+            if ( !(int)$f->attribute( 'searchable' ) || ( !$staff && (int)$f->attribute( 'staff_only' ) ) )
+                continue;
+            if ( $f->attribute( 'field_type' ) === 'text' || $f->attribute( 'field_type' ) === 'textarea' )
+                $ids[] = (int)$f->attribute( 'id' );
+        }
+        if ( !$ids || (string)$like === '' )
+            return array();
+        $rows = eZDB::instance()->arrayQuery( 'SELECT ticket_id FROM ticketsystem_field_value WHERE ' . ticketsystemReport::inList( 'field_id', $ids )
+                                              . ' AND LOWER(value_search) LIKE ' . call_user_func( ticketsystemDesk::quoter(), $like )
+                                              . ' ORDER BY ticket_id DESC', array( 'limit' => (int)$max ) );
+        $out = array();
+        foreach ( is_array( $rows ) ? $rows : array() as $r )
+            $out[(int)$r['ticket_id']] = true;
+        return $out;
+    }
+
+    /**
+     * What the search form renders for the custom fields: the rows of filterRows() with the input names the search
+     * form posts (SearchField[cf_x]).
+     *
+     * @param array $filter the validated filter of the search (cf_<identifier> => value)
+     * @return array[]
+     */
+    public function searchRows( array $filter )
+    {
+        return $this->filterRows( $filter, 'SearchField' );
+    }
+
+    /**
      * What the filter bar renders for the custom fields, one row per filter the reader has.
      *
      * @param array $filter the validated filter of the list (cf_<identifier> => value)
+     * @param string $input name of the input array
      * @return array[] id (of the input), name (Filter[cf_x]), label, type, choices (key => label), staff (id => name), value
      */
-    public function filterRows( array $filter )
+    public function filterRows( array $filter, $input = 'Filter' )
     {
         $rows = array();
         foreach ( $this->filterSpec() as $key => $def )
@@ -142,7 +184,7 @@ class ticketsystemFields
                     if ( is_array( $c ) && isset( $c['key'] ) )
                         $choices[(string)$c['key']] = isset( $c['label'] ) ? (string)$c['label'] : (string)$c['key'];
             }
-            $rows[] = array( 'id' => 'ts-f-' . $key, 'name' => 'Filter[' . $key . ']', 'label' => $def['label'], 'type' => $f['field_type'], 'choices' => $choices,
+            $rows[] = array( 'id' => 'ts-f-' . $key, 'name' => $input . '[' . $key . ']', 'label' => $def['label'], 'type' => $f['field_type'], 'choices' => $choices,
                              'staff' => $f['field_type'] === 'user' ? $this->staffMembers() : array(),
                              'value' => isset( $filter[$key] ) ? (string)$filter[$key] : '' );
         }
