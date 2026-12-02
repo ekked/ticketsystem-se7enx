@@ -116,6 +116,65 @@ class ticketsystemTime
         return '';
     }
 
+    /** An activity identifier: lower case, starts with a letter, at most 32 characters. */
+    const ACTIVITY_PATTERN = '/^[a-z][a-z0-9_]{0,31}$/D';
+
+    /** identifier => name of every configured activity, in configuration order; keys that are no identifier are dropped. */
+    public function activities()
+    {
+        $out = array();
+        foreach ( (array)$this->settings->value( 'TimeSettings', 'Activities', array() ) as $id => $name )
+        {
+            $id = (string)$id;
+            if ( !preg_match( self::ACTIVITY_PATTERN, $id ) )
+            {
+                if ( class_exists( 'eZDebug', false ) )
+                    eZDebug::writeWarning( "Time activity \"$id\" is ignored: not a valid identifier", __METHOD__ );
+                continue;
+            }
+            $out[$id] = is_scalar( $name ) ? (string)$name : $id;
+        }
+        return $out;
+    }
+
+    /** The activities that can be chosen: configured and not switched off. */
+    public function activeActivities()
+    {
+        return array_diff_key( $this->activities(), array_flip( array_filter( (array)$this->settings->value( 'TimeSettings', 'InactiveActivities', array() ), 'is_string' ) ) );
+    }
+
+    /** The configured name of an activity, else the identifier itself ('' for no activity). */
+    public function activityName( $identifier )
+    {
+        $identifier = (string)$identifier;
+        $all = $this->activities();
+        return isset( $all[$identifier] ) ? $all[$identifier] : $identifier;
+    }
+
+    /** The activity new time gets in a queue: the queue's own, else the general one, else the first active; '' when none. */
+    public function defaultActivity( $category )
+    {
+        $active = $this->activeActivities();
+        $queue = (array)$this->settings->value( 'TimeSettings', 'QueueActivities', array() );
+        foreach ( array( isset( $queue[$category] ) ? $queue[$category] : '', $this->settings->value( 'TimeSettings', 'DefaultActivity', '' ) ) as $id )
+        {
+            if ( is_string( $id ) && isset( $active[$id] ) )
+                return $id;
+        }
+        reset( $active );
+        return (string)key( $active );
+    }
+
+    /** Checks an activity sent with time (pure apart from the settings): array( error ('' = fine), identifier to store ). */
+    public function checkActivity( $identifier, $category )
+    {
+        if ( $identifier === null || $identifier === '' )
+            return array( '', $this->defaultActivity( $category ) );
+        if ( is_string( $identifier ) && isset( $this->activeActivities()[$identifier] ) )
+            return array( '', $identifier );
+        return array( 'This activity cannot be chosen.', '' );
+    }
+
     /** Whether new time on a ticket is billable unless staff say otherwise: not covered, and [TimeSettings] DefaultBillable. */
     public function defaultBillable( ticketsystemTicket $t )
     {
