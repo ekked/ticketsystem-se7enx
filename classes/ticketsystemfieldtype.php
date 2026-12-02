@@ -37,6 +37,7 @@ class ticketsystemFieldType
         $o['decimals'] = max( 0, min( 4, (int)$o['decimals'] ) );
         $o['max_length'] = max( 0, (int)$o['max_length'] );
         $row['options'] = $o;
+        $row += array( 'id' => 0, 'identifier' => '', 'name' => '', 'field_type' => '' );
         $row['category_list'] = array_values( array_filter( explode( '|', isset( $row['categories'] ) ? (string)$row['categories'] : '' ), 'strlen' ) );
         return $row;
     }
@@ -50,10 +51,10 @@ class ticketsystemFieldType
     public static function normalise( array $field, $input, array $context = array() )
     {
         $field = self::withOptions( $field );
-        $name = (string)$field['name'];
+        $name = isset( $field['name'] ) ? (string)$field['name'] : '';
         $o = $field['options'];
         $r = array( 'error' => '', 'empty' => false, 'value_text' => '', 'value_search' => '', 'value_int' => 0 );
-        $type = $field['field_type'];
+        $type = isset( $field['field_type'] ) ? $field['field_type'] : '';
 
         if ( $type === 'multichoice' )
         {
@@ -143,7 +144,7 @@ class ticketsystemFieldType
                 $day = self::parseDay( $s );
                 if ( $day === null )
                     return self::fail( $r, sprintf( '%s must be a date (YYYY-MM-DD).', $name ) );
-                $r['value_text'] = $s;
+                $r['value_text'] = sprintf( '%04d-%02d-%02d', intdiv( $day, 10000 ), intdiv( $day, 100 ) % 100, $day % 100 );
                 $r['value_int'] = $day;
                 return $r;
 
@@ -263,8 +264,10 @@ class ticketsystemFieldType
                     $c .= ' AND value_int <= ' . (int)$p[1];
                 return $c;
             case 'choice':
+                return $c . ' AND value_text = ' . call_user_func( $quote, $filter );
             case 'multichoice':
-                return $c . ' AND value_search LIKE ' . call_user_func( $quote, '%|' . $filter . '|%' );
+                // '_' is allowed in keys and is a LIKE wildcard: escaped, with '!' as the escape character.
+                return $c . ' AND value_search LIKE ' . call_user_func( $quote, '%|' . strtr( $filter, array( '!' => '!!', '%' => '!%', '_' => '!_' ) ) . '|%' ) . " ESCAPE '!'";
             case 'user':
                 return $c . ' AND value_int = ' . ( $filter === 'me' ? (int)$me : (int)$filter );
             case 'checkbox':
@@ -371,7 +374,7 @@ class ticketsystemFieldType
             'required' => $get( 'required' ) !== '' && $get( 'required' ) !== '0' ? 1 : 0,
             'staff_only' => $get( 'staff_only' ) !== '' && $get( 'staff_only' ) !== '0' ? 1 : 0,
             'searchable' => $get( 'searchable' ) !== '' && $get( 'searchable' ) !== '0' ? 1 : 0,
-            'position' => (int)$get( 'position' ),
+            'position' => max( -self::INT_MAX, min( self::INT_MAX, (int)$get( 'position' ) ) ),
         );
         return array( $errors, $clean );
     }

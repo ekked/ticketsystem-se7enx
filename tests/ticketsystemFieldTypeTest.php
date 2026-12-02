@@ -112,6 +112,14 @@ class ticketsystemFieldTypeTest extends TestCase
         $this->assertSame( '2026-12-02', $r['value_text'] );
         $this->assertSame( 20261202, $r['value_int'] );
         $this->assertSame( '', $r['value_search'] );
+        foreach ( array( '20261202', '2026-1202', '202612-02' ) as $in )
+        {
+            $r = $this->norm( 'date', array(), $in );
+            $this->assertSame( '2026-12-02', $r['value_text'], $in );
+            $this->assertSame( 20261202, $r['value_int'], $in );
+        }
+        list( , $clean ) = ticketsystemFieldType::checkDefinition( $this->definition( array( 'position' => '99999999999' ) ), array(), null, false );
+        $this->assertSame( 2147483647, $clean['position'] );
     }
 
     public function testUnknownChoice()
@@ -258,8 +266,10 @@ class ticketsystemFieldTypeTest extends TestCase
         $this->assertSame( 'field_id = 7 AND value_int >= 500', $c( 'number', array(), '500..' ) );
         $this->assertSame( 'field_id = 7 AND value_int <= 900', $c( 'number', array(), '..900' ) );
         $this->assertSame( 'field_id = 7 AND value_int >= 20261201 AND value_int <= 20261231', $c( 'date', array(), '20261201..20261231' ) );
-        $this->assertSame( "field_id = 7 AND value_search LIKE '%|a|%'", $c( 'choice', array(), 'a' ) );
-        $this->assertSame( "field_id = 7 AND value_search LIKE '%|b|%'", $c( 'multichoice', array(), 'b' ) );
+        $this->assertSame( "field_id = 7 AND value_text = 'a_b'", $c( 'choice', array(), 'a_b' ) );
+        $this->assertSame( "field_id = 7 AND value_text = 'axb'", $c( 'choice', array(), 'axb' ) );
+        $this->assertSame( "field_id = 7 AND value_search LIKE '%|a!_b|%' ESCAPE '!'", $c( 'multichoice', array(), 'a_b' ) );
+        $this->assertSame( "field_id = 7 AND value_search LIKE '%|axb|%' ESCAPE '!'", $c( 'multichoice', array(), 'axb' ) );
         $this->assertSame( 'field_id = 7 AND value_int = 12', $c( 'user', array(), '12' ) );
         $this->assertSame( 'field_id = 7 AND value_int = 33', $c( 'user', array(), 'me', 33 ) );
         $this->assertSame( 'field_id = 7 AND value_int = 1', $c( 'checkbox', array(), '1' ) );
