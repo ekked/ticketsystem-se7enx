@@ -65,6 +65,91 @@ class ticketsystemFields
     }
 
     /**
+     * The list filters the reader has: searchable, not retired fields, staff-only ones for staff alone.
+     *
+     * @return array cf_<identifier> => array( label, type 'field', field )
+     */
+    public function filterSpec()
+    {
+        $staff = $this->access->isStaff();
+        $out = array();
+        foreach ( ticketsystemField::all() as $f )
+        {
+            if ( !(int)$f->attribute( 'searchable' ) || ( !$staff && (int)$f->attribute( 'staff_only' ) ) )
+                continue;
+            $out[$f->filterName()] = array( 'label' => (string)$f->attribute( 'name' ), 'type' => 'field', 'field' => $f->asArray() );
+        }
+        return $out;
+    }
+
+    /**
+     * The conditions on ticketsystem_ticket of the cf_ keys of a filter. A key the reader has no filter for and a value
+     * the field does not accept add nothing. Each field filter becomes the ids of the newest matching tickets (at most
+     * [FieldSettings] MaxFilterMatches, default 5000), so no subquery or join is needed.
+     *
+     * @param bool $truncated set to true when a filter matched more tickets than the limit
+     * @return string[]
+     */
+    public function filterConditions( array $filter, &$truncated = false )
+    {
+        $max = max( 1, (int)$this->settings->value( 'FieldSettings', 'MaxFilterMatches', 5000 ) );
+        $spec = null;
+        $out = array();
+        foreach ( $filter as $name => $value )
+        {
+            if ( strncmp( (string)$name, 'cf_', 3 ) !== 0 )
+                continue;
+            if ( $spec === null )
+                $spec = $this->filterSpec();
+            if ( !isset( $spec[$name] ) )
+                continue;
+            $field = $spec[$name]['field'];
+            $parsed = ticketsystemFieldType::parseFilter( $field, $value );
+            if ( $parsed === null )
+                continue;
+            $where = ticketsystemFieldType::valueCondition( $field, $parsed, ticketsystemDesk::quoter(), $this->access->userId() );
+            $rows = eZDB::instance()->arrayQuery( 'SELECT ticket_id FROM ticketsystem_field_value WHERE ' . $where . ' ORDER BY ticket_id DESC',
+                                                  array( 'limit' => $max + 1 ) );
+            $ids = array();
+            foreach ( is_array( $rows ) ? $rows : array() as $r )
+                $ids[] = (int)$r['ticket_id'];
+            if ( count( $ids ) > $max )
+            {
+                $truncated = true;
+                $ids = array_slice( $ids, 0, $max );
+            }
+            $out[] = ticketsystemReport::inList( 'id', $ids );
+        }
+        return $out;
+    }
+
+    /**
+     * What the filter bar renders for the custom fields, one row per filter the reader has.
+     *
+     * @param array $filter the validated filter of the list (cf_<identifier> => value)
+     * @return array[] id (of the input), name (Filter[cf_x]), label, type, choices (key => label), staff (id => name), value
+     */
+    public function filterRows( array $filter )
+    {
+        $rows = array();
+        foreach ( $this->filterSpec() as $key => $def )
+        {
+            $f = $def['field'];
+            $choices = array();
+            if ( $f['field_type'] === 'choice' || $f['field_type'] === 'multichoice' )
+            {
+                foreach ( $f['options']['choices'] as $c )
+                    if ( is_array( $c ) && isset( $c['key'] ) )
+                        $choices[(string)$c['key']] = isset( $c['label'] ) ? (string)$c['label'] : (string)$c['key'];
+            }
+            $rows[] = array( 'id' => 'ts-f-' . $key, 'name' => 'Filter[' . $key . ']', 'label' => $def['label'], 'type' => $f['field_type'], 'choices' => $choices,
+                             'staff' => $f['field_type'] === 'user' ? $this->staffMembers() : array(),
+                             'value' => isset( $filter[$key] ) ? (string)$filter[$key] : '' );
+        }
+        return $rows;
+    }
+
+    /**
      * What the form template renders, one row per editable field.
      *
      * @param array $posted identifier => posted input (wins over the stored value)

@@ -276,6 +276,21 @@ class ticketsystemFieldTypeTest extends TestCase
         $this->assertSame( 'field_id = 7 AND value_int = 0', $c( 'checkbox', array(), '0' ) );
     }
 
+    public function testDeskSpecTakesFieldFilters()
+    {
+        $due = ticketsystemFieldType::withOptions( $this->field( 'date', array(), array( 'identifier' => 'due', 'name' => 'Due' ) ) );
+        $spec = ticketsystemDesk::listSpec( array( 'open' => 'Open' ), array( 'low' => 'Low' ), array( 'billing' => 'Billing' ),
+                                            array( 'cf_due' => array( 'label' => 'Due', 'type' => 'field', 'field' => $due ) ) );
+        $this->assertSame( 'field', $spec['filters']['cf_due']['type'] );
+        $p = ticketsystemDesk::filter( array( 'cf_due' => '2026-12-01..2026-12-31' ), $spec );
+        $this->assertSame( array( 'cf_due' => '2026-12-01..2026-12-31' ), $p['filter'] );
+        $this->assertSame( array(), ticketsystemDesk::filter( array( 'cf_due' => 'yesterday' ), $spec )['filter'] );
+        $this->assertSame( array(), ticketsystemDesk::filter( array( 'cf_other' => '2026-12-01' ), $spec )['filter'] );
+        $this->assertSame( '/tickets/(cf_due)/2026-12-01..2026-12-31', ticketsystemDesk::url( '/tickets', $p['filter'] ) );
+        $again = ticketsystemDesk::filter( array( 'cf_due' => rawurlencode( '2026-12-01..' ) ), $spec );
+        $this->assertSame( array( 'cf_due' => '2026-12-01..' ), $again['filter'] );
+    }
+
     private function definition( array $over = array() )
     {
         return array_merge( array( 'identifier' => 'due_date', 'name' => 'Due', 'description' => '', 'field_type' => 'text',

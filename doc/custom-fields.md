@@ -64,6 +64,24 @@ Every form carries a form token. A form sent without a valid token saves nothing
   for and keeps its own values otherwise (history entries for the values taken). A ticket split off another starts with
   the values of the original, without history entries ([merge-split.md](merge-split.md)).
 
+## Filters of the staff list
+
+Every searchable field that is not retired is a filter of the staff list, named `cf_<identifier>` and carried as a view
+parameter: `ticketsystem/list/(cf_due)/2026-12-01..2026-12-31`. Staff-only fields are filters for staff only. A value the
+field does not accept is dropped, and the list shows as without it.
+
+| Type | Value |
+|---|---|
+| text, long text | words, all of which must occur (the first 255 characters of a long text are searched) |
+| number, date | one value, or a range `from..to`; either end may stay open (`500..`, `..2026-12-31`); a number as the field writes it (`3,5` and `3.5` both work), a date as `YYYY-MM-DD` |
+| choice, multichoice | one choice key |
+| staff member | a user id, or `me` |
+| checkbox | `1` or `0` |
+
+The filter bar offers an input for each, active filters appear as removable chips, and the status figures and pages follow
+them. A field filter is resolved to the ids of the newest matching tickets, at most `[FieldSettings] MaxFilterMatches`
+(default 5000) per filter; when more match, the list shows the newest and says that the filter was cut.
+
 ## The policy
 
 | Function | Grants |
