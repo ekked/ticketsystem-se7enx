@@ -345,7 +345,32 @@ class ticketsystemFields
     {
         if ( !$this->access->canRead( $t ) )
             return array();
-        $stored = ticketsystemFieldValue::forTicket( $t->attribute( 'id' ) );
+        return $this->valueRows( $t, ticketsystemFieldValue::forTicket( $t->attribute( 'id' ) ) );
+    }
+
+    /**
+     * The values of several tickets the reader may see, the stored values read in one go. A ticket the reader may
+     * not read is left out.
+     *
+     * @param ticketsystemTicket[] $tickets
+     * @return array[] ticket id => rows as ticketValues() gives them
+     */
+    public function valuesForTickets( array $tickets )
+    {
+        $readable = array();
+        foreach ( $tickets as $t )
+            if ( $this->access->canRead( $t ) )
+                $readable[(int)$t->attribute( 'id' )] = $t;
+        $stored = ticketsystemFieldValue::forTickets( array_keys( $readable ) );
+        $out = array();
+        foreach ( $readable as $id => $t )
+            $out[$id] = $this->valueRows( $t, isset( $stored[$id] ) ? $stored[$id] : array() );
+        return $out;
+    }
+
+    /** @param ticketsystemFieldValue[] $stored field id => row */
+    protected function valueRows( ticketsystemTicket $t, array $stored )
+    {
         $out = array();
         foreach ( $this->visibleFields( (string)$t->attribute( 'category' ) ) as $f )
         {
@@ -354,6 +379,24 @@ class ticketsystemFields
                             'value_text' => $text, 'display' => ticketsystemFieldType::display( $f, $text, self::userNames( $f, $text ) ),
                             'empty' => $text === '' );
         }
+        return $out;
+    }
+
+    /**
+     * The definitions the reader may see: the fields of one queue, or of every queue when $category is empty; not
+     * retired, and without the staff-only ones unless the reader is staff.
+     *
+     * @return array[] field arrays (ticketsystemFieldType::withOptions())
+     */
+    public function definitions( $category = '' )
+    {
+        if ( (string)$category !== '' )
+            return $this->visibleFields( $category );
+        $staff = $this->access->isStaff();
+        $out = array();
+        foreach ( ticketsystemField::all() as $f )
+            if ( $staff || !(int)$f->attribute( 'staff_only' ) )
+                $out[] = $f->asArray();
         return $out;
     }
 

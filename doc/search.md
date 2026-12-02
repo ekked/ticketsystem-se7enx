@@ -67,7 +67,7 @@ full-text syntax of one engine.
 {def $found = fetch( 'ticketsystem', 'search', hash( 'filter', hash( 'q', 'disk', 'status', 'active' ), 'limit', 10 ) )}
 ```
 
-`result`: `total` and `tickets` (the rows of the staff list, with `in_note`), or `false` for a reader without the
+`result`: `total` and `tickets` (the rows of the staff list, with `in_note` and `fields`, the visible custom field values), or `false` for a reader without the
 policy. The same rules as the view.
 
 ## Settings

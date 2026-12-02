@@ -82,6 +82,20 @@ The filter bar offers an input for each, active filters appear as removable chip
 them. A field filter is resolved to the ids of the newest matching tickets, at most `[FieldSettings] MaxFilterMatches`
 (default 5000) per filter; when more match, the list shows the newest and says that the filter was cut.
 
+## Fetch functions
+
+```
+{def $defs = fetch( 'ticketsystem', 'fields', hash( 'queue', 'billing' ) )}
+{def $vals = fetch( 'ticketsystem', 'ticket_fields', hash( 'ticket_id', $id ) )}
+```
+
+- `fields`: the definitions of a queue (every queue when `queue` is empty) as the signed-in user may see them, or `false`
+  without `ticketsystem/read`. Customers do not get the staff-only fields.
+- `ticket_fields`: the visible values of a ticket the user may read (`identifier`, `name`, `type`, `staff_only`,
+  `value_text`, `display`, `empty`), or `false` when the ticket does not exist or may not be read.
+- `search` takes `cf_<identifier>` keys in `filter` (the same rules as the search view) and every row carries `fields`,
+  the visible values of that ticket as `ticket_fields` gives them.
+
 ## The policy
 
 | Function | Grants |
