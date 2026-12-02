@@ -200,4 +200,35 @@ class ticketsystemAdmin4TemplatesTest extends TestCase
             $this->assertSame( $expected, self::controls( file_get_contents( $file ) ), $key );
         }
     }
+
+    public function testCustomerIconsHaveRuleAndFile()
+    {
+        $css = file_get_contents( __DIR__ . '/../design/standard/stylesheets/ticketsystem.css' );
+        preg_match_all( '/\.ts-bi-([a-z0-9-]+)\s*\{\s*-webkit-mask-image:\s*url\(\'\.\.\/images\/bootstrap-icons\/\1\.svg\'\);\s*mask-image:\s*url\(\'\.\.\/images\/bootstrap-icons\/\1\.svg\'\);/', $css, $m );
+        $rules = $m[1];
+        $this->assertCount( 19, $rules );
+        $dir = __DIR__ . '/../design/standard/images/bootstrap-icons';
+        $this->assertFileExists( "$dir/LICENSE" );
+        $files = array();
+        foreach ( glob( "$dir/*.svg" ) as $file )
+        {
+            $files[] = basename( $file, '.svg' );
+            $svg = file_get_contents( $file );
+            $this->assertStringStartsWith( '<svg', $svg, $file );
+            $this->assertStringContainsString( 'viewBox="0 0 16 16"', $svg, $file );
+        }
+        sort( $rules );
+        sort( $files );
+        $this->assertSame( $rules, $files, 'one rule per shipped SVG and one SVG per rule' );
+
+        $used = array();
+        foreach ( glob( __DIR__ . '/../design/standard/{templates,override/templates}/{,*/,*/*/,*/*/*/}*.tpl', GLOB_BRACE ) as $tpl )
+        {
+            preg_match_all( '/\bts-bi-([a-z0-9-]+)/', file_get_contents( $tpl ), $u );
+            foreach ( $u[1] as $name )
+                $used[$name] = basename( $tpl );
+        }
+        foreach ( $used as $name => $tpl )
+            $this->assertContains( $name, $rules, "ts-bi-$name in $tpl has no rule" );
+    }
 }
