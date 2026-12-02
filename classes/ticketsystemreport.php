@@ -578,16 +578,22 @@ class ticketsystemReport
         $set = $this->settings->statusSet();
         $cats = $this->settings->categories();
         $prios = $this->settings->priorities();
-        $out = "\xEF\xBB\xBF" . self::csvLine( array( 'number', 'subject', 'account', 'status', 'queue', 'priority', 'assignee', 'created',
+        $fields = new ticketsystemFields( $this->access, $this->settings );
+        $out = "\xEF\xBB\xBF" . self::csvLine( array_merge( array( 'number', 'subject', 'account', 'status', 'queue', 'priority', 'assignee', 'created',
                                                        'first_response_minutes', 'resolved', 'resolution_hours', 'sla_level', 'escalation',
-                                                       'breached', 'rating', 'posts', 'source' ) );
+                                                       'breached', 'rating', 'posts', 'source' ), $fields->csvHeaders() ) );
         $names = array();
         $parts = $this->scopeParts( $queue );
         if ( $parts === null )
             return $out;
         $parts[] = 'created >= ' . (int)$from;
         $parts[] = 'created < ' . (int)$to;
-        foreach ( self::rows( implode( ' AND ', $parts ), $this->maxRows() ) as $r )
+        $rows = self::rows( implode( ' AND ', $parts ), $this->maxRows() );
+        $queues = array();
+        foreach ( $rows as $r )
+            $queues[(int)$r['id']] = (string)$r['category'];
+        $custom = $fields->csvCells( $queues );
+        foreach ( $rows as $r )
         {
             $aid = (int)$r['assignee_id'];
             if ( $aid && !isset( $names[$aid] ) )
@@ -596,7 +602,7 @@ class ticketsystemReport
                 $names[$aid] = $o ? (string)$o->attribute( 'name' ) : '#' . $aid;
             }
             $solved = self::solvedAt( $r );
-            $out .= self::csvLine( array( $r['number'], $r['subject'], ticketsystemAccount::label( $r['account_key'] ), $set->label( $r['status'] ),
+            $out .= self::csvLine( array_merge( array( $r['number'], $r['subject'], ticketsystemAccount::label( $r['account_key'] ), $set->label( $r['status'] ),
                                           isset( $cats[$r['category']] ) ? $cats[$r['category']] : $r['category'],
                                           isset( $prios[$r['priority']] ) ? $prios[$r['priority']] : $r['priority'], $aid ? $names[$aid] : '',
                                           date( 'c', (int)$r['created'] ),
@@ -604,7 +610,7 @@ class ticketsystemReport
                                           $solved ? date( 'c', $solved ) : '',
                                           $solved ? round( max( 0, $solved - (int)$r['created'] ) / 3600, 1 ) : '',
                                           $r['sla_level'], (int)$r['escalation'], (int)$r['breached'], (int)$r['rating'] ?: '', (int)$r['post_count'],
-                                          $r['source'] ) );
+                                          $r['source'] ), isset( $custom[(int)$r['id']] ) ? $custom[(int)$r['id']] : array() ) );
         }
         return $out;
     }

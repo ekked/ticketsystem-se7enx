@@ -401,6 +401,49 @@ class ticketsystemFields
     }
 
     /**
+     * The CSV columns of the custom fields: cf_<identifier> of every field not retired, in the order of the
+     * definitions; staff-only fields only for staff.
+     *
+     * @return array[] field arrays (ticketsystemFieldType::withOptions())
+     */
+    protected function csvFields()
+    {
+        return $this->definitions( '' );
+    }
+
+    /** @return string[] the header cells of the custom field columns */
+    public function csvHeaders()
+    {
+        return array_map( function ( $f ) { return 'cf_' . $f['identifier']; }, $this->csvFields() );
+    }
+
+    /**
+     * The cells of the custom field columns, the stored values read in one go. A value of a field that does not apply
+     * to the queue of its ticket is left empty.
+     *
+     * @param string[] $tickets ticket id => queue identifier
+     * @return array[] ticket id => cells in the order of csvHeaders()
+     */
+    public function csvCells( array $tickets )
+    {
+        $fields = $this->csvFields();
+        $stored = $fields ? ticketsystemFieldValue::forTickets( array_keys( $tickets ) ) : array();
+        $out = array();
+        foreach ( $tickets as $id => $category )
+        {
+            $cells = array();
+            foreach ( $fields as $f )
+            {
+                $row = isset( $stored[(int)$id][(int)$f['id']] ) ? $stored[(int)$id][(int)$f['id']] : null;
+                $text = $row && ticketsystemFieldType::appliesTo( $f['categories'], (string)$category ) ? (string)$row->attribute( 'value_text' ) : '';
+                $cells[] = $text === '' ? '' : ticketsystemFieldType::csvValue( $f, $text, self::userNames( $f, $text ) );
+            }
+            $out[(int)$id] = $cells;
+        }
+        return $out;
+    }
+
+    /**
      * Saves what the field form of a ticket sent. Every value is validated before anything is written; a value for a
      * field the reader may not change is ignored. Each change writes a history event.
      *
