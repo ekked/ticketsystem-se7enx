@@ -1201,7 +1201,7 @@ class ticketsystemService
         $me = eZContentObject::fetch( $this->access->userId() );
         $cats = $this->settings->categories();
         $prios = $this->settings->priorities();
-        return self::expand( (string)$c->attribute( 'body' ), self::cannedValues( array(
+        return self::expand( (string)$c->attribute( 'body' ), ticketsystemFields::cannedValues( $t ) + self::cannedValues( array(
             'number' => (string)$t->attribute( 'number' ), 'subject' => (string)$t->attribute( 'subject' ),
             'status' => $this->settings->statusSet()->label( $t->attribute( 'status' ) ),
             'queue' => isset( $cats[$t->attribute( 'category' )] ) ? $cats[$t->attribute( 'category' )] : '',
@@ -1229,7 +1229,7 @@ class ticketsystemService
     /** Replaces {name} placeholders in one pass (pure): a value is never read again; unknown ones stay as they are. */
     public static function expand( $text, array $values )
     {
-        return preg_replace_callback( '/\{([a-z_]{2,30})\}/', function ( $m ) use ( $values ) {
+        return preg_replace_callback( '/\{([a-z0-9_]{2,32})\}/', function ( $m ) use ( $values ) {
             return array_key_exists( $m[1], $values ) ? (string)$values[$m[1]] : $m[0];
         }, (string)$text );
     }

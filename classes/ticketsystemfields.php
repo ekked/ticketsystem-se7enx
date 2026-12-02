@@ -476,6 +476,53 @@ class ticketsystemFields
         return array( 'ok' => true, 'message' => $changed ? 'The fields were saved.' : 'Nothing changed.', 'errors' => array() );
     }
 
+    /**
+     * The custom field rows of a ticket's mails, whoever acts: the set fields that apply to the ticket's queue, not
+     * retired, each with its display value; staff-only fields only with $forStaff.
+     *
+     * @return array[] label, value
+     */
+    public static function mailRows( ticketsystemTicket $t, $forStaff, ?ticketsystemSettings $settings = null )
+    {
+        $stored = ticketsystemFieldValue::forTicket( $t->attribute( 'id' ) );
+        if ( !$stored )
+            return array();
+        $out = array();
+        foreach ( ticketsystemField::forQueue( (string)$t->attribute( 'category' ), (bool)$forStaff ) as $row )
+        {
+            $f = $row->asArray();
+            $text = isset( $stored[(int)$f['id']] ) ? (string)$stored[(int)$f['id']]->attribute( 'value_text' ) : '';
+            if ( $text === '' )
+                continue;
+            $out[] = array( 'label' => (string)$f['name'], 'value' => ticketsystemFieldType::display( $f, $text, self::userNames( $f, $text ) ) );
+        }
+        return $out;
+    }
+
+    /**
+     * The canned reply placeholders of a ticket's fields, cf_<identifier> => display value. A canned reply goes to the
+     * customer, so a staff-only field, an empty one and one that does not apply to the queue give ''.
+     *
+     * @return string[]
+     */
+    public static function cannedValues( ticketsystemTicket $t )
+    {
+        $out = array();
+        foreach ( ticketsystemField::all() as $row )
+            $out['cf_' . $row->attribute( 'identifier' )] = '';
+        if ( !$out )
+            return $out;
+        $stored = ticketsystemFieldValue::forTicket( $t->attribute( 'id' ) );
+        foreach ( ticketsystemField::forQueue( (string)$t->attribute( 'category' ), false ) as $row )
+        {
+            $f = $row->asArray();
+            $text = isset( $stored[(int)$f['id']] ) ? (string)$stored[(int)$f['id']]->attribute( 'value_text' ) : '';
+            if ( $text !== '' )
+                $out['cf_' . $f['identifier']] = ticketsystemFieldType::display( $f, $text, self::userNames( $f, $text ) );
+        }
+        return $out;
+    }
+
     /** The name of the user a user field holds, for display(); a user that no longer exists shows as #<id>. */
     public static function userNames( array $field, $valueText )
     {
