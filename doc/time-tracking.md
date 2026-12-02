@@ -20,6 +20,28 @@ SLA or warranty is billed). `ticketsystemTime`, table `ticketsystem_time`, `[Tim
   an entry that was not billed yet can be removed (`TicketTimeRemove`, `TicketTimeID`). The history records `time` and
   `untime` (minutes only).
 
+## Activities
+
+An activity says what kind of work the time was: development, support, a meeting. None are configured by default, and
+then nothing about time changes.
+
+- Configure them in `[TimeSettings]`: `Activities[<identifier>]=<name>` (identifier: lower case letters, digits and
+  `_`, at most 32 characters, starting with a letter).
+- **Switching off**: list an identifier in `InactiveActivities[]`. It is no longer offered and refused when sent, but
+  entries recorded with it keep it, and its name, in the lists. An activity removed from `Activities[]` shows its
+  identifier instead of a name.
+- **Default per queue**: a new entry gets `QueueActivities[<queue>]`, else `DefaultActivity`, else the first activity
+  that is not switched off. An activity that is unknown or switched off is skipped on the way.
+- **Billable per activity**: `ActivityBillable[<identifier>]=uncovered|always|never` replaces `DefaultBillable` for
+  that activity (for example `ActivityBillable[meeting]=never`). Staff can still choose billable or not billable for
+  an entry; without a choice the activity decides.
+- **Integrations**: `ticketsystemTime::record( $ticket, $userId, $minutes, $billable, $postId, $noteId, $remark,
+  $workDate, $activity )`. An omitted activity (`null` or `''`) takes the default of the ticket's queue, so callers that
+  pass the first eight arguments keep working. An activity that cannot be chosen makes `record()` throw an
+  `InvalidArgumentException` before anything is stored; `checkActivity( $identifier, $queue )` checks it beforehand.
+  The entries returned by `entries()` carry `activity` and `activity_name`.
+- Entries recorded before activities existed have no activity (an empty one).
+
 ## The report: `ticketsystem/time`
 
 Policy `ticketsystem/report`, within the reader's read scope; in the left menu under Manage, **Time**.
