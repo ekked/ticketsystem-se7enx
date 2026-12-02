@@ -29,8 +29,8 @@ Shown[browse]=true
 PolicyList[]=ticketsystem/manage
 
 # The left menu of the tab in admin4 and admin4l (design/admin4/templates/parts/ticketsystem/menu.tpl draws it with
-# parts/ini_menu.tpl, so the current page is marked as in every other admin4 section; design/admin keeps its own
-# list). "Not resolved" carries (status)/active, so it is not also marked on the other lists below ticketsystem/list.
+# parts/ini_menu.tpl, so the current page is marked as in every other admin4 section).
+# "Not resolved" carries (status)/active, so it is not also marked on the other lists below ticketsystem/list.
 # Import is left out unless [ImportSettings] Enabled=enabled (the template passes it as a hidden link).
 [Leftmenu_ticketsystem]
 Name=ticketsystem

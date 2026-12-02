@@ -79,16 +79,19 @@ class ticketsystemAdmin4TemplatesTest extends TestCase
     {
         $out = array();
         $root = __DIR__ . '/../design';
-        foreach ( array( 'admin', 'admin4' ) as $design )
+        foreach ( array( 'admin4' ) as $design )
         {
-            if ( !is_dir( "$root/$design/templates" ) )
-                continue;
             foreach ( new RecursiveIteratorIterator( new RecursiveDirectoryIterator( "$root/$design/templates", FilesystemIterator::SKIP_DOTS ) ) as $f )
                 if ( substr( $f->getFilename(), -4 ) === '.tpl' )
                     $out[substr( $f->getPathname(), strlen( "$root/$design/templates/" ) )] = true;
         }
         ksort( $out );
         return array_keys( $out );
+    }
+
+    public function testNoClassicDesign()
+    {
+        $this->assertDirectoryDoesNotExist( __DIR__ . '/../design/admin' );
     }
 
     public function testFormsPostTheSameFields()
@@ -98,10 +101,7 @@ class ticketsystemAdmin4TemplatesTest extends TestCase
         $this->assertSame( array_keys( $record ), self::templateKeys(), 'templates and record list the same files' );
         foreach ( $record as $key => $expected )
         {
-            // Falls back to design/admin for a template that has not moved to design/admin4 yet; goes away with the last move.
             $file = __DIR__ . '/../design/admin4/templates/' . $key;
-            if ( !is_file( $file ) )
-                $file = __DIR__ . '/../design/admin/templates/' . $key;
             $this->assertFileExists( $file );
             $this->assertSame( $expected, self::controls( file_get_contents( $file ) ), $key );
         }
