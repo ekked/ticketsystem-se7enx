@@ -15,7 +15,8 @@
        --customer-group="Members" --front-siteaccess=<front> --admin-siteaccess=<admin>
    ```
    It creates what is missing, and only that:
-   - the tables `ticketsystem_ticket` and `ticketsystem_counter` (`sql/mysql`, `sql/postgresql`, `sql/sqlite`;
+   - the tables `ticketsystem_ticket`, `ticketsystem_counter`, `ticketsystem_field` and
+     `ticketsystem_field_value` (`sql/mysql`, `sql/postgresql`, `sql/sqlite`;
      on Oracle and MongoDB the kernel's schema handler creates them from `ticketsystemSchema::definition()`,
      `sql/oracle/schema.sql` and `sql/mongodb/schema.json` show the result for creating them by hand and are
      rewritten with `bin/php/install.php --write-schema-files`). On Oracle the columns `number` and `level` are
