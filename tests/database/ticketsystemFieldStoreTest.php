@@ -187,6 +187,21 @@ class ticketsystemFieldStoreTest extends ticketsystemDatabaseTestCase
         $this->assertFalse( $r['changed'] );
     }
 
+    public function testSetRefusesUntickingRequiredCheckbox()
+    {
+        $field = $this->makeField( array( 'identifier' => 'agree', 'name' => 'Agree', 'field_type' => 'checkbox', 'required' => 1 ) );
+        // opened by its own customer: the admin is close to the hourly limit of new tickets in this class
+        $t = $this->openTicket( $this->customer( 'agree' ) );
+        $r = ticketsystemFieldValue::set( $t->attribute( 'id' ), $field->attribute( 'id' ), '1', $this->admin() );
+        $this->assertTrue( $r['ok'], json_encode( $r ) );
+        $r = ticketsystemFieldValue::set( $t->attribute( 'id' ), $field->attribute( 'id' ), '0', $this->admin() );
+        $this->assertFalse( $r['ok'] );
+        $this->assertSame( 'Agree is required.', $r['errors']['cf_agree'] );
+        $row = ticketsystemFieldValue::forTicket( $t->attribute( 'id' ) )[(int)$field->attribute( 'id' )];
+        $this->assertSame( 1, (int)$row->attribute( 'value_int' ) );
+        $this->assertCount( 1, $this->events( $t, 'cf_agree' ) );
+    }
+
     public function testCountForField()
     {
         $field = $this->makeField( array( 'identifier' => 'note' ) );

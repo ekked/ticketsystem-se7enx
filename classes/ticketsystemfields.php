@@ -233,8 +233,25 @@ class ticketsystemFields
     }
 
     /**
+     * The fields of a queue the reader may fill in on a new ticket that a form did not show, for instance because it
+     * was drawn for another queue.
+     *
+     * @param string[] $sent identifiers of the fields the form showed
+     * @return string[] identifiers
+     */
+    public function notShown( $category, array $sent )
+    {
+        $out = array();
+        foreach ( $this->editableFields( $category ) as $f )
+            if ( !in_array( (string)$f['identifier'], $sent, true ) )
+                $out[] = (string)$f['identifier'];
+        return $out;
+    }
+
+    /**
      * Validates what a form sent. Only fields the reader may fill in and that the form showed ($sent) are read; a
-     * value for any other field is ignored.
+     * value for any other field is ignored. On a new ticket (no $t) a required field the form did not show counts as
+     * empty, so a form drawn for another queue cannot skip it.
      *
      * @param array $posted identifier => input
      * @param string[] $sent identifiers of the fields the form showed
@@ -249,7 +266,11 @@ class ticketsystemFields
         {
             $id = $f['identifier'];
             if ( !in_array( $id, $sent, true ) )
+            {
+                if ( $t === null && (int)$f['required'] )
+                    $errors['cf_' . $id] = sprintf( 'Please fill in %s.', $f['name'] );
                 continue;
+            }
             if ( $f['field_type'] === 'user' )
                 $context['staff'] = $this->staffMembers();
             $norm = ticketsystemFieldType::normalise( $f, isset( $posted[$id] ) ? $posted[$id] : '', $context );
@@ -508,7 +529,8 @@ class ticketsystemFields
     public static function cannedValues( ticketsystemTicket $t )
     {
         $out = array();
-        foreach ( ticketsystemField::all() as $row )
+        // retired fields too, so their placeholders become '' instead of reaching the customer as written
+        foreach ( ticketsystemField::all( true ) as $row )
             $out['cf_' . $row->attribute( 'identifier' )] = '';
         if ( !$out )
             return $out;

@@ -88,6 +88,12 @@ if ( $posting )
     $postedFields = (array)$http->postVariable( 'TicketField', array() );
     if ( !ticketsystemFormToken::valid( $http->postVariable( ticketsystemFormToken::FIELD, '' ) ) )
         $errors[] = 'The form had expired. Nothing was sent; please send it again.';
+    else if ( $http->hasPostVariable( 'TicketCreate' )
+              && ( new ticketsystemFields( $access, $settings ) )->notShown( $values['category'], array_map( 'strval', array_keys( (array)$http->postVariable( 'TicketFieldSent', array() ) ) ) ) )
+    {
+        // the form was drawn for another queue: redraw it with the chosen queue's fields, like TicketFieldsRefresh
+        $errors[] = 'The chosen queue has fields of its own. Please fill them in and send the form again.';
+    }
     else if ( $http->hasPostVariable( 'TicketCreate' ) )
     {
         list( $upload, $uploadErrors ) = ( new ticketsystemFiles( $settings ) )->fromUpload( 'TicketFiles' );

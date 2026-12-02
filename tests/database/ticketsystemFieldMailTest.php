@@ -131,4 +131,22 @@ class ticketsystemFieldMailTest extends ticketsystemDatabaseTestCase
         $text = ( new ticketsystemService( new ticketsystemAccess( $this->admin() ) ) )->cannedText( $canned, $t );
         $this->assertSame( 'Order [A-1] internal [] unset []', $text );
     }
+
+    public function testCannedPlaceholderOfRetiredFieldStaysEmpty()
+    {
+        $customer = $this->customer();
+        $t = $this->ticketWithValues( $customer );
+        foreach ( array( 'order', 'internal' ) as $identifier )
+        {
+            $f = ticketsystemField::fetchByIdentifier( $identifier );
+            $f->setAttribute( 'retired', 1 );
+            $f->store();
+        }
+        ticketsystemField::forget();
+        $canned = ticketsystemCannedReply::make( array( 'title' => 'Retired', 'body' => 'Order [{cf_order}] internal [{cf_internal}]',
+                                                        'category' => '', 'owner_id' => 0, 'created_by' => self::ADMIN_ID, 'created' => time() ) );
+        $this->actAs( $this->admin() );
+        $text = ( new ticketsystemService( new ticketsystemAccess( $this->admin() ) ) )->cannedText( $canned, $t );
+        $this->assertSame( 'Order [] internal []', $text );
+    }
 }

@@ -332,6 +332,9 @@ class ticketsystemFieldType
             $dec = self::wholeNumber( $get( 'decimals' ), 0, 4 );
             if ( $dec === null )
                 $errors['decimals'] = 'The decimal places must be a whole number from 0 to 4.';
+            // stored values are scaled by the decimal places (value_int), so a change would shift every filter on them
+            elseif ( $old && $hasValues && $old['field_type'] === 'number' && (int)$old['options']['decimals'] !== (int)$dec )
+                $errors['decimals'] = 'The decimal places cannot be changed while tickets have values.';
             $d = (int)$dec;
             $min = self::boundary( $get( 'min' ), $d );
             $max = self::boundary( $get( 'max' ), $d );

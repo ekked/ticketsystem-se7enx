@@ -141,7 +141,9 @@ class ticketsystemFieldValue extends ticketsystemRow
             $result['errors']['cf_' . $field['identifier']] = $norm['error'];
             return $result;
         }
-        if ( $norm['empty'] && (int)$field['required'] )
+        // an unchecked required checkbox counts as empty
+        $blank = $norm['empty'] || ( $field['field_type'] === 'checkbox' && (int)$norm['value_int'] === 0 );
+        if ( $blank && (int)$field['required'] )
         {
             $message = $field['name'] . ' is required.';
             $result['message'] = $message;

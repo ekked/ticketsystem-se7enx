@@ -46,7 +46,8 @@ The list shows each field's name, identifier, type, queues, flags and the number
   characters) names the field in filters and exports and cannot be changed afterwards.
 - Choices are written one per line as `key=Label`; a line without `=` gets a key made from its label. Keys use a to z,
   digits and `_`.
-- While tickets carry values, the type cannot be changed and no choice can be removed.
+- While tickets carry values, the type cannot be changed, the decimal places of a number cannot be changed and no
+  choice can be removed.
 - **Delete** removes a field without values; a field with values is retired instead.
 
 Every form carries a form token. A form sent without a valid token saves nothing and asks to be sent again.
@@ -54,7 +55,9 @@ Every form carries a form token. A form sent without a valid token saves nothing
 ## On tickets
 
 - **New ticket form:** the fields of the chosen queue are part of the form (the button `TicketFieldsRefresh` redraws it for another queue and
-  opens nothing); customers never see staff-only or user fields. An empty value has no row.
+  opens nothing); customers never see staff-only or user fields. An empty value has no row. A form sent without
+  `TicketFieldSent` for every field of the chosen queue is redrawn for that queue and opens nothing, so a queue changed
+  without the button cannot skip a required field.
 - **On the ticket:** the card shows the visible fields of the ticket's queue. The form `TicketFieldsSave` (with
   `TicketField[<identifier>]` and `TicketFieldSent[<identifier>]`, the fields the form showed) saves them all or none. Staff who can read the ticket change every field of its
   queue; anyone else needs the right to reply, an open ticket, and a field that is neither staff-only nor a user field.

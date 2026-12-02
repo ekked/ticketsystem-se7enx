@@ -327,6 +327,19 @@ class ticketsystemFieldTypeTest extends TestCase
         $this->assertArrayNotHasKey( 'field_type', $e );
     }
 
+    public function testDecimalsChangeRefusedWithValues()
+    {
+        $existing = $this->field( 'number', array( 'decimals' => 2 ), array( 'identifier' => 'due_date' ) );
+        $in = $this->definition( array( 'field_type' => 'number', 'decimals' => '1' ) );
+        list( $e ) = ticketsystemFieldType::checkDefinition( $in, array(), $existing, true );
+        $this->assertArrayHasKey( 'decimals', $e );
+        list( $e ) = ticketsystemFieldType::checkDefinition( $in, array(), $existing, false );
+        $this->assertArrayNotHasKey( 'decimals', $e );
+        $in['decimals'] = '2';
+        list( $e ) = ticketsystemFieldType::checkDefinition( $in, array(), $existing, true );
+        $this->assertSame( array(), $e );
+    }
+
     public function testChoiceKeyRemovalRefusedWithValues()
     {
         $existing = $this->field( 'choice', $this->choices(), array( 'identifier' => 'due_date' ) );
