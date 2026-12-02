@@ -26,6 +26,41 @@
         ],
         "button": []
     },
+    "ticketsystem/fields.tpl": {
+        "submit": [
+            {
+                "name": "FieldSave",
+                "value": "1",
+                "form": "",
+                "disabled": false
+            },
+            {
+                "name": "FieldFilter",
+                "value": "1",
+                "form": "",
+                "disabled": false
+            },
+            {
+                "name": "FieldRestore",
+                "value": "1",
+                "form": "",
+                "disabled": false
+            },
+            {
+                "name": "FieldRetire",
+                "value": "1",
+                "form": "",
+                "disabled": false
+            },
+            {
+                "name": "FieldDelete",
+                "value": "1",
+                "form": "",
+                "disabled": false
+            }
+        ],
+        "button": []
+    },
     "ticketsystem/import.tpl": {
         "submit": [
             {

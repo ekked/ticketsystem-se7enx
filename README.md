@@ -100,6 +100,7 @@ Then activate the extension and run the installer; see [doc/install.md](doc/inst
 | Search | [doc/search.md](doc/search.md) |
 | Reports and the CSV export | [doc/reports.md](doc/reports.md) |
 | Canned replies and macros | [doc/canned-replies.md](doc/canned-replies.md) |
+| Custom fields | [doc/custom-fields.md](doc/custom-fields.md) |
 | Merge and split | [doc/merge-split.md](doc/merge-split.md) |
 | Followers, watchers and CC | [doc/watchers.md](doc/watchers.md) |
 | Time tracking | [doc/time-tracking.md](doc/time-tracking.md) |

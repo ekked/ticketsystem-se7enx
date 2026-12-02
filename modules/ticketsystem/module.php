@@ -54,6 +54,12 @@ $ViewList['canned'] = array(
     'default_navigation_part' => 'ezticketsystemnavigationpart',
     'params' => array(),
     'unordered_params' => array( 'edit' => 'edit' ) );
+// the custom fields of tickets: list and form for those with ticketsystem/manage, changes need ticketsystem/fields
+$ViewList['fields'] = array(
+    'script' => 'fields.php',
+    'default_navigation_part' => 'ezticketsystemnavigationpart',
+    'params' => array(),
+    'unordered_params' => array( 'edit' => 'edit', 'queue' => 'queue' ) );
 // 1.2: time tracking report and CSV (ticketsystem/report; doc/time-tracking.md)
 $ViewList['time'] = array(
     'script' => 'time.php',

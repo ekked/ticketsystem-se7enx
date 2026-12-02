@@ -36,7 +36,7 @@
 7. If the site runs exp_request_shield, let the forms through (EXP-POST allows POST only where the kernel takes
    forms), in the site's main rule file:
    ```
-   [SITE-TICKETS-POST] allow POST **/ticketsystem/new **/ticketsystem/view/**
+   [SITE-TICKETS-POST] allow POST **/ticketsystem/new **/ticketsystem/view/** **/ticketsystem/fields
    [SITE-TICKETS-RATE] allow POST **/ticketsystem/rate/**
    ```
 8. The cronjob part `ticketsystem` runs the SLA escalation and closes resolved tickets

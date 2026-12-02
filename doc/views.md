@@ -63,7 +63,7 @@ Katalyst. The classic design `admin` is not served by this extension; it has no 
   Katalyst it stands next to Katalyst's own tab "Tickets", which reads the same tickets.
 - **The left menu**: menu.ini `[Leftmenu_ticketsystem]` drawn by `parts/ini_menu.tpl` with the groups Tickets and Manage, the current page marked (`design/admin4/templates/parts/ticketsystem/menu.tpl`). The lists (Not resolved, Needs a staff reply, Assigned
   to me, Unassigned, Urgent, Escalated, Resolved or closed, All tickets, New ticket), then the management pages
-  (Reports, Search, Canned replies, SLA and escalation (the board `ticketsystem/sla`), Satisfaction, Queues and categories, Mail, files and ratings; Import only
+  (Reports, Search, Canned replies, Custom fields, SLA and escalation (the board `ticketsystem/sla`), Satisfaction, Queues and categories, Mail, files and ratings; Import only
   when `[ImportSettings] Enabled=enabled`). Each list is a link with view parameters.
 - **The list**, top down: the page head, the status figures (each a link to the same filter with that status), the
   filter bar (it posts and is redirected to view parameters), the active filters as removable chips, the sortable
@@ -93,6 +93,7 @@ handler (`override/templates/edit_ticket.tpl`, `templates/ticketsystem/ticketsys
 | `ticketsystem/search` | `report` (customers: `read` with `[SearchSettings] Customers=enabled`) | the search with its filters ([search.md](search.md)) |
 | `ticketsystem/reports` | `report` | the figures of a period and queue, `(format)/csv` the export ([reports.md](reports.md)) |
 | `ticketsystem/canned` | `canned` | the canned replies and macros: list, `(edit)/new`, `(edit)/<id>` ([canned-replies.md](canned-replies.md)) |
+| `ticketsystem/fields` | `manage` to look, `fields` to change | the custom fields: list (with `(queue)/<category>`), `(edit)/new`, `(edit)/<id>` ([custom-fields.md](custom-fields.md)) |
 
 Each has a plain template in `design/standard/templates/ticketsystem/` and one for the administration in
 `design/admin4/templates/ticketsystem/`. Every filter form posts with the form token and is redirected to view
