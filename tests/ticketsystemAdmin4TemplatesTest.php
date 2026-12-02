@@ -243,7 +243,7 @@ class ticketsystemAdmin4TemplatesTest extends TestCase
             $this->assertDoesNotMatchRegularExpression( '/\bfa-(?:solid|regular|brands|[a-z0-9-]+)\b/', file_get_contents( $tpl ), basename( $tpl ) );
     }
 
-    /** Two templates of the classic content-edit frame predate the guard and still carry an inline handler. */
+    /** Two templates of the classic content-edit frame predate the guard and still carry an inline handler or an inline script block; the guard skips them (design D6a). */
     private const LEGACY_INLINE = array( 'design/standard/override/templates/edit_ticket.tpl', 'design/standard/templates/ticketsystem/ticketsystem.tpl' );
 
     public function testNoJqueryAndNoInlineScriptOrStyle()

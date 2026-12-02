@@ -83,7 +83,8 @@ Every control is a `<button>` (never `<input type="submit">`). A button or butto
 has an icon for starts with `<span class="a4-icon a4-bi-<name>" aria-hidden="true"></span>`; admin4 draws it as a CSS
 mask in the text colour. Only icons the kernel defines are used, and `tests/ticketsystemAdmin4TemplatesTest.php`
 checks that each one has a rule in the kernel's `components.css`. The same test keeps jQuery, inline handlers and
-`<script>` without `src` out of the templates.
+`<script>` without `src` out of the templates, except two classic content-edit templates that still carry an inline
+handler (`override/templates/edit_ticket.tpl`, `templates/ticketsystem/ticketsystem.tpl`).
 
 ## Staff pages: search, reports, canned replies (1.1)
 
