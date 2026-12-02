@@ -160,6 +160,54 @@ class ticketsystemFields
     }
 
     /**
+     * Gives a ticket the values of another one for the fields it has no value for (a merge); its own values stay. Every
+     * copied value writes a history event on $to, as a change from empty. A service copy: the caller has checked the
+     * rights. Values of retired fields are copied like any other, since retiring keeps the data.
+     *
+     * @return int values copied
+     */
+    public function copyMissing( ticketsystemTicket $from, ticketsystemTicket $to, $actorId )
+    {
+        $have = ticketsystemFieldValue::forTicket( $to->attribute( 'id' ) );
+        $n = 0;
+        foreach ( ticketsystemFieldValue::forTicket( $from->attribute( 'id' ) ) as $fieldId => $row )
+        {
+            $field = ticketsystemField::fetchByID( (int)$fieldId );
+            if ( isset( $have[(int)$fieldId] ) || !$field )
+                continue;
+            self::copyRow( $row, $to, (int)$actorId );
+            ticketsystemService::event( $to, (int)$actorId, 'cf_' . $field->attribute( 'identifier' ), '',
+                                        mb_substr( (string)$row->attribute( 'value_text' ), 0, 255 ) );
+            $n++;
+        }
+        return $n;
+    }
+
+    /**
+     * Gives a ticket all values of another one (a split), without history events, like the values a ticket starts with.
+     *
+     * @return int values copied
+     */
+    public function copyAll( ticketsystemTicket $from, ticketsystemTicket $to )
+    {
+        $n = 0;
+        foreach ( ticketsystemFieldValue::forTicket( $from->attribute( 'id' ) ) as $row )
+        {
+            self::copyRow( $row, $to, (int)$row->attribute( 'modified_by' ) );
+            $n++;
+        }
+        return $n;
+    }
+
+    /** Stores a copy of a value row on another ticket. */
+    protected static function copyRow( ticketsystemFieldValue $row, ticketsystemTicket $to, $actorId )
+    {
+        ticketsystemFieldValue::make( array( 'ticket_id' => (int)$to->attribute( 'id' ), 'field_id' => (int)$row->attribute( 'field_id' ),
+            'value_text' => (string)$row->attribute( 'value_text' ), 'value_search' => (string)$row->attribute( 'value_search' ),
+            'value_int' => (int)$row->attribute( 'value_int' ), 'modified' => time(), 'modified_by' => (int)$actorId ) )->store();
+    }
+
+    /**
      * The values of a ticket the reader may see: the visible fields of the ticket's current queue, set or not.
      * Nothing when the reader may not read the ticket.
      *

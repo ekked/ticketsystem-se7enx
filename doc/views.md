@@ -26,6 +26,8 @@ redirects (post/redirect/get) with a one-time message.
 | `TicketFollow`, `TicketUnfollow` | view | `read` | 1.2: follow the ticket by e-mail, or stop ([watchers.md](watchers.md)) |
 | `TicketCcAdd` (`TicketCcAddress`), `TicketCcRemove` (`TicketCcID`) | view | `reply` | 1.2: CC addresses |
 | `TicketWatchAdd` (`TicketWatcher`), `TicketWatchRemove` (`TicketWatcherID`) | view | `manage` | 1.2: staff watchers |
+| `TicketFieldsRefresh` | new | `create` | redraws the new ticket form with the custom fields of the chosen queue; opens nothing ([custom-fields.md](custom-fields.md)) |
+| `TicketFieldsSave` (`TicketField[<identifier>]`, `TicketFieldSent[<identifier>]`) | view | `reply` or `manage` | custom field values on the ticket; a value for a field the reader may not change is ignored ([custom-fields.md](custom-fields.md)) |
 | `TicketMerge` (`TicketMergeInto`), `TicketSplit` (`TicketSplitPosts[]`, `TicketSplitSubject`) | view | `manage` | 1.2: merge and split ([merge-split.md](merge-split.md)) |
 | `TicketTimeSpent`, `TicketTimeBillable`, `TicketTimeRemark` with `TicketReply` or `TicketNote`; `TicketTimeRemove` (`TicketTimeID`) | view | `manage` | 1.2: time tracking ([time-tracking.md](time-tracking.md)) |
 

@@ -51,6 +51,19 @@ The list shows each field's name, identifier, type, queues, flags and the number
 
 Every form carries a form token. A form sent without a valid token saves nothing and asks to be sent again.
 
+## On tickets
+
+- **New ticket form:** the fields of the chosen queue are part of the form (the button `TicketFieldsRefresh` redraws it for another queue and
+  opens nothing); customers never see staff-only or user fields. An empty value has no row.
+- **On the ticket:** the card shows the visible fields of the ticket's queue. The form `TicketFieldsSave` (with
+  `TicketField[<identifier>]` and `TicketFieldSent[<identifier>]`, the fields the form showed) saves them all or none. Staff who can read the ticket change every field of its
+  queue; anyone else needs the right to reply, an open ticket, and a field that is neither staff-only nor a user field.
+  A value sent for a field the reader may not change is ignored.
+- **History:** each change writes an event `cf_<identifier>` with the old and the new value.
+- **Merge and split:** the ticket that stays after a merge takes the merged ticket's values for fields it has no value
+  for and keeps its own values otherwise (history entries for the values taken). A ticket split off another starts with
+  the values of the original, without history entries ([merge-split.md](merge-split.md)).
+
 ## The policy
 
 | Function | Grants |
