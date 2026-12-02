@@ -223,6 +223,7 @@ class ticketsystemService
         if ( !$this->access->may( 'create' ) )
             return self::fail( 'You cannot open tickets with this account.' );
         list( $errors, $v ) = $this->validateNew( $in );
+        $fields = $this->validateFields( $in, $v, $errors );
         if ( $errors )
             return self::fail( 'Please check the form.', $errors );
         $user = $this->access->user();
@@ -241,7 +242,27 @@ class ticketsystemService
             $v['subscription_id'] = 0;
         return $this->create( $user, $accountKey, $v, array( 'creator_id' => $uid, 'notify' => true, 'staff_post' => $this->access->isStaff(),
                                                              'files' => isset( $in['files'] ) ? (array)$in['files'] : array(),
-                                                             'source' => isset( $in['source'] ) ? (string)$in['source'] : 'web' ) );
+                                                             'source' => isset( $in['source'] ) ? (string)$in['source'] : 'web',
+                                                             'fields' => $fields ) );
+    }
+
+    /**
+     * Validates the custom field values of a new ticket. Nothing is read unless the form named the fields it showed
+     * (fields_sent); then only the fields the reader may fill in count.
+     *
+     * @param array $in fields (identifier => input), fields_sent (identifiers)
+     * @param array $v clean values of validateNew()
+     * @param array $errors extended by cf_<identifier> => message
+     * @return array clean values for create()
+     */
+    protected function validateFields( array $in, array $v, array &$errors )
+    {
+        if ( !isset( $in['fields_sent'] ) )
+            return array();
+        list( $fieldErrors, $clean ) = ( new ticketsystemFields( $this->access, $this->settings ) )->validate(
+            $v['category'], isset( $in['fields'] ) ? (array)$in['fields'] : array(), array_map( 'strval', array_filter( (array)$in['fields_sent'], 'is_scalar' ) ) );
+        $errors += $fieldErrors;
+        return $clean;
     }
 
     /**
@@ -253,7 +274,7 @@ class ticketsystemService
      * @param string $accountKey
      * @param array $v clean values of validateNew()
      * @param array $o creator_id, notify (bool), staff_post (bool: the creator writes as staff), files, source,
-     *                 external_id, message
+     *                 external_id, message, fields (clean custom field values of ticketsystemFields::validate())
      */
     protected function create( eZUser $opener, $accountKey, array $v, array $o )
     {
@@ -316,6 +337,8 @@ class ticketsystemService
             'sla_level' => (string)$level['level'], 'response_due' => $responseDue, 'resolve_due' => $resolveDue,
             'project_key' => $project ) );
         $ticket->store();
+        if ( !empty( $o['fields'] ) )
+            ( new ticketsystemFields( $this->access, $this->settings ) )->storeNew( $ticket, $o['fields'], $creatorId );
         self::subscribe( (int)$object->attribute( 'main_node_id' ), $openerId );
         if ( $creatorId !== $openerId )
             self::subscribe( (int)$object->attribute( 'main_node_id' ), $creatorId );
@@ -394,6 +417,7 @@ class ticketsystemService
         if ( !$this->access->isStaff() || !$this->access->may( 'create' ) )
             return self::fail( 'Only support staff can open tickets for customers.' );
         list( $errors, $v ) = $this->validateNew( $in );
+        $fields = $this->validateFields( $in, $v, $errors );
         list( $customer, $accountKey, $why ) = $this->customerFor( isset( $in['user'] ) ? $in['user'] : '', isset( $in['customer'] ) ? (int)$in['customer'] : 0 );
         if ( !$customer )
             $errors['customer'] = $why;
@@ -411,7 +435,7 @@ class ticketsystemService
         $notify = !empty( $in['notify'] );
         $r = $this->create( $customer, $accountKey, $v, array(
             'creator_id' => $this->access->userId(), 'staff_post' => true, 'notify' => $notify, 'source' => 'staff',
-            'files' => isset( $in['files'] ) ? (array)$in['files'] : array(),
+            'files' => isset( $in['files'] ) ? (array)$in['files'] : array(), 'fields' => $fields,
             'message' => $notify ? 'Ticket %s is open for the customer, who got the opening post by e-mail.'
                                  : 'Ticket %s is open for the customer. No mail was sent; later replies reach them.' ) );
         if ( $r['ok'] )
