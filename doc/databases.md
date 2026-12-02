@@ -57,3 +57,26 @@ ezoracle 2.3.14 or later (2.3.13 and earlier do not know it).
 The maintainers' engine test installs the tables on an empty database of each engine (and upgrades a 1.0 table),
 then runs the index, the numbers (four processes at once), the staff list's filters and sorting, notes, history, canned
 replies, files, the search through the post index (a note found only by staff) and the SLA run, and drops everything.
+
+## Tests
+
+Run both suites from the root of an Exponential installation, with the class autoloads generated
+(`php bin/php/ezpgenerateautoloads.php -e`).
+
+The pure suite needs no database:
+
+```
+vendor/bin/phpunit --no-coverage -c extension/ticketsystem/phpunit.xml.dist
+```
+
+The database suite runs every test class on its own throwaway database (`exp_test_<pid>_<random>`), installs the
+package's tables, classes and roles there once, and drops the database at the end of the run. It needs an account that
+may create and drop databases named `exp\_test\_%`:
+
+```
+EXP_TEST_DB_USER=... EXP_TEST_DB_PASSWORD=... \
+  vendor/bin/phpunit --no-coverage --group database extension/ticketsystem/tests/database/
+```
+
+It never writes to the database of a site. Without a suitable account its tests are skipped, and a skip is not a pass.
+`phpunit.xml.dist` excludes `tests/database`, so the pure suite does not collect it.
