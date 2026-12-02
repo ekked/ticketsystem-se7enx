@@ -723,11 +723,31 @@ class ticketsystemService
             }
         };
         $out = array();
+        $fieldRows = array();
         foreach ( ticketsystemEvent::fetchBy( array( 'ticket_id' => (int)$t->attribute( 'id' ) ), array( 'created' => 'asc', 'id' => 'asc' ), 0, 500 ) as $e )
         {
             $k = (string)$e->attribute( 'kind' );
+            $old = (string)$e->attribute( 'old_value' );
+            $new = (string)$e->attribute( 'new_value' );
+            if ( strpos( $k, 'cf_' ) === 0 )
+            {
+                // a custom field: its name and the values as displayed; a deleted definition keeps its identifier
+                $identifier = substr( $k, 3 );
+                if ( !array_key_exists( $identifier, $fieldRows ) )
+                {
+                    $row = ticketsystemField::fetchByIdentifier( $identifier );
+                    $fieldRows[$identifier] = $row ? $row->asArray() : null;
+                }
+                $field = $fieldRows[$identifier];
+                $show = function ( $v ) use ( $field ) {
+                    return $field ? ticketsystemFieldType::display( $field, $v, ticketsystemFields::userNames( $field, $v ) ) : $v;
+                };
+                $out[] = array( 'kind' => 'field', 'field' => $field ? (string)$field['name'] : $identifier, 'actor' => $name( $e->attribute( 'actor_id' ) ),
+                                'created' => (int)$e->attribute( 'created' ), 'old' => $show( $old ), 'new' => $show( $new ) );
+                continue;
+            }
             $out[] = array( 'kind' => $k, 'actor' => $name( $e->attribute( 'actor_id' ) ), 'created' => (int)$e->attribute( 'created' ),
-                            'old' => $label( $k, (string)$e->attribute( 'old_value' ) ), 'new' => $label( $k, (string)$e->attribute( 'new_value' ) ) );
+                            'old' => $label( $k, $old ), 'new' => $label( $k, $new ) );
         }
         return $out;
     }

@@ -228,6 +228,12 @@
                 "disabled": false
             },
             {
+                "name": "TicketFieldsSave",
+                "value": "1",
+                "form": "",
+                "disabled": false
+            },
+            {
                 "name": "TicketClaim",
                 "value": "1",
                 "form": "",

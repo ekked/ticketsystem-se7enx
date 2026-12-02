@@ -157,7 +157,7 @@ class ticketsystemFieldValue extends ticketsystemRow
      * Whether a user may change a field on a ticket: staff who can read the ticket may change every field of its
      * queue; anyone else needs the right to reply, an open ticket, and a field that is neither staff-only nor a user.
      */
-    protected static function mayChange( ticketsystemAccess $access, ticketsystemSettings $settings, ticketsystemTicket $ticket, ticketsystemField $field )
+    public static function mayChange( ticketsystemAccess $access, ticketsystemSettings $settings, ticketsystemTicket $ticket, ticketsystemField $field )
     {
         if ( !ticketsystemFieldType::appliesTo( (string)$field->attribute( 'categories' ), (string)$ticket->attribute( 'category' ) ) )
             return false;

@@ -128,6 +128,7 @@ class ticketsystemAdmin4TemplatesTest extends TestCase
         array( 'ticketsystem/view.tpl', 'Assign', 'link-45deg' ),
         array( 'ticketsystem/view.tpl', 'Set priority', 'check-lg' ),
         array( 'ticketsystem/view.tpl', 'Move', 'arrows-move' ),
+        array( 'ticketsystem/view.tpl', 'Save the fields', 'floppy' ),
         array( 'ticketsystem/view.tpl', 'Save the note', 'floppy' ),
         array( 'ticketsystem/view.tpl', 'Send the reply', 'envelope' ),
         array( 'ticketsystem/view.tpl', 'Send the rating', 'envelope' ),

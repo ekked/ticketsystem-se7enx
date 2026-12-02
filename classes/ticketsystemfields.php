@@ -159,6 +159,70 @@ class ticketsystemFields
         return $n;
     }
 
+    /**
+     * The values of a ticket the reader may see: the visible fields of the ticket's current queue, set or not.
+     * Nothing when the reader may not read the ticket.
+     *
+     * @return array[] identifier, name, type, staff_only, value_text, display, empty
+     */
+    public function ticketValues( ticketsystemTicket $t )
+    {
+        if ( !$this->access->canRead( $t ) )
+            return array();
+        $stored = ticketsystemFieldValue::forTicket( $t->attribute( 'id' ) );
+        $out = array();
+        foreach ( $this->visibleFields( (string)$t->attribute( 'category' ) ) as $f )
+        {
+            $text = isset( $stored[(int)$f['id']] ) ? (string)$stored[(int)$f['id']]->attribute( 'value_text' ) : '';
+            $out[] = array( 'identifier' => $f['identifier'], 'name' => $f['name'], 'type' => $f['field_type'], 'staff_only' => (int)$f['staff_only'],
+                            'value_text' => $text, 'display' => ticketsystemFieldType::display( $f, $text, self::userNames( $f, $text ) ),
+                            'empty' => $text === '' );
+        }
+        return $out;
+    }
+
+    /**
+     * Saves what the field form of a ticket sent. Every value is validated before anything is written; a value for a
+     * field the reader may not change is ignored. Each change writes a history event.
+     *
+     * @param array $posted identifier => input
+     * @param string[] $sent identifiers of the fields the form showed
+     * @return array ok, message, errors (cf_<identifier> => message)
+     */
+    public function save( ticketsystemTicket $t, array $posted, array $sent )
+    {
+        $category = (string)$t->attribute( 'category' );
+        if ( !$this->editableFields( $category, $t ) )
+            return array( 'ok' => false, 'message' => 'You cannot change these fields.', 'errors' => array() );
+        list( $errors, $clean ) = $this->validate( $category, $posted, array_map( 'strval', $sent ), $t );
+        if ( $errors )
+            return array( 'ok' => false, 'message' => 'Please correct the marked fields.', 'errors' => $errors );
+
+        $changed = 0;
+        $db = eZDB::instance();
+        $db->begin();
+        foreach ( $clean as $fieldId => $c )
+        {
+            // the rule of the single-value path is checked again for every field written
+            $row = ticketsystemField::fetchByID( (int)$fieldId );
+            if ( !$row || !ticketsystemFieldValue::mayChange( $this->access, $this->settings, $t, $row ) )
+                continue;
+            if ( ticketsystemFieldValue::write( $t, $c['field'], $c, $this->access->userId(), true ) )
+                $changed++;
+        }
+        $db->commit();
+        return array( 'ok' => true, 'message' => $changed ? 'The fields were saved.' : 'Nothing changed.', 'errors' => array() );
+    }
+
+    /** The name of the user a user field holds, for display(); a user that no longer exists shows as #<id>. */
+    public static function userNames( array $field, $valueText )
+    {
+        if ( $field['field_type'] !== 'user' || (int)$valueText <= 0 )
+            return array();
+        $o = eZContentObject::fetch( (int)$valueText );
+        return $o ? array( (int)$valueText => (string)$o->attribute( 'name' ) ) : array();
+    }
+
     protected function staffMembers()
     {
         if ( $this->staff === null )
