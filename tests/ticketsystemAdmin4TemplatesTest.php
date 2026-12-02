@@ -89,6 +89,100 @@ class ticketsystemAdmin4TemplatesTest extends TestCase
         return array_keys( $out );
     }
 
+    /** Template, label and the admin4 icon its button carries; labels without a row, or whose icon the kernel lacks, are not listed. */
+    const ICONS = array(
+        array( 'ticketsystem/import.tpl', 'Store the export', 'floppy' ),
+        array( 'ticketsystem/import.tpl', 'Run the import', 'upload' ),
+        array( 'ticketsystem/time.tpl', 'Show', 'search' ),
+        array( 'ticketsystem/time.tpl', 'Download CSV', 'download' ),
+        array( 'ticketsystem/reports.tpl', 'Show', 'search' ),
+        array( 'ticketsystem/reports.tpl', 'Download CSV', 'download' ),
+        array( 'ticketsystem/canned.tpl', 'Back to the list', 'arrow-left' ),
+        array( 'ticketsystem/canned.tpl', 'Save', 'floppy' ),
+        array( 'ticketsystem/canned.tpl', 'Cancel', 'x-lg' ),
+        array( 'ticketsystem/canned.tpl', 'Show', 'search' ),
+        array( 'ticketsystem/canned.tpl', 'New canned reply', 'plus-lg' ),
+        array( 'ticketsystem/canned.tpl', 'Change', 'pencil' ),
+        array( 'ticketsystem/canned.tpl', 'Delete', 'trash' ),
+        array( 'ticketsystem/search.tpl', 'Search', 'search' ),
+        array( 'ticketsystem/search.tpl', 'Previous', 'chevron-left' ),
+        array( 'ticketsystem/search.tpl', 'Next', 'chevron-right' ),
+        array( 'ticketsystem/list.tpl', 'Filter', 'search' ),
+        array( 'ticketsystem/list.tpl', 'Reset', 'arrow-counterclockwise' ),
+        array( 'ticketsystem/list.tpl', 'Newer', 'chevron-left' ),
+        array( 'ticketsystem/list.tpl', 'Older', 'chevron-right' ),
+        array( 'ticketsystem/new.tpl', 'Cancel', 'x-lg' ),
+        array( 'ticketsystem/view.tpl', 'Set status', 'check-lg' ),
+        array( 'ticketsystem/view.tpl', 'Mark as solved', 'check-circle-fill' ),
+        array( 'ticketsystem/view.tpl', 'Reopen the ticket', 'arrow-counterclockwise' ),
+        array( 'ticketsystem/view.tpl', 'Take it', 'link-45deg' ),
+        array( 'ticketsystem/view.tpl', 'Assign', 'link-45deg' ),
+        array( 'ticketsystem/view.tpl', 'Set priority', 'check-lg' ),
+        array( 'ticketsystem/view.tpl', 'Move', 'arrows-move' ),
+        array( 'ticketsystem/view.tpl', 'Save the note', 'floppy' ),
+        array( 'ticketsystem/view.tpl', 'Send the reply', 'envelope' ),
+        array( 'ticketsystem/view.tpl', 'Send the rating', 'envelope' ),
+        array( 'ticketsystem/view.tpl', 'Follow', 'bell' ),
+        array( 'ticketsystem/view.tpl', 'Remove', 'trash' ),
+        array( 'ticketsystem/view.tpl', 'Add as watcher', 'plus-lg' ),
+        array( 'ticketsystem/view.tpl', 'Add', 'plus-lg' ),
+        array( 'ticketsystem/parts/admin_open.tpl', 'New ticket', 'plus-lg' ),
+    );
+
+    /** @return string[] contents of all admin4 templates, keyed by path relative to design/admin4/templates */
+    private static function templateSources(): array
+    {
+        $out = array();
+        foreach ( self::templateKeys() as $key )
+            $out[$key] = file_get_contents( __DIR__ . '/../design/admin4/templates/' . $key );
+        return $out;
+    }
+
+    public function testButtonsCarryTheirIcon()
+    {
+        $tc = '(?<tc>\{(?:[^{}]|(?&tc))*\})';
+        foreach ( self::ICONS as list( $template, $label, $icon ) )
+        {
+            $source = preg_replace( '/\{\*.*?\*\}/s', '', file_get_contents( __DIR__ . '/../design/admin4/templates/' . $template ) );
+            $span = '<span class="a4-icon a4-bi-' . $icon . '" aria-hidden="true"></span>';
+            preg_match_all( '/<(?<el>button|a)\b(?:[^>{]|' . $tc . ')*>(?<inner>.*?)<\/(?P=el)>/s', $source, $m );
+            $found = 0;
+            foreach ( $m['inner'] as $inner )
+            {
+                if ( !preg_match( '/^(?:<span class="a4-icon[^>]*><\/span>)?\{\'' . preg_quote( $label, '/' ) . '\'\|i18n/', $inner ) )
+                    continue;
+                $found++;
+                $this->assertStringStartsWith( $span, $inner, "$template: '$label'" );
+            }
+            $this->assertGreaterThan( 0, $found, "$template: no button labelled '$label'" );
+        }
+    }
+
+    public function testIconsAreDefinedByTheKernel()
+    {
+        $css = dirname( __DIR__, 3 ) . '/design/admin4/stylesheets/components.css';
+        if ( !is_file( $css ) )
+            $this->markTestSkipped( "kernel admin4 stylesheet not found at $css" );
+        preg_match_all( '/\.a4-bi-([a-z0-9-]+)/', file_get_contents( $css ), $m );
+        $defined = array_flip( $m[1] );
+        $used = array();
+        foreach ( self::templateSources() as $key => $src )
+        {
+            preg_match_all( '/a4-bi-([a-z0-9-]+)/', $src, $u );
+            foreach ( $u[1] as $name )
+                $used[$name] = $key;
+        }
+        $this->assertNotEmpty( $used );
+        foreach ( $used as $name => $key )
+            $this->assertArrayHasKey( $name, $defined, "a4-bi-$name in $key has no rule in the kernel stylesheet" );
+    }
+
+    public function testNoInputButtons()
+    {
+        foreach ( self::templateSources() as $key => $src )
+            $this->assertDoesNotMatchRegularExpression( '/<input\b[^>]*\ba4-btn\b/i', $src, $key );
+    }
+
     public function testNoClassicDesign()
     {
         $this->assertDirectoryDoesNotExist( __DIR__ . '/../design/admin' );
