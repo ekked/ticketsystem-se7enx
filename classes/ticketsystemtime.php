@@ -175,15 +175,35 @@ class ticketsystemTime
         return array( 'This activity cannot be chosen.', '' );
     }
 
-    /** Whether new time on a ticket is billable unless staff say otherwise: not covered, and [TimeSettings] DefaultBillable. */
-    public function defaultBillable( ticketsystemTicket $t )
+    /** How new time of an activity is billed: [TimeSettings] ActivityBillable for it, else DefaultBillable (uncovered|always|never). */
+    public function billableMode( $activity )
     {
-        $mode = (string)$this->settings->value( 'TimeSettings', 'DefaultBillable', 'uncovered' );
+        $valid = array( 'uncovered', 'always', 'never' );
+        $own = (array)$this->settings->value( 'TimeSettings', 'ActivityBillable', array() );
+        if ( is_string( $activity ) && isset( $own[$activity] ) && is_string( $own[$activity] ) && in_array( $own[$activity], $valid, true ) )
+            return $own[$activity];
+        $mode = $this->settings->value( 'TimeSettings', 'DefaultBillable', 'uncovered' );
+        return is_string( $mode ) && in_array( $mode, $valid, true ) ? $mode : 'uncovered';
+    }
+
+    /** Whether time is billable for a mode and the covering reason of the account ('' = not covered). */
+    public static function billableFor( $mode, $covered )
+    {
         if ( $mode === 'never' )
             return false;
-        if ( $mode === 'always' )
-            return true;
-        return $this->coveredBy( (string)$t->attribute( 'account_key' ), (int)$t->attribute( 'subscription_id' ), (string)$t->attribute( 'sla_level' ) ) === '';
+        return $mode === 'always' || $covered === '';
+    }
+
+    /**
+     * Whether new time on a ticket is billable unless staff say otherwise: by the mode of the activity (null = the
+     * default activity of the ticket's queue) and whether the account is covered.
+     */
+    public function defaultBillable( ticketsystemTicket $t, $activity = null )
+    {
+        if ( $activity === null )
+            $activity = $this->defaultActivity( (string)$t->attribute( 'category' ) );
+        return self::billableFor( $this->billableMode( $activity ),
+            $this->coveredBy( (string)$t->attribute( 'account_key' ), (int)$t->attribute( 'subscription_id' ), (string)$t->attribute( 'sla_level' ) ) );
     }
 
     /**

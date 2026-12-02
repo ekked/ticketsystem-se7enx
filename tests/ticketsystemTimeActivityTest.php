@@ -67,4 +67,28 @@ class ticketsystemTimeActivityTest extends TestCase
         foreach ( array( 'meeting', 'travel', "x' OR 1=1" ) as $bad )
             $this->assertSame( array( 'This activity cannot be chosen.', '' ), $t->checkActivity( $bad, 'x' ), $bad );
     }
+
+    protected function billing( array $over )
+    {
+        return new ticketsystemTime( new ticketsystemSettings( array( 'TimeSettings' => $over ) ) );
+    }
+
+    public function testBillableModePerActivity()
+    {
+        $t = $this->billing( array( 'DefaultBillable' => 'always', 'ActivityBillable' => array( 'meeting' => 'never', 'support' => 'sometimes' ) ) );
+        $this->assertSame( 'never', $t->billableMode( 'meeting' ) );
+        $this->assertSame( 'always', $t->billableMode( 'development' ) );
+        $this->assertSame( 'always', $t->billableMode( '' ) );
+        $this->assertSame( 'always', $t->billableMode( 'support' ) );
+        $this->assertSame( 'uncovered', $this->billing( array() )->billableMode( 'meeting' ) );
+        $this->assertSame( 'uncovered', $this->billing( array( 'DefaultBillable' => 'x' ) )->billableMode( null ) );
+    }
+
+    public function testBillableFor()
+    {
+        $this->assertFalse( ticketsystemTime::billableFor( 'never', '' ) );
+        $this->assertTrue( ticketsystemTime::billableFor( 'always', 'sla:gold' ) );
+        $this->assertTrue( ticketsystemTime::billableFor( 'uncovered', '' ) );
+        $this->assertFalse( ticketsystemTime::billableFor( 'uncovered', 'sla:gold' ) );
+    }
 }
