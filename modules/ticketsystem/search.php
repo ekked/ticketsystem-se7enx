@@ -6,7 +6,7 @@
  * then only their own scope and never the internal notes.
  * What: the text in the subjects and the text of every customer-visible post; for staff also in the internal notes
  * (marked "in an internal note"). Filters: number, status, priority, queue, assignee, customer (name or e-mail of the
- * opener), account, created from / to.
+ * opener), account, created from / to, and custom fields (SearchField[cf_x]; the ones the reader has a filter for).
  * How: the form posts here (SearchRun, with the form token) and is redirected to view parameters
  * (q)/<text>/(status)/<status>/(queue)/<queue>/(from)/<YYYY-MM-DD>/...: never GET parameters.
  *

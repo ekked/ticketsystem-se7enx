@@ -143,4 +143,18 @@ class ticketsystemFieldSearchTest extends ticketsystemDatabaseTestCase
         $this->assertSame( array( 'SearchField[cf_order]' ), array_column( $rows, 'name' ) );
         $this->assertSame( 'A-1', $rows[0]['value'] );
     }
+
+    public function testCustomerGetsNoUserFieldInTheSearch()
+    {
+        $this->setIni( 'SearchSettings', 'Customers', 'enabled' );
+        $this->makeField( array( 'identifier' => 'owner', 'name' => 'Owner', 'field_type' => 'user', 'searchable' => 1 ) );
+        $customer = $this->customer();
+        $this->actAs( $customer );
+        $this->assertArrayNotHasKey( 'cf_owner', $this->spec( $customer )['filters'] );
+        $this->assertSame( array(), ( new ticketsystemFields( new ticketsystemAccess( $customer ) ) )->searchRows( array( 'cf_owner' => 'me' ) ) );
+        $this->assertArrayNotHasKey( 'cf_owner', ticketsystemReport::searchFilter( array( 'cf_owner' => 'me' ), $this->spec( $customer ) ) );
+        $this->actAs( $this->admin() );
+        $this->assertArrayHasKey( 'cf_owner', ticketsystemReport::searchFilter( array( 'cf_owner' => 'me' ), $this->spec( $this->admin() ) ) );
+        $this->assertSame( array( 'SearchField[cf_owner]' ), array_column( ( new ticketsystemFields( new ticketsystemAccess( $this->admin() ) ) )->searchRows( array() ), 'name' ) );
+    }
 }

@@ -47,7 +47,7 @@
         {elseif $tsFF.type|eq( 'user' )}
         <select class="a4-input" id="{$tsFF.id|wash}" name="{$tsFF.name|wash}"><option value="">{'Anyone'|i18n( $tsI )}</option>
             <option value="me"{if $tsFF.value|eq( 'me' )} selected="selected"{/if}>{'Me'|i18n( $tsI )}</option>
-        {foreach $tsFF.staff as $tsK => $tsL}<option value="{$tsK}"{if $tsFF.value|eq( $tsK )} selected="selected"{/if}>{$tsL|wash}</option>{/foreach}
+        {foreach $tsFF.staff as $tsK => $tsL}<option value="{$tsK|wash}"{if $tsFF.value|eq( $tsK )} selected="selected"{/if}>{$tsL|wash}</option>{/foreach}
         </select>
         {elseif $tsFF.type|eq( 'checkbox' )}
         <select class="a4-input" id="{$tsFF.id|wash}" name="{$tsFF.name|wash}"><option value="">{'Any'|i18n( $tsI )}</option>

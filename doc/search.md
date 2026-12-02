@@ -41,7 +41,7 @@ engine test, where the opener of a ticket searches a word that appears only in i
 | `(customer)` | a part of the opener's name or e-mail address (staff only) |
 | `(account)` | `user-<id>` or `katalyst-<customer id>` (staff only) |
 | `(from)`, `(to)` | the opening date, `YYYY-MM-DD`, both inclusive |
-| `(cf_<identifier>)` | a custom field filter, with the values of the list filters (see [custom-fields.md](custom-fields.md)); the form has an input `SearchField[cf_<identifier>]` for every searchable field the reader may see |
+| `(cf_<identifier>)` | a custom field filter, with the values of the list filters (see [custom-fields.md](custom-fields.md)); the form has an input `SearchField[cf_<identifier>]` for every searchable field the reader may see (customers get neither staff-only nor staff member fields) |
 | `(offset)` | paging |
 
 A filter on a field the reader has no filter for (staff-only for a customer, retired, not searchable) or with a

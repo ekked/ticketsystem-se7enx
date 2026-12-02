@@ -65,7 +65,7 @@ class ticketsystemFields
     }
 
     /**
-     * The list filters the reader has: searchable, not retired fields, staff-only ones for staff alone.
+     * The list filters the reader has: searchable, not retired fields; staff-only and staff member fields for staff alone.
      *
      * @return array cf_<identifier> => array( label, type 'field', field )
      */
@@ -75,7 +75,7 @@ class ticketsystemFields
         $out = array();
         foreach ( ticketsystemField::all() as $f )
         {
-            if ( !(int)$f->attribute( 'searchable' ) || ( !$staff && (int)$f->attribute( 'staff_only' ) ) )
+            if ( !(int)$f->attribute( 'searchable' ) || ( !$staff && ( (int)$f->attribute( 'staff_only' ) || $f->attribute( 'field_type' ) === 'user' ) ) )
                 continue;
             $out[$f->filterName()] = array( 'label' => (string)$f->attribute( 'name' ), 'type' => 'field', 'field' => $f->asArray() );
         }
@@ -128,6 +128,7 @@ class ticketsystemFields
      * and, for a reader who is not staff, staff-only fields are left out. Long text is matched in its first 255 characters.
      *
      * @param string $like a pattern of ticketsystemDesk::likePattern()
+     * @param int $max the most ticket ids to return
      * @return array ticket id => true, the newest first, at most $max
      */
     public function textMatches( $like, $max )
