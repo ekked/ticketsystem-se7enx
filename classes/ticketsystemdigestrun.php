@@ -34,9 +34,12 @@ class ticketsystemDigestRun
     public function run( $now = null, $dryRun = false )
     {
         $out = array( 'locked' => false, 'users' => 0, 'digests' => 0, 'items' => 0, 'dropped' => 0, 'failed' => 0, 'purged' => 0, 'due' => array() );
-        $lock = $dryRun ? null : static::lock();
-        if ( $lock === false )
+        $lock = $dryRun ? true : static::lock();
+        if ( $lock === false || $lock === null )
         {
+            // busy, or no lock file could be opened: either way nothing runs unlocked
+            if ( $lock === null )
+                eZLog::write( 'digest run skipped: the lock file cannot be opened', 'ticketsystem.log' );
             $out['locked'] = true;
             return $out;
         }
@@ -111,8 +114,10 @@ class ticketsystemDigestRun
                 $key = bin2hex( random_bytes( 8 ) );
                 foreach ( $keep as $item )
                 {
+                    // the attempt counts at the claim, so a run that dies before it records a result still uses one up
                     $item->setAttribute( 'claimed', $now );
                     $item->setAttribute( 'run_key', $key );
+                    $item->setAttribute( 'attempts', (int)$item->attribute( 'attempts' ) + 1 );
                     $item->store();
                 }
                 try
@@ -133,10 +138,8 @@ class ticketsystemDigestRun
                     }
                     else
                     {
-                        $n = (int)$item->attribute( 'attempts' ) + 1;
-                        $item->setAttribute( 'attempts', $n );
                         $item->setAttribute( 'claimed', 0 );
-                        if ( $n >= $attempts )
+                        if ( (int)$item->attribute( 'attempts' ) >= $attempts )
                         {
                             $item->setAttribute( 'sent', $now );
                             $item->setAttribute( 'result', 'failed' );
@@ -171,7 +174,7 @@ class ticketsystemDigestRun
         }
         finally
         {
-            if ( $lock )
+            if ( is_resource( $lock ) )
             {
                 flock( $lock, LOCK_UN );
                 fclose( $lock );
@@ -180,7 +183,7 @@ class ticketsystemDigestRun
         return $out;
     }
 
-    /** One run at a time (a lock file in the cache directory); a handle, or false when another run holds it. */
+    /** One run at a time (a lock file in the cache directory); a handle, false when another run holds it, null when the file cannot be opened. */
     protected static function lock()
     {
         $dir = class_exists( 'eZSys' ) ? eZSys::cacheDirectory() : sys_get_temp_dir();

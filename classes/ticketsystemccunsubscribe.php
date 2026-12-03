@@ -112,11 +112,13 @@ class ticketsystemCcUnsubscribe
         if ( $parsed === null )
             return array( 'state' => 'invalid' );
         $row = ticketsystemCC::fetchByID( $parsed['id'] );
+        // A missing row cannot be verified and a wrong signature must look the same, so a guessed id says nothing
+        // about which rows exist.
         if ( !$row )
             return array( 'state' => 'gone' );
         $secret = ( new ticketsystemMailer() )->secret();
         if ( !self::verify( $token, $parsed['id'], (string)$row->attribute( 'email' ), $secret ) )
-            return array( 'state' => 'invalid' );
+            return array( 'state' => 'gone' );
         $ticket = ticketsystemTicket::fetch( (int)$row->attribute( 'ticket_id' ) );
         return $ticket ? array( 'state' => 'ok', 'row' => $row, 'ticket' => $ticket ) : array( 'state' => 'gone' );
     }

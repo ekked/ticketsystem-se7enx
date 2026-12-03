@@ -196,7 +196,11 @@ class ticketsystemCcUnsubscribeTest extends ticketsystemDatabaseTestCase
     {
         list( $t, $token ) = $this->addressOf( 'gone-soon@example.invalid' );
         $bad = substr( $token, 0, -1 ) . ( substr( $token, -1 ) === 'a' ? 'b' : 'a' );
-        foreach ( array( $bad, 'junk', '' ) as $tok )
+        $gone = ticketsystemCcUnsubscribe::handle( 'POST', ( ticketsystemCcUnsubscribe::parse( $token )['id'] + 100000 ) . '.' . ticketsystemCcUnsubscribe::parse( $token )['signature'], array(), 'List-Unsubscribe=One-Click', false );
+        // a wrong signature on a live row answers like an id that does not exist: no hint which rows exist
+        $this->assertSame( $gone, ticketsystemCcUnsubscribe::handle( 'POST', $bad, array(), 'List-Unsubscribe=One-Click', false ) );
+        $this->assertSame( 'gone', $gone['state'] );
+        foreach ( array( 'junk', '' ) as $tok )
         {
             $r = ticketsystemCcUnsubscribe::handle( 'POST', $tok, array(), 'List-Unsubscribe=One-Click', false );
             $this->assertSame( 'invalid', $r['state'] );
@@ -303,5 +307,20 @@ class ticketsystemCcUnsubscribeTest extends ticketsystemDatabaseTestCase
         $r = ticketsystemCcUnsubscribe::handle( 'POST', $token, array(), 'List-Unsubscribe=One-Click', false );
         $this->assertSame( 'done', $r['state'] );
         $this->assertCount( 0, ticketsystemWatch::ccRows( $target ) );
+    }
+
+    public function testMergedTargetCopyLinkIsGoneSourceLinkStaysValid()
+    {
+        list( $source, $sourceToken, , $customer ) = $this->addressOf( 'gone-soon@example.invalid' );
+        $this->actAs( $customer );
+        $target = $this->openTicket( $customer );
+        $this->actAs( $this->admin() );
+        $this->assertTrue( !empty( ( new ticketsystemWatch( new ticketsystemAccess( $this->admin() ) ) )->addCc( $target, 'gone-soon@example.invalid' )['ok'] ) );
+        $targetRow = ticketsystemWatch::ccRows( $target )[0];
+        $targetToken = ticketsystemCcUnsubscribe::token( (int)$targetRow->attribute( 'id' ), 'gone-soon@example.invalid', ( new ticketsystemMailer() )->secret() );
+        $this->mergeInto( $source, $target );
+        $this->assertCount( 1, ticketsystemWatch::ccRows( $target ) );
+        $this->assertSame( 'gone', ticketsystemCcUnsubscribe::handle( 'GET', $targetToken, array(), '', false )['state'], 'documented: the target row was replaced' );
+        $this->assertSame( 'confirm', ticketsystemCcUnsubscribe::handle( 'GET', $sourceToken, array(), '', true )['state'] );
     }
 }

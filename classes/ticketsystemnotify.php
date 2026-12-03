@@ -205,10 +205,22 @@ class ticketsystemNotify
     public function queue( $userId, ticketsystemTicket $t, $kind, $postId )
     {
         $key = array( 'user_id' => (int)$userId, 'kind' => (string)$kind, 'ticket_id' => (int)$t->attribute( 'id' ), 'post_id' => (int)$postId );
-        if ( ticketsystemDigest::countBy( $key ) > 0 )
+        $old = ticketsystemDigest::fetchBy( $key, null, 0, 1 );
+        if ( $old && (int)$old[0]->attribute( 'sent' ) === 0 )
             return false;
         try
         {
+            if ( $old )
+            {
+                // the item was mailed (or given up) before: the same event again is a new item, so the row is reused
+                // (one row per user, kind, ticket and post)
+                $row = $old[0];
+                foreach ( array( 'claimed' => 0, 'run_key' => '', 'attempts' => 0, 'sent' => 0, 'result' => '' ) as $k => $v )
+                    $row->setAttribute( $k, $v );
+                $row->setAttribute( 'created', time() );
+                $row->store();
+                return true;
+            }
             ticketsystemDigest::make( $key + array( 'created' => time(), 'claimed' => 0, 'run_key' => '', 'attempts' => 0, 'sent' => 0, 'result' => '' ) )->store();
         }
         catch ( \Throwable $e )

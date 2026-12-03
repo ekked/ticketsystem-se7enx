@@ -193,7 +193,8 @@ class ticketsystemMerge extends ticketsystemService
             }
         }
         // an address that unsubscribed is not added again; an address on both tickets keeps the source's row, so the
-        // link of the copies sent so far stays valid
+        // link of the copies sent so far from the source stays valid; the link of an earlier copy from the target
+        // names the removed row and shows the "gone" page (no id mapping is kept)
         $targetRows = array();
         foreach ( ticketsystemWatch::ccRows( $target ) as $c )
             $targetRows[strtolower( (string)$c->attribute( 'email' ) )] = $c;

@@ -439,4 +439,69 @@ class ticketsystemDigestTest extends ticketsystemDatabaseTestCase
         $this->assertStringNotContainsString( '@', $added );
         $this->assertStringNotContainsString( (string)$follower->attribute( 'login' ), $added );
     }
+
+    public function testRepeatedAssignmentAfterSendIsQueuedAgain()
+    {
+        $a = $this->customer( 'a' );
+        $this->prefer( $a, array( 'delivery' => 'hourly' ) );
+        $this->actAs( $a );
+        $t = $this->openTicket( $a );
+        $this->actAs( $this->admin() );
+        $notify = new ticketsystemNotify();
+        $this->assertTrue( $notify->queue( $this->uid( $a ), $t, 'assignment', 0 ) );
+        $this->assertFalse( $notify->queue( $this->uid( $a ), $t, 'assignment', 0 ), 'a waiting item is not doubled' );
+        ( new ticketsystemDigestRun() )->run( $this->later() );
+        $this->assertSame( array( 'sent' ), $this->rows( $a )['results'] );
+        ticketsystemMailer::$capture = array();
+        $this->assertTrue( $notify->queue( $this->uid( $a ), $t, 'assignment', 0 ), 'the same event again after the send is new' );
+        $this->assertSame( array( '' ), $this->rows( $a )['results'] );
+        $r = ( new ticketsystemDigestRun() )->run( $this->later() + 60 );
+        $this->assertSame( 1, $r['digests'] );
+        $this->assertSame( 1, $this->mailsTo( $a ) );
+    }
+
+    public function testUnopenableLockSkipsTheRun()
+    {
+        list( $follower ) = $this->hourlyWithTwoItems();
+        $run = new class extends ticketsystemDigestRun {
+            protected static function lock() { return null; }
+        };
+        $r = $run->run( $this->later() );
+        $this->assertTrue( $r['locked'] );
+        $this->assertSame( 0, $this->mailsTo( $follower ) );
+        $this->assertSame( array( '', '' ), $this->rows( $follower )['results'] );
+    }
+
+    public function testCrashAfterClaimUsesUpAnAttempt()
+    {
+        list( $follower ) = $this->hourlyWithTwoItems();
+        $this->setIni( 'NotificationSettings', 'DigestAttempts', '1' );
+        $now = $this->later();
+        // a run that died after the claim: claimed, attempt counted at the claim, no result
+        foreach ( $this->rows( $follower )['rows'] as $row )
+        {
+            $row->setAttribute( 'claimed', $now - 7200 );
+            $row->setAttribute( 'attempts', 1 );
+            $row->store();
+        }
+        $r = ( new ticketsystemDigestRun() )->run( $now );
+        $this->assertSame( 0, $this->mailsTo( $follower ), 'the attempt was used up by the dead run' );
+        $this->assertSame( array( 'failed', 'failed' ), $this->rows( $follower )['results'] );
+    }
+
+    public function testClaimCountsTheAttemptBeforeTheSend()
+    {
+        list( $follower ) = $this->hourlyWithTwoItems();
+        $probe = new class extends ticketsystemMailer {
+            public $seen = array();
+            public function sendDigest( eZUser $user, array $tickets )
+            {
+                foreach ( ticketsystemDigest::fetchBy( array( 'user_id' => (int)$user->attribute( 'contentobject_id' ) ) ) as $row )
+                    $this->seen[] = (int)$row->attribute( 'attempts' );
+                return array( 'sent' => 1, 'captured' => 0, 'failed' => 0 );
+            }
+        };
+        ( new ticketsystemDigestRun( null, $probe ) )->run( $this->later() );
+        $this->assertSame( array( 1, 1 ), $probe->seen );
+    }
 }
