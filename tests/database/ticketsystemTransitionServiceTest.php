@@ -179,6 +179,26 @@ class ticketsystemTransitionServiceTest extends ticketsystemDatabaseTestCase
         $this->assertSame( 'waiting_staff', $this->statusOf( $t ) );
     }
 
+    /** A table only narrows: reopening still needs a solved ticket, solving one that is not done yet. */
+    public function testTableKeepsTheConditionsOfResolveAndReopen()
+    {
+        $customerRole = eZRole::fetchByName( ticketsystemInstaller::CUSTOMER_ROLE );
+        $this->rule( $customerRole, 'billing', '*', 'waiting_staff' );
+        $this->rule( $customerRole, 'billing', '*', 'resolved' );
+        $customer = $this->customer( 'cond' );
+        $s = $this->service( $customer );
+        foreach ( array( array( 'open', 'reopen' ), array( 'closed', 'reopen' ), array( 'resolved', 'resolve' ), array( 'closed', 'resolve' ) ) as $case )
+        {
+            list( $status, $action ) = $case;
+            $t = $this->force( $this->openTicket( $customer, array( 'category' => 'billing' ) ), $status );
+            $this->assertFalse( $s->mayChangeStatus( $t, $action ), "$action on $status" );
+            $r = $s->changeStatus( $t, $action );
+            $this->assertSame( array( 'ok' => false, 'message' => 'This change is not possible now.', 'errors' => array( 'This change is not possible now.' ) ), $r, "$action on $status" );
+            $this->assertSame( $status, $this->statusOf( $t ) );
+            $this->assertSame( 0, $this->statusEvents( $t ) );
+        }
+    }
+
     public function testBoardStyleCallIsRefusedWithAReason()
     {
         $this->rule( $this->first, 'technical', 'open', 'waiting_customer' );

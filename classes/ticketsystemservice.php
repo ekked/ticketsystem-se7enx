@@ -749,11 +749,12 @@ class ticketsystemService
                 return array( (string)$status, null, '' );
             return array( null, 'This change is not possible now.', '' );
         }
-        // In a governed queue the usual gates stay and the table decides which pairs are allowed.
+        // In a governed queue the usual gates stay (solving needs an open ticket, reopening a solved one) and the
+        // table decides which pairs are allowed.
         $mayReply = $this->access->canReply( $t );
-        if ( $action === 'resolve' && $mayReply )
+        if ( $action === 'resolve' && $mayReply && $set->customerMayResolve( $current ) )
             $next = $set->role( 'Resolved' );
-        else if ( $action === 'reopen' && $mayReply )
+        else if ( $action === 'reopen' && $mayReply && $set->customerMayReopen( $current ) )
             $next = $set->role( 'Reopen' );
         else if ( $action === 'set' && ( $mayReply || $this->access->isStaff() ) && $set->has( (string)$status ) )
             $next = (string)$status;
