@@ -489,20 +489,24 @@ class ticketsystemTime
         return $out;
     }
 
+    /** A text cell a spreadsheet will not read as a formula. */
+    private static function cell( $text )
+    {
+        $text = (string)$text;
+        return $text !== '' && strpos( '=+-@', $text[0] ) !== false ? "'" . $text : $text;
+    }
+
     /** The CSV of report rows (pure): one line per entry; never a post's text, never a name of a customer. */
     public static function csv( array $rows )
     {
         $h = fopen( 'php://temp', 'w+' );
-        fputcsv( $h, array( 'date', 'ticket', 'account', 'staff', 'minutes', 'hours', 'billable', 'covered_by', 'billed', 'billing_ref', 'remark' ), ',', '"', '' );
+        fputcsv( $h, array( 'date', 'ticket', 'account', 'staff', 'minutes', 'hours', 'billable', 'covered_by', 'billed', 'billing_ref', 'remark', 'activity', 'activity_name' ), ',', '"', '' );
         foreach ( $rows as $r )
         {
-            $remark = (string)$r['remark'];
-            // a spreadsheet must not read a remark as a formula
-            if ( $remark !== '' && strpos( '=+-@', $remark[0] ) !== false )
-                $remark = "'" . $remark;
             fputcsv( $h, array( date( 'Y-m-d', (int)$r['work_date'] ), $r['number'], $r['account_key'], $r['user'], (int)$r['minutes'],
                                 sprintf( '%.2f', (int)$r['minutes'] / 60 ), $r['billable'] ? 'yes' : 'no', $r['covered'],
-                                $r['billed'] ? date( 'Y-m-d', (int)$r['billed'] ) : '', $r['billing_ref'], $remark ), ',', '"', '' );
+                                $r['billed'] ? date( 'Y-m-d', (int)$r['billed'] ) : '', $r['billing_ref'], self::cell( $r['remark'] ),
+                                isset( $r['activity'] ) ? $r['activity'] : '', ticketsystemReport::csvSafe( isset( $r['activity_name'] ) ? $r['activity_name'] : '' ) ), ',', '"', '' );
         }
         rewind( $h );
         $csv = stream_get_contents( $h );

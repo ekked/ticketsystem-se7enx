@@ -150,4 +150,25 @@ class ticketsystemTimeActivityTest extends TestCase
         $view = file_get_contents( $root . 'admin4/templates/ticketsystem/view.tpl' );
         $this->assertStringContainsString( '{$e.activity_name|wash}', $view );
     }
+
+    public function testCsvActivityColumns()
+    {
+        $row = array( 'work_date' => mktime( 9, 0, 0, 11, 17, 2026 ), 'number' => '7X-2026-00001', 'account_key' => 'a:3', 'user' => 'Ann Staff',
+                      'minutes' => 90, 'billable' => true, 'covered' => '', 'billed' => 0, 'billing_ref' => '', 'remark' => 'ok',
+                      'activity' => 'development', 'activity_name' => 'Development' );
+        $lines = explode( "\n", trim( ticketsystemTime::csv( array( $row ) ) ) );
+        $this->assertStringEndsWith( ',ok,development,Development', $lines[1] );
+    }
+
+    public function testCsvActivityNameIsNoFormula()
+    {
+        $row = array( 'work_date' => mktime( 9, 0, 0, 11, 17, 2026 ), 'number' => '7X-2026-00001', 'account_key' => 'a:3', 'user' => 'Ann Staff',
+                      'minutes' => 5, 'billable' => false, 'covered' => '', 'billed' => 0, 'billing_ref' => '', 'remark' => '',
+                      'activity' => 'odd', 'activity_name' => '=cmd' );
+        $lines = explode( "\n", trim( ticketsystemTime::csv( array( $row ) ) ) );
+        $this->assertStringEndsWith( ",odd,'=cmd", $lines[1] );
+        $row['activity_name'] = "\t=cmd";
+        $lines = explode( "\n", trim( ticketsystemTime::csv( array( $row ) ) ) );
+        $this->assertStringContainsString( ",odd,\"'\t=cmd\"", $lines[1] );
+    }
 }

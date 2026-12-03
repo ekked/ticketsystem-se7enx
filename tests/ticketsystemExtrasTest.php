@@ -66,9 +66,10 @@ class ticketsystemExtrasTest extends TestCase
                       'minutes' => 90, 'billable' => true, 'covered' => '', 'billed' => 0, 'billing_ref' => '', 'remark' => '=HYPERLINK("x")' );
         $csv = ticketsystemTime::csv( array( $row ) );
         $lines = explode( "\n", trim( $csv ) );
-        $this->assertSame( 'date,ticket,account,staff,minutes,hours,billable,covered_by,billed,billing_ref,remark', $lines[0] );
+        $this->assertSame( 'date,ticket,account,staff,minutes,hours,billable,covered_by,billed,billing_ref,remark,activity,activity_name', $lines[0] );
         $this->assertStringContainsString( '2026-11-17,7X-2026-00001,katalyst:3,"Ann Staff",90,1.50,yes,,,', $lines[1] );
         $this->assertStringContainsString( '\'=HYPERLINK', $lines[1] );
+        $this->assertStringEndsWith( '",,', $lines[1], 'no activity keys: both activity cells empty' );
     }
 
     public function testCheckCc()
