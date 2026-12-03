@@ -275,4 +275,35 @@ class ticketsystemNotifyTest extends TestCase
             $this->assertStringContainsString( $t['url'], $c['text'] );
         }
     }
+
+    public function testTokenRoundTrip()
+    {
+        $t = ticketsystemCcUnsubscribe::token( 42, 'Anna@Example.com', 'secret' );
+        $this->assertMatchesRegularExpression( '/^42\.[a-f0-9]{32}\z/', $t );
+        $this->assertSame( array( 'id' => 42, 'signature' => substr( $t, 3 ) ), ticketsystemCcUnsubscribe::parse( $t ) );
+        $this->assertTrue( ticketsystemCcUnsubscribe::verify( $t, 42, 'Anna@Example.com', 'secret' ) );
+    }
+
+    public function testTokenRefusesOtherIdAddressSecretOrSignature()
+    {
+        $t = ticketsystemCcUnsubscribe::token( 42, 'anna@example.com', 'secret' );
+        $this->assertFalse( ticketsystemCcUnsubscribe::verify( $t, 43, 'anna@example.com', 'secret' ) );
+        $this->assertFalse( ticketsystemCcUnsubscribe::verify( $t, 42, 'bob@example.com', 'secret' ) );
+        $this->assertFalse( ticketsystemCcUnsubscribe::verify( $t, 42, 'anna@example.com', 'other' ) );
+        $this->assertFalse( ticketsystemCcUnsubscribe::verify( '43.' . substr( $t, 3 ), 43, 'anna@example.com', 'secret' ) );
+        $this->assertFalse( ticketsystemCcUnsubscribe::verify( ticketsystemCcUnsubscribe::token( 42, 'anna@example.com', '' ), 42, 'anna@example.com', '' ) );
+        $altered = substr( $t, 0, -1 ) . ( substr( $t, -1 ) === 'a' ? 'b' : 'a' );
+        $this->assertFalse( ticketsystemCcUnsubscribe::verify( $altered, 42, 'anna@example.com', 'secret' ) );
+        $this->assertTrue( ticketsystemCcUnsubscribe::verify( $t, 42, '  ANNA@Example.com ', 'secret' ) );
+        $upper = ticketsystemCcUnsubscribe::token( 42, 'ANNA@EXAMPLE.COM', 'secret' );
+        $this->assertSame( $t, $upper );
+        $this->assertTrue( ticketsystemCcUnsubscribe::verify( $upper, 42, 'anna@example.com', 'secret' ) );
+    }
+
+    public function testParseRefusesJunk()
+    {
+        $sig = str_repeat( 'a', 32 );
+        foreach ( array( '', 'abc', '1.xyz', '042.' . $sig, '0.' . $sig, '123456789012.' . $sig, '1.' . $sig . "\n", '1.' . strtoupper( $sig ), array( '1.' . $sig ), null ) as $junk )
+            $this->assertNull( ticketsystemCcUnsubscribe::parse( $junk ) );
+    }
 }
