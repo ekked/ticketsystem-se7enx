@@ -172,6 +172,11 @@ class ticketsystemTimeActivityDatabaseTest extends ticketsystemDatabaseTestCase
 
     private function reportRows( int $onlyTicket, array $filter ): array
     {
+        return $this->report( $onlyTicket, $filter )['rows'];
+    }
+
+    private function report( int $onlyTicket, array $filter ): array
+    {
         $access = new class( $this->admin(), $onlyTicket ) extends ticketsystemAccess
         {
             private $only;
@@ -179,7 +184,7 @@ class ticketsystemTimeActivityDatabaseTest extends ticketsystemDatabaseTestCase
             public function listConditions( array $statuses = array() ) { return 'id = ' . $this->only; }
         };
         $f = ticketsystemTime::filter( $filter + array( 'from' => '2000-01-01', 'to' => '2099-12-31' ) );
-        return $this->timeService()->report( $access, $f )['rows'];
+        return $this->timeService()->report( $access, $f );
     }
 
     public function testFilterByDevelopmentWithinScope()
@@ -206,5 +211,23 @@ class ticketsystemTimeActivityDatabaseTest extends ticketsystemDatabaseTestCase
         $rows = $this->reportRows( (int)$a->attribute( 'id' ), array( 'activity' => 'none' ) );
         $this->assertCount( 1, $rows );
         $this->assertSame( '', $rows[0]['activity'] );
+    }
+
+    public function testSumsPerActivity()
+    {
+        $a = $this->ticketIn( 'billing' );
+        $id = (int)$a->attribute( 'id' );
+        $time = $this->timeService();
+        $time->record( $a, 14, 60, true, 0, 0, '', null, 'development' );
+        $time->record( $a, 14, 30, false, 0, 0, '', null, 'development' );
+        $time->record( $a, 14, 30, null, 0, 0, '', null, 'meeting' );
+        foreach ( array( '' => 15, 'travel' => 10 ) as $activity => $minutes )
+            ticketsystemTimeEntry::make( array( 'ticket_id' => $id, 'user_id' => 14, 'minutes' => $minutes, 'billable' => 0,
+                'covered' => '', 'work_date' => time(), 'remark' => '', 'account_key' => '', 'created' => time(), 'billed' => 0, 'billing_ref' => '', 'activity' => (string)$activity ) )->store();
+        $sums = $this->report( $id, array() )['sums']['activities'];
+        $this->assertSame( array( 'Development', 'Meeting', 'travel', 'No activity' ), array_column( $sums, 'label' ) );
+        $this->assertSame( 90, $sums[0]['minutes'] );
+        $this->assertSame( 60, $sums[0]['billable'] );
+        $this->assertSame( '1 h 30 min', $sums[0]['label_time'] );
     }
 }

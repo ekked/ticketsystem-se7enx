@@ -417,7 +417,7 @@ class ticketsystemTime
     public function report( ticketsystemAccess $access, array $f, $limit = 2000 )
     {
         $out = array( 'rows' => array(), 'total' => 0, 'sums' => array( 'minutes' => 0, 'billable' => 0, 'covered' => 0, 'billed' => 0,
-                                                                         'accounts' => array(), 'users' => array() ) );
+                                                                         'accounts' => array(), 'users' => array(), 'activities' => array() ) );
         $scope = $access->listConditions();
         if ( $scope === null )
             return $out;
@@ -454,10 +454,27 @@ class ticketsystemTime
                 if ( $r['billable'] )
                     $s[$k][$label]['billable'] += $r['minutes'];
             }
+            $act = (string)$r['activity'];
+            if ( !isset( $s['activities'][$act] ) )
+                $s['activities'][$act] = array( 'label' => $act === '' ? 'No activity' : $r['activity_name'], 'minutes' => 0, 'billable' => 0 );
+            $s['activities'][$act]['minutes'] += $r['minutes'];
+            if ( $r['billable'] )
+                $s['activities'][$act]['billable'] += $r['minutes'];
             unset( $s );
         }
         $out['total'] = count( $out['rows'] );
-        foreach ( array( 'accounts', 'users' ) as $k )
+        // configured order first, then identifiers no longer configured as first seen, entries without an activity last
+        $ordered = array();
+        foreach ( array_keys( $this->activities() ) as $id )
+            if ( isset( $out['sums']['activities'][$id] ) )
+                $ordered[$id] = $out['sums']['activities'][$id];
+        foreach ( $out['sums']['activities'] as $id => $x )
+            if ( $id !== '' && !isset( $ordered[$id] ) )
+                $ordered[$id] = $x;
+        if ( isset( $out['sums']['activities'][''] ) )
+            $ordered[''] = $out['sums']['activities'][''];
+        $out['sums']['activities'] = $ordered;
+        foreach ( array( 'accounts', 'users', 'activities' ) as $k )
         {
             $out['sums'][$k] = array_values( $out['sums'][$k] );
             foreach ( $out['sums'][$k] as &$x )

@@ -1,7 +1,7 @@
 {* ticketsystem/time in the administration (1.2, doc/time-tracking.md): the time spent on tickets in a period. The form
    posts and is redirected to view parameters. Input: $filter (from, to, account, user, billable, billed, activity), $rows
    (ticketsystemTime::report), $total, $sums (minutes_label, billable_label, covered_label, billed_label, accounts,
-   users), $staff, $enabled, $csv_url, the form token. Only the shared admin components (.a4-*). *}
+   users, activities), $staff, $enabled, $csv_url, the form token. Only the shared admin components (.a4-*). *}
 {def $tsI = 'extension/ticketsystem'}
 {include uri='design:ticketsystem/parts/admin_open.tpl' title='Time'|i18n( $tsI )
          sub='%from to %to'|i18n( $tsI,, hash( '%from', $filter.from, '%to', $filter.to ) )}
@@ -38,16 +38,18 @@
 </ul>
 
 <div class="a4-grid is-wide">
-{foreach hash( 'accounts', 'Per account', 'users', 'Per staff member' ) as $tsK => $tsL}
+{foreach hash( 'accounts', 'Per account', 'users', 'Per staff member', 'activities', 'Per activity' ) as $tsK => $tsL}
+{if or( $tsK|ne( 'activities' ), $sums[$tsK]|count )}
 <section class="a4-card is-flush" aria-labelledby="ts-time-{$tsK}-h">
     <div class="a4-card-head"><h2 class="a4-card-title a4-h3" id="ts-time-{$tsK}-h">{$tsL|i18n( $tsI )}</h2></div>
     {if $sums[$tsK]|count}
     <div class="a4-table-wrap"><table class="a4-table is-compact">
-        <thead><tr><th scope="col">{cond( $tsK|eq( 'accounts' ), 'Account', 'Staff' )|i18n( $tsI )}</th><th scope="col" class="a4-num">{'Time'|i18n( $tsI )}</th><th scope="col" class="a4-num">{'Billable'|i18n( $tsI )}</th></tr></thead>
+        <thead><tr><th scope="col">{cond( $tsK|eq( 'accounts' ), 'Account', $tsK|eq( 'users' ), 'Staff', 'Activity' )|i18n( $tsI )}</th><th scope="col" class="a4-num">{'Time'|i18n( $tsI )}</th><th scope="col" class="a4-num">{'Billable'|i18n( $tsI )}</th></tr></thead>
         <tbody>{foreach $sums[$tsK] as $tsS}<tr><td>{$tsS.label|wash}</td><td class="a4-num">{$tsS.label_time|wash}</td><td class="a4-num">{$tsS.label_billable|wash}</td></tr>{/foreach}</tbody>
     </table></div>
     {else}<div class="a4-card-body"><p class="a4-empty">{'No time in this period.'|i18n( $tsI )}</p></div>{/if}
 </section>
+{/if}
 {/foreach}
 </div>
 
