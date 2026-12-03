@@ -344,6 +344,8 @@ class ticketsystemFieldRightsServiceTest extends ticketsystemDatabaseTestCase
     public function testReadErrorRefusesFieldChanges()
     {
         $t = $this->ticketIn( 'technical' );
+        // opening the ticket read the rules; the unreadable service must not find them in the request cache
+        ticketsystemRules::reset();
         $this->actAs( $this->staffUser( 'rd' ) );
         $s = new ticketsystemUnreadableFieldRulesService( new ticketsystemAccess( eZUser::currentUser() ) );
         $r = $s->changePriority( $t, 'high' );

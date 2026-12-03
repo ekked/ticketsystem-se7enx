@@ -163,6 +163,48 @@ class ticketsystemService
     }
 
     /**
+     * Applies the field rules of the signed-in person to a new ticket: the opening status is the set's Default. A queue
+     * or priority the person may not choose is replaced by the default, and a required custom field must be given.
+     * Rules only narrow: everyone who may open a ticket may choose queue and priority without rules. Unreadable rules
+     * refuse the ticket.
+     *
+     * @param array $v clean values of validateNew()
+     * @param array $in the input of the form (fields: identifier => value)
+     * @return array( errors (field => message), values )
+     */
+    protected function newTicketRights( array $v, array $in )
+    {
+        $status = $this->settings->statusSet()->role( 'Default' );
+        $right = $this->rules()->fieldRightIn( $v['category'], $status, 'queue', true );
+        if ( $right === null )
+            return array( array( 'queue' => ticketsystemRules::READ_ERROR ), $v );
+        if ( $right['mode'] !== 'editable' )
+            $v['category'] = $this->settings->defaultCategory();
+        // the rules of the queue the ticket ends up in count for the other fields
+        $right = $this->rules()->fieldRightIn( $v['category'], $status, 'priority', true );
+        if ( $right === null )
+            return array( array( 'priority' => ticketsystemRules::READ_ERROR ), $v );
+        if ( $right['mode'] !== 'editable' )
+            $v['priority'] = $this->settings->defaultPriority();
+
+        $errors = array();
+        $staff = $this->access->isStaff();
+        $posted = isset( $in['fields'] ) ? (array)$in['fields'] : array();
+        foreach ( ticketsystemField::forQueue( $v['category'], $staff ) as $f )
+        {
+            $id = (string)$f->attribute( 'identifier' );
+            if ( !$staff && $f->attribute( 'field_type' ) === 'user' )
+                continue;
+            $right = $this->rules()->fieldRightIn( $v['category'], $status, 'cf_' . $id, true );
+            if ( $right === null )
+                return array( array( 'cf_' . $id => ticketsystemRules::READ_ERROR ), $v );
+            if ( $right['required'] && ticketsystemFieldRights::isEmpty( isset( $posted[$id] ) ? $posted[$id] : '' ) )
+                $errors['cf_' . $id] = sprintf( '%s is required.', $f->attribute( 'name' ) );
+        }
+        return array( $errors, $v );
+    }
+
+    /**
      * 1.3: whether $userId may open a ticket in the project of $v, and its numbering (doc/projects.md).
      *
      * @return array ok (bool), numbering (array|null; null = the site's numbering), message
@@ -223,6 +265,8 @@ class ticketsystemService
         if ( !$this->access->may( 'create' ) )
             return self::fail( 'You cannot open tickets with this account.' );
         list( $errors, $v ) = $this->validateNew( $in );
+        list( $rightErrors, $v ) = $this->newTicketRights( $v, $in );
+        $errors += $rightErrors;
         $fields = $this->validateFields( $in, $v, $errors );
         if ( $errors )
             return self::fail( 'Please check the form.', $errors );
@@ -417,6 +461,8 @@ class ticketsystemService
         if ( !$this->access->isStaff() || !$this->access->may( 'create' ) )
             return self::fail( 'Only support staff can open tickets for customers.' );
         list( $errors, $v ) = $this->validateNew( $in );
+        list( $rightErrors, $v ) = $this->newTicketRights( $v, $in );
+        $errors += $rightErrors;
         $fields = $this->validateFields( $in, $v, $errors );
         list( $customer, $accountKey, $why ) = $this->customerFor( isset( $in['user'] ) ? $in['user'] : '', isset( $in['customer'] ) ? (int)$in['customer'] : 0 );
         if ( !$customer )
