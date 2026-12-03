@@ -3,7 +3,7 @@
    Input: $queries (id, name, owner, own, visibility, group, group_missing, in_menu, url, may_edit), $edit, $values
    (id, name, visibility, group_id, in_menu, filter, fields, columns, sort, order, limit), $field_errors, $spec
    (filters, columns, page_sizes), $fields (identifier, name, type, choices), $sort_labels, $groups, $visibilities,
-   $is_staff, the form token. No inline CSS. *}
+   $shared_note (a stored sharing the user may no longer choose), $is_staff, the form token. No inline CSS. *}
 {def $tsI = 'extension/ticketsystem'
      $tsV = ''
      $tsE = ''}
@@ -26,7 +26,9 @@
     <div class="ktl-field ts-field"><label for="ts-q-visibility">{'Who sees it'|i18n( $tsI )}</label>
         <select class="ktl-input ts-input{if is_set( $field_errors.visibility )} is-invalid{/if}" id="ts-q-visibility" name="QueryVisibility">
         {foreach $visibilities as $tsK => $tsL}<option value="{$tsK|wash}"{if $values.visibility|eq( $tsK )} selected="selected"{/if}>{$tsL|i18n( $tsI )|wash}</option>{/foreach}</select>
-        {if is_set( $field_errors.visibility )}<p class="ktl-field-error ts-field-error">{$field_errors.visibility|i18n( $tsI )|wash}</p>{/if}</div>
+        {if is_set( $field_errors.visibility )}<p class="ktl-field-error ts-field-error">{$field_errors.visibility|i18n( $tsI )|wash}</p>{/if}
+        {if $shared_note}<p class="ktl-muted ts-muted" id="ts-q-shared-note">{'This view is shared with %who. You may no longer share it this way: choose "Only me" to keep it, or delete it.'|i18n( $tsI,, hash( '%who', $shared_note|i18n( $tsI ) ) )|wash}</p>{/if}
+    </div>
     {else}
     <p class="ktl-muted ts-muted">{'Only for you.'|i18n( $tsI )}</p>
     {if is_set( $field_errors.visibility )}<p class="ktl-field-error ts-field-error">{$field_errors.visibility|i18n( $tsI )|wash}</p>{/if}

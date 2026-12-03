@@ -133,6 +133,10 @@ and opens the form of a new or a stored one: name and sharing, filters, custom f
 - **Changing and deleting**: the owner, or another staff member who sees a shared view and whose `QueryShare`
   includes its level. Both the stored and the new sharing must be allowed, so a level taken away meanwhile refuses
   the next save. A view the user may not change answers "not found".
+- **Owner without the level**: an owner whose `QueryShare` no longer includes the level a view of theirs is shared at
+  may still delete it, and change it when they move it to private ("Only me"); the form shows the stored sharing with
+  a note. Keeping it shared, or moving it to another shared level they lack, is refused. Another staff member gets no
+  such way: without the level the view answers "not found" to them.
 - **Checked when saved**: every filter, field, column, sort and page size must be one the user may use; anything else
   refuses the save and names the field. The name is 1 to 100 characters.
 - **Menu**: a view marked for the menu is listed in the left menu, at most `[SavedQuerySettings] MaxInMenu` (default

@@ -126,6 +126,16 @@ if ( $isStaff && !empty( $levels['group'] ) && $groups )
 if ( $isStaff && !empty( $levels['staff'] ) )
     $visibilities['staff'] = 'All staff';
 
+// a stored sharing the user may no longer choose stays shown, with "Only me" as the way out
+$sharedNote = '';
+$stored = $isEdit && (int)$values['id'] > 0 ? $query->fetchEditable( (int)$values['id'] ) : null;
+if ( $stored && !isset( $visibilities[(string)$stored->attribute( 'visibility' )] ) )
+{
+    $sv = (string)$stored->attribute( 'visibility' );
+    $sharedNote = $sv === 'group' ? ( isset( $spec['groups'][(int)$stored->attribute( 'group_id' )] ) ? (string)$spec['groups'][(int)$stored->attribute( 'group_id' )] : 'a group that no longer exists' ) : 'all staff';
+    $visibilities[$sv] = $sv === 'group' ? 'A group of mine' : 'All staff';
+}
+
 $names = array();
 $ownerName = static function ( $id ) use ( &$names ) {
     if ( !isset( $names[$id] ) )
@@ -166,5 +176,5 @@ $Result = ticketsystemView::render( $user, 'queries', 'queries', array(
     'queries' => $rows, 'edit' => $isEdit, 'values' => $isEdit ? $values : array(), 'ts_errors' => $errors, 'field_errors' => $fieldErrors,
     'spec' => array( 'filters' => $spec['filters'], 'columns' => $spec['columns'], 'page_sizes' => $spec['page_sizes'] ),
     'fields' => $fields, 'sort_labels' => $sortLabels, 'groups' => $groups, 'visibilities' => $visibilities,
-    'may_levels' => $levels, 'is_staff' => $isStaff,
+    'may_levels' => $levels, 'is_staff' => $isStaff, 'shared_note' => $sharedNote,
 ), ticketsystemView::path( ezpI18n::tr( 'extension/ticketsystem', 'Saved views' ) ) );

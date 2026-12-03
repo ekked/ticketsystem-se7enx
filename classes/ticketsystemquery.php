@@ -135,12 +135,15 @@ class ticketsystemQuery
     /**
      * Whether a user may set a view from one visibility to another (pure; a new view comes from 'private'). Sharing
      * needs the level of the old and of the new visibility; private needs any level; customers keep private only.
+     * The owner may always take their own view back to private, even after losing the level it was shared at.
      */
-    public static function mayChangeVisibility( array $levels, $isStaff, $from, $to )
+    public static function mayChangeVisibility( array $levels, $isStaff, $from, $to, $isOwner = false )
     {
         $valid = array_values( self::LEVELS );
         if ( !in_array( (string)$from, $valid, true ) || !in_array( (string)$to, $valid, true ) || !self::any( $levels ) )
             return false;
+        if ( $isOwner === true && $to === 'private' )
+            return true;
         if ( !$isStaff )
             return $from === 'private' && $to === 'private';
         foreach ( array( $from, $to ) as $v )
@@ -362,7 +365,7 @@ class ticketsystemQuery
     /**
      * Stores a new view ($id 0) or changes one. The owner of a new view is the reader; the owner of a changed one
      * stays. The stored view and the view after the change must both be the reader's to keep, and the visibility
-     * may only move between levels the reader holds.
+     * may only move between levels the reader holds; the owner may always make their view private.
      *
      * @param array $input name, visibility, group_id, in_menu, filter, fields, columns, sort, order, limit
      * @return array ok, message, errors, id, found (false when $id is not a view this reader may change)
@@ -396,7 +399,8 @@ class ticketsystemQuery
                         'group_id' => $to === 'group' ? $v['group_id'] : 0 );
         if ( $to === 'group' && $v['group_id'] > 0 && !in_array( $v['group_id'], $groups, true ) )
             $errors['group_id'] = 'Share the view with one of your own groups.';
-        if ( !self::mayChangeVisibility( $levels, $isStaff, $from, $to )
+        $isOwner = !$existing || (int)$existing->attribute( 'owner_id' ) === $uid;
+        if ( !self::mayChangeVisibility( $levels, $isStaff, $from, $to, $isOwner )
              || ( !isset( $errors['group_id'] ) && !self::mayKeep( $levels, $isStaff, $uid, $groups, $after ) ) )
         {
             $errors['visibility'] = 'You may not share views this way.';

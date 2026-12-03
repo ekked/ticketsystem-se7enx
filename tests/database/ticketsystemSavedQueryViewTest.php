@@ -321,6 +321,77 @@ class ticketsystemSavedQueryViewTest extends ticketsystemDatabaseTestCase
         $r = $this->query( $colleague )->delete( $id );
         $this->assertFalse( $r['ok'] );
         $this->assertNotNull( $this->row( $id ) );
+
+        // the colleague gets no way back through "private" either
+        $r = $this->query( $colleague )->save( $id, $this->input( array( 'visibility' => 'private' ) ) );
+        $this->assertFalse( $r['ok'] );
+        $this->assertSame( $before, $this->row( $id )->values() );
+
+        // the owner who lost the level still changes and deletes their own view
+        $owner = $this->userWithPolicies( 'own', array( 'manage' => array(), 'query' => array( 'QueryShare' => array( '3' ) ) ) );
+        $own = $this->saved( $owner, array( 'name' => 'Mine shared', 'visibility' => 'staff' ) );
+        $this->onlyPrivate( $owner, 'Ticket views own' );
+        $owner = eZUser::fetch( (int)$owner->attribute( 'contentobject_id' ) );
+        $this->actAs( $owner );
+
+        // the form shows the stored sharing, and offers "Only me"
+        $html = $this->content( $this->runView( array( 'edit' => (string)$own ) )[1] );
+        $this->assertMatchesRegularExpression( '/<option value="staff" selected="selected">/', $html );
+        $this->assertMatchesRegularExpression( '/<option value="private">/', $html );
+        $this->assertStringContainsString( 'id="ts-q-shared-note"', $html );
+        $this->assertStringNotContainsString( 'Only for you.', $html );
+
+        // keeping it shared is refused, the view unchanged
+        $kept = $this->row( $own )->values();
+        $r = $this->query( $owner )->save( $own, $this->input( array( 'name' => 'Renamed', 'visibility' => 'staff' ) ) );
+        $this->assertFalse( $r['ok'] );
+        $this->assertSame( 'You may not share views this way.', $r['message'] );
+        $this->assertSame( $kept, $this->row( $own )->values() );
+        list( , $result ) = $this->runView( array(), array( 'QuerySave' => '1', 'QueryID' => (string)$own, 'QueryName' => 'Renamed',
+                                                            'QueryVisibility' => 'staff', 'QueryColumns' => array( 'number' ) ) );
+        $this->assertStringContainsString( 'You may not share views this way.', $this->content( $result ) );
+        $this->assertSame( $kept, $this->row( $own )->values() );
+        $this->assertFalse( $this->query( $owner )->save( $own, $this->input( array( 'visibility' => 'group', 'group_id' => '12' ) ) )['ok'] );
+
+        // renamed and moved to private: stored, the owner stays
+        list( $module, ) = $this->runView( array(), array( 'QuerySave' => '1', 'QueryID' => (string)$own, 'QueryName' => 'Renamed',
+                                                           'QueryVisibility' => 'private', 'QueryColumns' => array( 'number' ) ) );
+        $this->assertStringEndsWith( '/ticketsystem/queries', (string)$module->redirectURI() );
+        $row = $this->row( $own );
+        $this->assertSame( array( 'Renamed', 'private', (int)$owner->attribute( 'contentobject_id' ) ),
+                           array( $row->attribute( 'name' ), $row->attribute( 'visibility' ), (int)$row->attribute( 'owner_id' ) ) );
+
+        // and a shared view of their own they may delete
+        $this->onlyLevels( $owner, 'Ticket views own', array( '3' ) );
+        $other = $this->saved( eZUser::fetch( (int)$owner->attribute( 'contentobject_id' ) ), array( 'name' => 'Second', 'visibility' => 'staff' ) );
+        $this->onlyPrivate( $owner, 'Ticket views own' );
+        $this->actAs( eZUser::fetch( (int)$owner->attribute( 'contentobject_id' ) ) );
+        list( $module, ) = $this->runView( array(), array( 'QueryDelete' => '1', 'QueryID' => (string)$other ) );
+        $this->assertStringEndsWith( '/ticketsystem/queries', (string)$module->redirectURI() );
+        $this->assertNull( $this->row( $other ) );
+    }
+
+    /** Leaves the user's extra role with manage and ticketsystem/query limited to private views. */
+    private function onlyPrivate( eZUser $user, string $rolePrefix ): void
+    {
+        $this->onlyLevels( $user, $rolePrefix, array( '1' ) );
+    }
+
+    /** Sets the QueryShare levels of the user's extra role (manage stays). */
+    private function onlyLevels( eZUser $user, string $rolePrefix, array $levels ): void
+    {
+        $id = (int)$user->attribute( 'contentobject_id' );
+        $role = null;
+        foreach ( eZRole::fetchByUser( array( $id ) ) as $r )
+            if ( strpos( (string)$r->attribute( 'name' ), $rolePrefix ) === 0 )
+                $role = $r;
+        $this->assertNotNull( $role );
+        $role->removePolicies();
+        $role->appendPolicy( 'ticketsystem', 'manage', array() );
+        $role->appendPolicy( 'ticketsystem', 'query', array( 'QueryShare' => $levels ) );
+        eZRole::expireCache();
+        eZUser::purgeUserCacheByUserId( $id );
+        ticketsystemQuery::forget();
     }
 
     public function testStaffWithoutShareLevelCannotShare()
@@ -450,7 +521,7 @@ class ticketsystemSavedQueryViewTest extends ticketsystemDatabaseTestCase
                          'ts_chrome' => 'standard', 'ts_admin' => array( 'may_create' => false, 'is_staff' => true, 'may_report' => false, 'may_rules' => false, 'import' => false ),
                          'spec' => array( 'filters' => $spec['filters'], 'columns' => $spec['columns'], 'page_sizes' => $spec['page_sizes'] ),
                          'fields' => $fields, 'sort_labels' => array( 'created' => 'Opened', 'last_post' => 'Last post' ), 'groups' => array( 12 => 'Team <u>' ),
-                         'visibilities' => array( 'private' => 'Only me', 'group' => 'A group of mine', 'staff' => 'All staff' ), 'may_levels' => array(), 'is_staff' => true,
+                         'visibilities' => array( 'private' => 'Only me', 'group' => 'A group of mine', 'staff' => 'All staff' ), 'may_levels' => array(), 'is_staff' => true, 'shared_note' => 'Team <u>',
                          'field_errors' => array( 'name' => 'Enter a name of 1 to 100 characters.', 'fields.seats' => 'This value is not allowed.' ) );
         $list = array( array( 'id' => 3, 'name' => '<img src=y>', 'owner' => '<s>Owner</s>', 'own' => false, 'visibility' => 'group', 'group' => '',
                               'group_missing' => true, 'in_menu' => true, 'url' => 'ticketsystem/list/(query)/3', 'may_edit' => true ) );
@@ -475,7 +546,7 @@ class ticketsystemSavedQueryViewTest extends ticketsystemDatabaseTestCase
                                       'name="QueryFilter[opened_from]" value="today-7"', 'name="QueryField[contract]"', 'name="QueryField[seats][from]" value="2"',
                                       'name="QueryField[seats][to]"', 'name="QueryField[vip]"', 'name="QueryField[note]" value="x"', 'name="QueryColumns[]" value="cf_contract" checked="checked"',
                                       'name="QuerySort"', 'name="QueryOrder"', 'name="QueryLimit"', 'name="QuerySave"', 'Contract &lt;b&gt;', 'Gold &lt;i&gt;', 'Team &lt;u&gt;',
-                                      'This value is not allowed.' ) as $needle )
+                                      'This value is not allowed.', 'id="ts-q-shared-note"', 'shared with Team &lt;u&gt;' ) as $needle )
                         $this->assertStringContainsString( $needle, $html, "$where: $needle" );
                     $this->assertMatchesRegularExpression( '/<option value="gold" selected="selected">/', $html, $where );
                     $this->assertMatchesRegularExpression( '/<option value="0" selected="selected">/', $html, $where );

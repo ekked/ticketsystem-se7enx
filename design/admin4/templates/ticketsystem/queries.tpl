@@ -3,7 +3,7 @@
    Input: $queries (id, name, owner, own, visibility, group, group_missing, in_menu, url, may_edit), $edit, $values
    (id, name, visibility, group_id, in_menu, filter, fields, columns, sort, order, limit), $field_errors, $spec
    (filters, columns, page_sizes), $fields (identifier, name, type, choices), $sort_labels, $groups, $visibilities,
-   $is_staff, the form token. Only the shared admin components (.a4-*). *}
+   $shared_note (a stored sharing the user may no longer choose), $is_staff, the form token. Only the shared admin components (.a4-*). *}
 {def $tsI = 'extension/ticketsystem'
      $tsV = ''
      $tsE = ''}
@@ -28,7 +28,9 @@
             <div class="a4-field{if is_set( $field_errors.visibility )} a4-field-error{/if}"><label for="ts-q-visibility">{'Who sees it'|i18n( $tsI )}</label>
                 <select class="a4-input" id="ts-q-visibility" name="QueryVisibility"{if is_set( $field_errors.visibility )} aria-invalid="true" aria-describedby="ts-q-visibility-e"{/if}>
                 {foreach $visibilities as $tsK => $tsL}<option value="{$tsK|wash}"{if $values.visibility|eq( $tsK )} selected="selected"{/if}>{$tsL|i18n( $tsI )|wash}</option>{/foreach}</select>
-                {if is_set( $field_errors.visibility )}<p class="a4-bad-text" id="ts-q-visibility-e">{$field_errors.visibility|i18n( $tsI )|wash}</p>{/if}</div>
+                {if is_set( $field_errors.visibility )}<p class="a4-bad-text" id="ts-q-visibility-e">{$field_errors.visibility|i18n( $tsI )|wash}</p>{/if}
+                {if $shared_note}<p class="a4-help" id="ts-q-shared-note">{'This view is shared with %who. You may no longer share it this way: choose "Only me" to keep it, or delete it.'|i18n( $tsI,, hash( '%who', $shared_note|i18n( $tsI ) ) )|wash}</p>{/if}
+            </div>
             {else}
             <div class="a4-field"><p class="a4-help">{'Only for you.'|i18n( $tsI )}</p>
                 {if is_set( $field_errors.visibility )}<p class="a4-bad-text" id="ts-q-visibility-e">{$field_errors.visibility|i18n( $tsI )|wash}</p>{/if}</div>

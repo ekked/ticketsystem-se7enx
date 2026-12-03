@@ -116,6 +116,22 @@ class ticketsystemSavedQueryTest extends TestCase
         $this->assertFalse( ticketsystemQuery::mayChangeVisibility( self::ALL, true, '', 'private' ) );
     }
 
+    public function testOwnerMayTakeBackASharedViewWithoutItsLevel()
+    {
+        // the owner moves a view to private whatever level it had; nothing else is eased
+        $this->assertTrue( ticketsystemQuery::mayChangeVisibility( self::PRIVATE_ONLY, true, 'staff', 'private', true ) );
+        $this->assertTrue( ticketsystemQuery::mayChangeVisibility( self::PRIVATE_ONLY, true, 'group', 'private', true ) );
+        $this->assertFalse( ticketsystemQuery::mayChangeVisibility( self::PRIVATE_ONLY, true, 'staff', 'staff', true ) );
+        $this->assertFalse( ticketsystemQuery::mayChangeVisibility( self::PRIVATE_ONLY, true, 'staff', 'group', true ) );
+        $groupOnly = array( 'private' => false, 'group' => true, 'staff' => false );
+        $this->assertFalse( ticketsystemQuery::mayChangeVisibility( $groupOnly, true, 'staff', 'group', true ) );
+        $this->assertFalse( ticketsystemQuery::mayChangeVisibility( self::NONE, true, 'staff', 'private', true ), 'still needs the right to keep views' );
+        $this->assertFalse( ticketsystemQuery::mayChangeVisibility( self::PRIVATE_ONLY, true, 'world', 'private', true ) );
+        // not the owner: no shortcut
+        $this->assertFalse( ticketsystemQuery::mayChangeVisibility( self::PRIVATE_ONLY, true, 'staff', 'private', false ) );
+        $this->assertFalse( ticketsystemQuery::mayChangeVisibility( self::PRIVATE_ONLY, true, 'staff', 'private' ) );
+    }
+
     public function testCustomerKeepsPrivateOnly()
     {
         $this->assertTrue( ticketsystemQuery::mayKeep( self::ALL, false, 9, array(), $this->row( 9, 'private' ) ) );
