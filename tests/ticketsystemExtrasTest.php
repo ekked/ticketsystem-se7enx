@@ -51,6 +51,15 @@ class ticketsystemExtrasTest extends TestCase
         $this->assertSame( array( '2026-11-01', '', 0, 'all' ), array( $f['from'], $f['account'], $f['user'], $f['billable'] ), 'anything else falls back' );
     }
 
+    public function testFilterActivity()
+    {
+        $this->assertSame( 'development', ticketsystemTime::filter( array( 'activity' => 'development' ) )['activity'] );
+        $this->assertSame( 'none', ticketsystemTime::filter( array( 'activity' => 'none' ) )['activity'] );
+        foreach ( array( "x' OR 1=1", 'Dev', '' ) as $bad )
+            $this->assertSame( '', ticketsystemTime::filter( array( 'activity' => $bad ) )['activity'] );
+        $this->assertSame( '', ticketsystemTime::filter( array() )['activity'] );
+    }
+
     public function testCsvNeverLetsARemarkBeAFormula()
     {
         $row = array( 'work_date' => mktime( 9, 0, 0, 11, 17, 2026 ), 'number' => '7X-2026-00001', 'account_key' => 'katalyst:3', 'user' => 'Ann Staff',

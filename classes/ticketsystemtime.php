@@ -359,7 +359,8 @@ class ticketsystemTime
                     'account' => isset( $p['account'] ) && preg_match( '/^[a-z]{1,16}:\d{1,12}$/D', (string)$p['account'] ) ? (string)$p['account'] : '',
                     'user' => isset( $p['user'] ) && ctype_digit( (string)$p['user'] ) ? (int)$p['user'] : 0,
                     'billable' => isset( $p['billable'] ) && in_array( $p['billable'], array( 'yes', 'no' ), true ) ? $p['billable'] : 'all',
-                    'billed' => isset( $p['billed'] ) && in_array( $p['billed'], array( 'yes', 'no' ), true ) ? $p['billed'] : 'all' );
+                    'billed' => isset( $p['billed'] ) && in_array( $p['billed'], array( 'yes', 'no' ), true ) ? $p['billed'] : 'all',
+                    'activity' => isset( $p['activity'] ) && is_string( $p['activity'] ) && ( $p['activity'] === 'none' || preg_match( self::ACTIVITY_PATTERN, $p['activity'] ) ) ? $p['activity'] : '' );
         if ( $f['from'] === '' )
             $f['from'] = date( 'Y-m-01', $now );
         if ( $f['to'] === '' )
@@ -385,6 +386,8 @@ class ticketsystemTime
             $parts[] = 'billable = ' . ( $f['billable'] === 'yes' ? 1 : 0 );
         if ( $f['billed'] !== 'all' )
             $parts[] = $f['billed'] === 'yes' ? 'billed > 0' : 'billed = 0';
+        if ( isset( $f['activity'] ) && $f['activity'] !== '' )
+            $parts[] = $f['activity'] === 'none' ? "activity = ''" : "activity = '" . $db->escapeString( $f['activity'] ) . "'";
         if ( $ticketIds !== null )
             $parts[] = ticketsystemReport::inList( 'ticket_id', $ticketIds );
         return implode( ' AND ', $parts );

@@ -57,6 +57,7 @@ class ticketsystemTimeActivityDatabaseTest extends ticketsystemDatabaseTestCase
 
     private function ticketIn( string $category ): ticketsystemTicket
     {
+        $this->setIni( 'LimitSettings', 'MaxOpenPerHour', '1000' );
         return $this->openTicket( $this->admin(), array( 'category' => $category ) );
     }
 
@@ -167,5 +168,43 @@ class ticketsystemTimeActivityDatabaseTest extends ticketsystemDatabaseTestCase
         $names = array_column( $time->entries( $t ), 'activity_name' );
         sort( $names );
         $this->assertSame( array( '', 'Development' ), $names );
+    }
+
+    private function reportRows( int $onlyTicket, array $filter ): array
+    {
+        $access = new class( $this->admin(), $onlyTicket ) extends ticketsystemAccess
+        {
+            private $only;
+            public function __construct( $u, $only ) { parent::__construct( $u ); $this->only = $only; }
+            public function listConditions( array $statuses = array() ) { return 'id = ' . $this->only; }
+        };
+        $f = ticketsystemTime::filter( $filter + array( 'from' => '2000-01-01', 'to' => '2099-12-31' ) );
+        return $this->timeService()->report( $access, $f )['rows'];
+    }
+
+    public function testFilterByDevelopmentWithinScope()
+    {
+        $a = $this->ticketIn( 'billing' );
+        $b = $this->ticketIn( 'billing' );
+        $time = $this->timeService();
+        $time->record( $a, 14, 10, null, 0, 0, '', null, 'development' );
+        $time->record( $b, 14, 20, null, 0, 0, '', null, 'development' );
+        $time->record( $a, 14, 30, null, 0, 0, '', null, 'support' );
+        $rows = $this->reportRows( (int)$a->attribute( 'id' ), array( 'activity' => 'development' ) );
+        $this->assertCount( 1, $rows );
+        $this->assertSame( 'development', $rows[0]['activity'] );
+        $this->assertSame( 10, (int)$rows[0]['minutes'] );
+    }
+
+    public function testFilterByNone()
+    {
+        $a = $this->ticketIn( 'billing' );
+        $time = $this->timeService();
+        $time->record( $a, 14, 30, null, 0, 0, '', null, 'development' );
+        ticketsystemTimeEntry::make( array( 'ticket_id' => (int)$a->attribute( 'id' ), 'user_id' => 14, 'minutes' => 5, 'billable' => 0,
+            'covered' => '', 'work_date' => time(), 'remark' => '', 'account_key' => '', 'created' => time(), 'billed' => 0, 'billing_ref' => '', 'activity' => '' ) )->store();
+        $rows = $this->reportRows( (int)$a->attribute( 'id' ), array( 'activity' => 'none' ) );
+        $this->assertCount( 1, $rows );
+        $this->assertSame( '', $rows[0]['activity'] );
     }
 }
