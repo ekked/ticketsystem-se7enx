@@ -164,12 +164,11 @@ class ticketsystemService
 
     /**
      * Applies the field rules of the signed-in person to a new ticket: the opening status is the set's Default. A queue
-     * or priority the person may not choose is replaced by the default, and a required custom field must be given.
-     * Rules only narrow: everyone who may open a ticket may choose queue and priority without rules. Unreadable rules
+     * or priority the person may not choose is replaced by the default. Rules only narrow: everyone who may open a ticket may choose queue and priority without rules. Unreadable rules
      * refuse the ticket.
      *
      * @param array $v clean values of validateNew()
-     * @param array $in the input of the form (fields: identifier => value)
+     * @param array $in the input of the form
      * @return array( errors (field => message), values )
      */
     protected function newTicketRights( array $v, array $in )
@@ -187,21 +186,44 @@ class ticketsystemService
         if ( $right['mode'] !== 'editable' )
             $v['priority'] = $this->settings->defaultPriority();
 
+        return array( array(), $v );
+    }
+
+    /**
+     * The custom fields that are required for the person by the rules of the opening status and were not stored.
+     * Only a form that named the fields it showed (fields_sent) is held to this, like validateFields(); a channel
+     * without a form is not. After a queue fallback only the fields the form named count: it was drawn for the queue
+     * the person chose.
+     *
+     * @param array $in the input of the form
+     * @param array $v clean values, with the final queue
+     * @param array $stored clean values of validateFields() (field id => normalised value with 'field')
+     * @param bool $fellBack whether the queue was replaced by the default
+     * @return array cf_<identifier> => message; a read error is reported under the first field it hit
+     */
+    protected function requiredFields( array $in, array $v, array $stored, $fellBack )
+    {
+        if ( !isset( $in['fields_sent'] ) )
+            return array();
+        $sent = array_map( 'strval', array_filter( (array)$in['fields_sent'], 'is_scalar' ) );
+        $status = $this->settings->statusSet()->role( 'Default' );
         $errors = array();
-        $staff = $this->access->isStaff();
-        $posted = isset( $in['fields'] ) ? (array)$in['fields'] : array();
-        foreach ( ticketsystemField::forQueue( $v['category'], $staff ) as $f )
+        foreach ( ( new ticketsystemFields( $this->access, $this->settings ) )->editableFields( $v['category'] ) as $f )
         {
-            $id = (string)$f->attribute( 'identifier' );
-            if ( !$staff && $f->attribute( 'field_type' ) === 'user' )
+            $id = $f['identifier'];
+            if ( $fellBack && !in_array( $id, $sent, true ) )
                 continue;
             $right = $this->rules()->fieldRightIn( $v['category'], $status, 'cf_' . $id, true );
             if ( $right === null )
-                return array( array( 'cf_' . $id => ticketsystemRules::READ_ERROR ), $v );
-            if ( $right['required'] && ticketsystemFieldRights::isEmpty( isset( $posted[$id] ) ? $posted[$id] : '' ) )
-                $errors['cf_' . $id] = sprintf( '%s is required.', $f->attribute( 'name' ) );
+                return array( 'cf_' . $id => ticketsystemRules::READ_ERROR );
+            if ( !$right['required'] )
+                continue;
+            $value = isset( $stored[(int)$f['id']] ) ? $stored[(int)$f['id']] : null;
+            $blank = $value === null || $value['empty'] || ( $f['field_type'] === 'checkbox' && (int)$value['value_int'] === 0 );
+            if ( $blank )
+                $errors['cf_' . $id] = sprintf( '%s is required.', $f['name'] );
         }
-        return array( $errors, $v );
+        return $errors;
     }
 
     /**
@@ -265,9 +287,12 @@ class ticketsystemService
         if ( !$this->access->may( 'create' ) )
             return self::fail( 'You cannot open tickets with this account.' );
         list( $errors, $v ) = $this->validateNew( $in );
+        $asked = $v['category'];
         list( $rightErrors, $v ) = $this->newTicketRights( $v, $in );
         $errors += $rightErrors;
-        $fields = $this->validateFields( $in, $v, $errors );
+        $fellBack = $v['category'] !== $asked;
+        $fields = $this->validateFields( $in, $v, $errors, $fellBack );
+        $errors += $this->requiredFields( $in, $v, $fields, $fellBack );
         if ( $errors )
             return self::fail( 'Please check the form.', $errors );
         $user = $this->access->user();
@@ -297,14 +322,22 @@ class ticketsystemService
      * @param array $in fields (identifier => input), fields_sent (identifiers)
      * @param array $v clean values of validateNew()
      * @param array $errors extended by cf_<identifier> => message
+     * @param bool $fellBack the queue was replaced by the default: fields the form did not name are not asked for
      * @return array clean values for create()
      */
-    protected function validateFields( array $in, array $v, array &$errors )
+    protected function validateFields( array $in, array $v, array &$errors, $fellBack = false )
     {
         if ( !isset( $in['fields_sent'] ) )
             return array();
         list( $fieldErrors, $clean ) = ( new ticketsystemFields( $this->access, $this->settings ) )->validate(
             $v['category'], isset( $in['fields'] ) ? (array)$in['fields'] : array(), array_map( 'strval', array_filter( (array)$in['fields_sent'], 'is_scalar' ) ) );
+        if ( $fellBack )
+        {
+            $sent = array_map( 'strval', array_filter( (array)$in['fields_sent'], 'is_scalar' ) );
+            foreach ( array_keys( $fieldErrors ) as $key )
+                if ( strpos( $key, 'cf_' ) === 0 && !in_array( substr( $key, 3 ), $sent, true ) )
+                    unset( $fieldErrors[$key] );
+        }
         $errors += $fieldErrors;
         return $clean;
     }
@@ -461,9 +494,12 @@ class ticketsystemService
         if ( !$this->access->isStaff() || !$this->access->may( 'create' ) )
             return self::fail( 'Only support staff can open tickets for customers.' );
         list( $errors, $v ) = $this->validateNew( $in );
+        $asked = $v['category'];
         list( $rightErrors, $v ) = $this->newTicketRights( $v, $in );
         $errors += $rightErrors;
-        $fields = $this->validateFields( $in, $v, $errors );
+        $fellBack = $v['category'] !== $asked;
+        $fields = $this->validateFields( $in, $v, $errors, $fellBack );
+        $errors += $this->requiredFields( $in, $v, $fields, $fellBack );
         list( $customer, $accountKey, $why ) = $this->customerFor( isset( $in['user'] ) ? $in['user'] : '', isset( $in['customer'] ) ? (int)$in['customer'] : 0 );
         if ( !$customer )
             $errors['customer'] = $why;

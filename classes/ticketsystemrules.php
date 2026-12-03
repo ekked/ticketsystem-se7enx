@@ -97,6 +97,8 @@ class ticketsystemRules
      * What the person may do with a field in a queue and status when there is no ticket yet (opening one): the base
      * right given by the caller narrowed by the rules.
      *
+     * @param string $queue the queue the ticket goes into
+     * @param string $status the status it starts in
      * @param string $field priority, queue, assignee or cf_<identifier>
      * @param bool $baseEditable whether the person may fill the field in without rules
      * @return array|null array( 'mode' => editable|readonly|hidden, 'required' => bool ); null when the rules could not be read
