@@ -155,4 +155,17 @@ class ticketsystemTimeActivityDatabaseTest extends ticketsystemDatabaseTestCase
         $t->setAttribute( 'sla_level', 'gold' );
         $this->assertSame( 'not billable: covered by gold', $covered->autoText( $t, 'development' ) );
     }
+
+    public function testTimeListShowsTheActivity()
+    {
+        $t = $this->ticketIn( 'billing' );
+        $time = $this->timeService();
+        $time->record( $t, 14, 30, null, 0, 0, '', null, 'development' );
+        $old = ticketsystemTimeEntry::make( array( 'ticket_id' => (int)$t->attribute( 'id' ), 'user_id' => 14, 'minutes' => 5, 'billable' => 0,
+            'covered' => '', 'work_date' => time(), 'remark' => '', 'account_key' => '', 'created' => time(), 'billed' => 0, 'billing_ref' => '', 'activity' => '' ) );
+        $old->store();
+        $names = array_column( $time->entries( $t ), 'activity_name' );
+        sort( $names );
+        $this->assertSame( array( '', 'Development' ), $names );
+    }
 }

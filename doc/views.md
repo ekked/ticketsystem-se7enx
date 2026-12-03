@@ -29,7 +29,7 @@ redirects (post/redirect/get) with a one-time message.
 | `TicketFieldsRefresh` | new | `create` | redraws the new ticket form with the custom fields of the chosen queue; opens nothing ([custom-fields.md](custom-fields.md)) |
 | `TicketFieldsSave` (`TicketField[<identifier>]`, `TicketFieldSent[<identifier>]`) | view | `reply` or `manage` | custom field values on the ticket; a value for a field the reader may not change is ignored ([custom-fields.md](custom-fields.md)) |
 | `TicketMerge` (`TicketMergeInto`), `TicketSplit` (`TicketSplitPosts[]`, `TicketSplitSubject`) | view | `manage` | 1.2: merge and split ([merge-split.md](merge-split.md)) |
-| `TicketTimeSpent`, `TicketTimeBillable`, `TicketTimeRemark` with `TicketReply` or `TicketNote`; `TicketTimeRemove` (`TicketTimeID`) | view | `manage` | 1.2: time tracking ([time-tracking.md](time-tracking.md)) |
+| `TicketTimeSpent`, `TicketTimeActivity` (an active activity; empty = the queue's default), `TicketTimeBillable` (`auto`, `1` or `0`), `TicketTimeRemark` with `TicketReply` or `TicketNote`; `TicketTimeRemove` (`TicketTimeID`) | view | `manage` | 1.2: time tracking ([time-tracking.md](time-tracking.md)) |
 
 Limits: `[LimitSettings]` (subject length, message length, new tickets per user and hour).
 

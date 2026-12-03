@@ -129,4 +129,25 @@ class ticketsystemTimeActivityTest extends TestCase
     {
         $this->assertSame( 'support', $this->time()->readForm( '10', '0', 'support', 'technical' )['activity'] );
     }
+
+    public function testTimeFieldsTemplates()
+    {
+        $root = __DIR__ . '/../design/';
+        $admin = file_get_contents( $root . 'admin4/templates/ticketsystem/parts/time_fields.tpl' );
+        $standard = file_get_contents( $root . 'standard/templates/ticketsystem/view.tpl' );
+        foreach ( array( 'admin' => $admin, 'standard' => $standard ) as $name => $source )
+        {
+            $this->assertStringContainsString( 'name="TicketTimeActivity"', $source, $name );
+            $this->assertStringContainsString( 'name="TicketTimeBillable"', $source, $name );
+            foreach ( array( 'auto', '1', '0' ) as $value )
+                $this->assertStringContainsString( '<option value="' . $value . '"', $source, $name . ' ' . $value );
+            $this->assertStringNotContainsString( 'TicketTimeBillableSent', $source, $name );
+            $this->assertStringNotContainsString( 'type="checkbox" name="TicketTimeBillable"', $source, $name );
+            $this->assertStringContainsString( '{$tsName|wash}', $source, $name );
+        }
+        $this->assertSame( 0, ticketsystemAdminStylingTest::inlineCssCount( $admin ) );
+        $this->assertSame( 0, ticketsystemAdminStylingTest::inlineCssCount( $standard ) );
+        $view = file_get_contents( $root . 'admin4/templates/ticketsystem/view.tpl' );
+        $this->assertStringContainsString( '{$e.activity_name|wash}', $view );
+    }
 }
