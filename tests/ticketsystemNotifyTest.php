@@ -160,4 +160,57 @@ class ticketsystemNotifyTest extends TestCase
                 $this->assertStringContainsString( '|wash', $out[0], "$design: $out[0] is not washed" );
         }
     }
+
+    protected function at( $local, $zone )
+    {
+        return ( new DateTimeImmutable( $local, new DateTimeZone( $zone ) ) )->getTimestamp();
+    }
+
+    public function testImmediateCutoffFlushesEverything()
+    {
+        $this->assertSame( 1001, ticketsystemDigestRun::cutoff( 'immediate', 1000, 7, new DateTimeZone( 'UTC' ) ) );
+    }
+
+    public function testHourlyCutoffIsStartOfHour()
+    {
+        $tz = new DateTimeZone( 'Europe/Berlin' );
+        $this->assertSame( $this->at( '2026-06-01 11:00', 'Europe/Berlin' ), ticketsystemDigestRun::cutoff( 'hourly', $this->at( '2026-06-01 11:02', 'Europe/Berlin' ), 7, $tz ) );
+        $this->assertSame( $this->at( '2026-06-01 11:00', 'Europe/Berlin' ), ticketsystemDigestRun::cutoff( 'hourly', $this->at( '2026-06-01 11:00', 'Europe/Berlin' ), 7, $tz ) );
+    }
+
+    public function testHourlyCutoffInHalfHourZone()
+    {
+        $tz = new DateTimeZone( 'Asia/Kolkata' );
+        $this->assertSame( $this->at( '2026-06-01 16:00', 'Asia/Kolkata' ), ticketsystemDigestRun::cutoff( 'hourly', $this->at( '2026-06-01 16:32', 'Asia/Kolkata' ), 7, $tz ) );
+    }
+
+    public function testDailyCutoffBeforeAndAfterTheHour()
+    {
+        $tz = new DateTimeZone( 'Europe/Berlin' );
+        $this->assertSame( $this->at( '2026-05-31 07:00', 'Europe/Berlin' ), ticketsystemDigestRun::cutoff( 'daily', $this->at( '2026-06-01 06:30', 'Europe/Berlin' ), 7, $tz ) );
+        $this->assertSame( $this->at( '2026-06-01 07:00', 'Europe/Berlin' ), ticketsystemDigestRun::cutoff( 'daily', $this->at( '2026-06-01 07:00', 'Europe/Berlin' ), 7, $tz ) );
+        $this->assertSame( $this->at( '2026-06-01 07:00', 'Europe/Berlin' ), ticketsystemDigestRun::cutoff( 'daily', $this->at( '2026-06-01 23:59', 'Europe/Berlin' ), 7, $tz ) );
+    }
+
+    public function testDailyCutoffAcrossDstChange()
+    {
+        $tz = new DateTimeZone( 'Europe/Berlin' );
+        // Clocks go back on 2026-10-25: the day has 25 hours, the cutoff stays 07:00 local.
+        $this->assertSame( $this->at( '2026-10-25 07:00', 'Europe/Berlin' ), ticketsystemDigestRun::cutoff( 'daily', $this->at( '2026-10-25 08:00', 'Europe/Berlin' ), 7, $tz ) );
+        $this->assertSame( $this->at( '2026-10-25 07:00', 'Europe/Berlin' ), ticketsystemDigestRun::cutoff( 'daily', $this->at( '2026-10-26 06:30', 'Europe/Berlin' ), 7, $tz ) );
+    }
+
+    public function testDailyCutoffInTheSpringForwardGap()
+    {
+        $tz = new DateTimeZone( 'Europe/Berlin' );
+        // 02:00 does not exist on 2026-03-29; the cutoff rolls forward to 03:00 local.
+        $this->assertSame( $this->at( '2026-03-29 03:00', 'Europe/Berlin' ), ticketsystemDigestRun::cutoff( 'daily', $this->at( '2026-03-29 12:00', 'Europe/Berlin' ), 2, $tz ) );
+    }
+
+    public function testUnknownDeliveryFlushesAndHourIsClamped()
+    {
+        $tz = new DateTimeZone( 'UTC' );
+        $this->assertSame( 501, ticketsystemDigestRun::cutoff( 'weekly', 500, 7, $tz ) );
+        $this->assertSame( $this->at( '2026-06-01 23:00', 'UTC' ), ticketsystemDigestRun::cutoff( 'daily', $this->at( '2026-06-01 23:30', 'UTC' ), 99, $tz ) );
+    }
 }
