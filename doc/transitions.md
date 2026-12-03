@@ -18,6 +18,9 @@ The table `ticketsystem_transition` has one row per allowed change:
 The table is created by `bin/php/install.php` and starts empty ([upgrade.md](upgrade.md)). The table
 `ticketsystem_field_rule` is created by the same run; it does not take part in status changes.
 
+The tables are edited on the rules page `ticketsystem/rules` ([views.md](views.md)), for holders of the policy function
+`rules` ([permissions.md](permissions.md)); every change is written to the audit `ticketsystem-rules`.
+
 ## Governed queues
 
 A queue is **governed** when any row names it, or names `*`. In a governed queue a person may make a chosen status

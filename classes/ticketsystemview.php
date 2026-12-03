@@ -153,7 +153,7 @@ class ticketsystemView
         $vars['ts_chrome'] = $chrome['name'];
         $vars['ts_view'] = $view;
         $access = new ticketsystemAccess( $user );
-        $vars['ts_admin'] = array( 'may_create' => $access->may( 'create' ), 'is_staff' => $access->isStaff(), 'may_report' => $access->may( 'report' ),
+        $vars['ts_admin'] = array( 'may_create' => $access->may( 'create' ), 'is_staff' => $access->isStaff(), 'may_report' => $access->may( 'report' ), 'may_rules' => $access->may( 'rules' ),
                                    'import' => ticketsystemSettings::instance()->enabled( 'ImportSettings', 'Enabled', 'disabled' ) );
         $vars['ts_token'] = ticketsystemFormToken::token();
         $vars['ts_token_field'] = ticketsystemFormToken::FIELD;

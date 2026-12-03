@@ -36,6 +36,8 @@ Custom fields. Run `bin/php/install.php` after updating: it adds the tables `tic
 - Added: A database test base on throwaway databases.
 - Added: Tables `ticketsystem_transition` and `ticketsystem_field_rule` for status changes and field rights per role and
   queue (run `bin/php/install.php`; empty tables keep today's behaviour).
+- Added: The rules page `ticketsystem/rules` (policy function `rules`, not granted by the installer) to edit the transition
+  table and the field rights per role and queue, with a link in the settings ([doc/views.md](doc/views.md)).
 - Changed: The administration templates moved from `design/admin` to `design/admin4`; the classic design `admin` is no
   longer served, and the classic left menu is removed. Use admin4 or admin4l.
 - Changed: Every control of the administration is a `<button>`.

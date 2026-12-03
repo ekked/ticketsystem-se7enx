@@ -608,4 +608,79 @@ class ticketsystemRulesAdminTest extends ticketsystemDatabaseTestCase
             $this->assertSame( 0, $admin->writes, $break );
         }
     }
+
+    public function testSavingTheLastRowsOfAQueueSaysItIsUngoverned()
+    {
+        $role = $this->makeRole( 'ug' );
+        $other = $this->makeRole( 'ug2' );
+        $this->transitionRow( $role, 'billing', '*', 'closed' );
+        $this->transitionRow( $other, 'billing', '*', 'closed' );
+        $admin = $this->adminFor( $this->admin() );
+        $r = $admin->saveTransitions( $this->roleId( $role ), 'billing', array() );
+        $this->assertTrue( $r['ok'] );
+        $this->assertSame( 'The changes were saved.', $r['message'], 'another role still has rows' );
+        $r = $admin->saveTransitions( $this->roleId( $other ), 'billing', array() );
+        $this->assertTrue( $r['ok'] );
+        $this->assertSame( 'The changes were saved.' . ticketsystemRulesAdmin::UNGOVERNED, $r['message'] );
+        $this->assertFalse( $admin->governed()['billing'] );
+    }
+
+    public function testResetNamesTheRowsForEveryQueue()
+    {
+        $role = $this->makeRole( 'rs' );
+        $this->transitionRow( $role, 'billing', '*', 'closed' );
+        $this->transitionRow( $role, '*', '*', 'closed' );
+        $admin = $this->adminFor( $this->admin() );
+        $r = $admin->reset( 'billing', true );
+        $this->assertTrue( $r['ok'] );
+        $this->assertStringContainsString( '("*") still apply', $r['message'] );
+        $r = $admin->reset( '*', true );
+        $this->assertStringContainsString( 'keep them', $r['message'] );
+        $this->assertSame( array(), $this->rows() );
+        $this->assertSame( 'The queue follows today\'s rules again.', $admin->reset( 'billing', true )['message'] );
+    }
+
+    public function testRemovingStaleRowsSaysWhenAQueueIsUngoverned()
+    {
+        $role = $this->makeRole( 'sg' );
+        $this->transitionRow( $role, 'billing', '*', 'gone_status' );
+        $admin = $this->adminFor( $this->admin() );
+        $stale = $admin->stale();
+        $this->assertSame( array( 'a status is not in the status set' ), $stale[0]['reasons'] );
+        $r = $admin->removeStale();
+        $this->assertTrue( $r['ok'] );
+        $this->assertSame( 'The stale rules were removed.' . ticketsystemRulesAdmin::UNGOVERNED, $r['message'] );
+    }
+
+    public function testThePageRendersInBothDesigns()
+    {
+        $role = $this->makeRole( 'pg' );
+        $this->transitionRow( $role, 'billing', '*', 'closed' );
+        $this->transitionRow( $role, 'billing', '*', 'gone_status' );
+        $admin = $this->adminFor( $this->admin() );
+        $id = $this->roleId( $role );
+        $admin->saveFields( $id, 'billing', array( 'priority' => array( '*' => 'readonly' ) ) );
+        foreach ( array( 'transitions', 'fields' ) as $section )
+            foreach ( array( 'standard', 'admin4' ) as $design )
+            {
+                $vars = $admin->pageVars( $section, $id, 'billing' );
+                $vars['queue_param'] = 'billing';
+                $tpl = eZTemplate::factory();
+                foreach ( $vars + array( 'ts_token' => 'tok', 'ts_token_field' => 'TsToken', 'ts_messages' => array(), 'ts_errors' => array(),
+                                         'ts_view' => 'rules', 'ts_chrome' => 'standard', 'ts_admin' => array( 'may_create' => false, 'is_staff' => true, 'may_report' => false, 'may_rules' => true, 'import' => false ) ) as $k => $v )
+                    $tpl->setVariable( $k, $v );
+                $html = $tpl->fetch( 'extension/ticketsystem/design/' . $design . '/templates/ticketsystem/rules.tpl' );
+                $this->assertStringContainsString( 'name="TsToken"', $html, "$design $section" );
+                $this->assertStringNotContainsString( 'Fatal', $html );
+                if ( $section === 'fields' )
+                {
+                    $this->assertStringContainsString( 'name="FieldMode[priority][*]"', $html, $design );
+                    $this->assertMatchesRegularExpression( '/<option value="readonly" selected="selected">/', $html, $design );
+                    $this->assertStringContainsString( 'name="RulesSaveFields"', $html, $design );
+                }
+                else
+                    $this->assertStringContainsString( 'name="RulesSave"', $html, $design );
+                $this->assertStringContainsString( 'gone_status', $html, "$design: the stale row is listed" );
+            }
+    }
 }

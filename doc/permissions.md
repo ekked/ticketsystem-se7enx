@@ -11,6 +11,7 @@
 | `report` | none | staff: reports, the CSV export and the search, within the read scope ([reports.md](reports.md), [search.md](search.md)) |
 | `canned` | CannedScope: 1 Personal, 2 Shared | keeping canned replies: one's own (Personal), the team's (Shared); none: both ([canned-replies.md](canned-replies.md)) |
 | `fields` | none | creating, changing, retiring and deleting custom field definitions on `ticketsystem/fields`; looking at them needs `manage` ([custom-fields.md](custom-fields.md)) |
+| `rules` | none | the rules page `ticketsystem/rules`: the transition table and the field rights per role and queue ([transitions.md](transitions.md)). Give it to administrators only: whoever holds it decides what every role may do. The installer does not grant it, and Ticket Support does not have it |
 | `use`, `deligate` | none | the functions of ticketsystem 1.x, kept for existing roles (`use`: `ticketsystem/tickets`) |
 
 Every POST of the module checks the session's form token, with one exception: the one-click unsubscribe request of a

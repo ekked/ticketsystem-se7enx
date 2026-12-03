@@ -19,6 +19,7 @@ class ticketsystemRulesAdmin
     const EXPIRED = 'The form had expired. Nothing was saved; please send it again.';
     const REFUSED = 'You cannot change the help desk rules.';
     const WRITE_ERROR = 'The rules could not be written; nothing was changed.';
+    const UNGOVERNED = ' A queue has no rules left and follows today\'s rules again.';
     const UNREADABLE = 'The roles or the field definitions could not be read; nothing was changed.';
 
     /** @var ticketsystemAccess */
@@ -83,6 +84,15 @@ class ticketsystemRulesAdmin
         foreach ( array_keys( $this->queues() ) as $queue )
             $out[(string)$queue] = isset( $named[(string)$queue] ) || isset( $named[self::ANY] );
         return $out;
+    }
+
+    /** Whether a queue that was governed by transition rows before ($governed, from governed()) is not any more. */
+    protected function lostGovernance( array $governed )
+    {
+        foreach ( $this->governed() as $queue => $now )
+            if ( !$now && !empty( $governed[$queue] ) )
+                return true;
+        return false;
     }
 
     /** @return array from status ("*" for any) => target statuses, the stored rows of one role and queue */
@@ -156,10 +166,11 @@ class ticketsystemRulesAdmin
                     $rows[] = array( 'role_id' => $roleId, 'queue' => $queue, 'from_status' => (string)$from, 'to_status' => (string)$to );
         $conds = array( 'role_id' => $roleId, 'queue' => $queue );
         $before = ticketsystemTransitionRule::countBy( $conds );
+        $governed = $this->governed();
         if ( !$this->replace( $conds, $rows ) )
             return $this->fail( self::WRITE_ERROR );
         $this->audit( $this->auditLine( 'save', $roleId, $queue, $before, count( $rows ) ) );
-        return $this->ok( 'The changes were saved.' );
+        return $this->ok( 'The changes were saved.' . ( $this->lostGovernance( $governed ) ? self::UNGOVERNED : '' ) );
     }
 
     /**
@@ -355,6 +366,10 @@ class ticketsystemRulesAdmin
         if ( !$this->replace( $conds, array() ) )
             return $this->fail( self::WRITE_ERROR );
         $this->audit( $this->auditLine( 'reset', '', $queue, $before, 0 ) );
+        if ( $queue === self::ANY )
+            return $this->ok( 'The rows for every queue ("*") were removed. Queues with rules of their own keep them.' );
+        if ( $this->governed()[$queue] )
+            return $this->ok( 'The rows of this queue were removed. The rows for every queue ("*") still apply to it.' );
         return $this->ok( 'The queue follows today\'s rules again.' );
     }
 
@@ -386,7 +401,7 @@ class ticketsystemRulesAdmin
             if ( $reasons )
                 $out[] = array( 'kind' => 'transition', 'id' => $r['id'], 'role_id' => $r['role_id'], 'role' => isset( $roles[$r['role_id']] ) ? $roles[$r['role_id']] : '',
                                 'queue' => $r['queue'], 'from_status' => $r['from_status'], 'to_status' => $r['to_status'],
-                                'reason' => implode( '; ', $reasons ) );
+                                'reason' => implode( '; ', $reasons ), 'reasons' => $reasons );
         }
         foreach ( ticketsystemFieldRule::fetchBy( array() ) as $row )
         {
@@ -410,7 +425,7 @@ class ticketsystemRulesAdmin
             if ( $reasons )
                 $out[] = array( 'kind' => 'field', 'id' => $r['id'], 'role_id' => $r['role_id'], 'role' => isset( $roles[$r['role_id']] ) ? $roles[$r['role_id']] : '',
                                 'queue' => $r['queue'], 'from_status' => $r['status'], 'to_status' => '', 'field' => $r['field_key'],
-                                'mode' => $r['field_mode'], 'reason' => implode( '; ', $reasons ) );
+                                'mode' => $r['field_mode'], 'reason' => implode( '; ', $reasons ), 'reasons' => $reasons );
         }
         return $out;
     }
@@ -425,6 +440,7 @@ class ticketsystemRulesAdmin
         $stale = $this->stale();
         if ( !$stale )
             return $this->ok( 'There were no stale rules.' );
+        $governed = $this->governed();
         $ids = array( 'transition' => array(), 'field' => array() );
         foreach ( $stale as $row )
             $ids[$row['kind']][] = $row['id'];
@@ -437,7 +453,7 @@ class ticketsystemRulesAdmin
             return $this->fail( self::WRITE_ERROR );
         $section = $ids['transition'] && $ids['field'] ? 'transitions+fields' : ( $ids['field'] ? 'fields' : 'transitions' );
         $this->audit( $this->auditLine( 'remove-stale', '', '', count( $stale ), count( $this->stale() ), $section ) );
-        return $this->ok( 'The stale rules were removed.' );
+        return $this->ok( 'The stale rules were removed.' . ( $this->lostGovernance( $governed ) ? self::UNGOVERNED : '' ) );
     }
 
     /**

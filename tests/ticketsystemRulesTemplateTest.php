@@ -151,4 +151,99 @@ class ticketsystemRulesTemplateTest extends TestCase
             $this->assertSame( 0, ticketsystemAdminStylingTest::inlineCssCount( file_get_contents( $file ) ), $design );
         }
     }
+    /** @return string source of the rules page template of a design, comments removed */
+    private function rulesPage( $design )
+    {
+        $file = __DIR__ . '/../design/' . $design . '/templates/ticketsystem/rules.tpl';
+        $this->assertFileExists( $file );
+        return preg_replace( '/\{\*.*?\*\}/s', '', file_get_contents( $file ) );
+    }
+
+    public function testRulesTemplatesCarryTheFormToken()
+    {
+        foreach ( self::DESIGNS as $design )
+        {
+            $src = $this->rulesPage( $design );
+            $n = preg_match_all( '/<form method="post"|<form [^>]*method="post"/', $src );
+            $this->assertGreaterThanOrEqual( 5, $n, "$design: the forms of the page (seed, reset, matrix, fields, stale)" );
+            foreach ( preg_split( '/(?=<form\b)/', $src ) as $i => $chunk )
+            {
+                if ( $i === 0 )
+                    continue;
+                $form = substr( $chunk, 0, strpos( $chunk, '</form>' ) ?: strlen( $chunk ) );
+                $this->assertStringContainsString( 'name="{$ts_token_field|wash}" value="{$ts_token|wash}"', $form, "$design: a form without the token field" );
+            }
+        }
+    }
+
+    public function testRulesTemplatesWashOutput()
+    {
+        foreach ( self::DESIGNS as $design )
+        {
+            $src = $this->rulesPage( $design );
+            $this->assertGreaterThan( 20, preg_match_all( '/\{(?:\$|concat\()[^{}]*\}/', $src, $m ), $design );
+            foreach ( $m[0] as $out )
+                if ( strpos( $out, '|ezurl' ) === false )
+                    $this->assertMatchesRegularExpression( '/\|wash\}$/', $out, "$design: $out is not washed" );
+        }
+    }
+
+    public function testRulesTemplatesHaveNoInlineStyleOrHandler()
+    {
+        foreach ( self::DESIGNS as $design )
+        {
+            $src = $this->rulesPage( $design );
+            $this->assertSame( 0, ticketsystemAdminStylingTest::inlineCssCount( file_get_contents( __DIR__ . '/../design/' . $design . '/templates/ticketsystem/rules.tpl' ) ), $design );
+            $this->assertDoesNotMatchRegularExpression( '/\son[a-z]+\s*=|<script\b|jquery/i', $src, $design );
+        }
+    }
+
+    public function testRulesTemplatesShowBothSections()
+    {
+        foreach ( self::DESIGNS as $design )
+        {
+            $src = $this->rulesPage( $design );
+            $this->assertStringContainsString( "ticketsystem/rules/', \$section", $src, "$design: the chooser links keep the section" );
+            $this->assertStringContainsString( 'name="RulesSaveFields"', $src, $design );
+            $this->assertStringContainsString( 'name="FieldMode[{$tsF', $src, $design );
+            $this->assertStringContainsString( '$section|eq( \'fields\' )', $src, $design );
+            $this->assertStringContainsString( 'name="RulesRemoveStale"', $src, $design );
+        }
+    }
+
+    public function testAdmin4RulesButtonsAreIconButtons()
+    {
+        $src = $this->rulesPage( 'admin4' );
+        $css = file_get_contents( __DIR__ . '/../../../design/admin4/stylesheets/components.css' );
+        $this->assertSame( 0, preg_match( '/<input[^>]*type="(submit|button|image)"/', $src ) );
+        $this->assertSame( 0, preg_match( '/<a[^>]*class="a4-btn/', $src ) );
+        $this->assertGreaterThanOrEqual( 5, preg_match_all( '/<button\b[^>]*>(.*?)<\/button>/s', $src, $m ) );
+        foreach ( $m[1] as $inner )
+        {
+            $this->assertMatchesRegularExpression( '/^<span class="a4-icon a4-bi-([a-z0-9-]+)" aria-hidden="true"><\/span>/', $inner );
+            preg_match( '/a4-bi-([a-z0-9-]+)/', $inner, $icon );
+            $this->assertStringContainsString( '.a4-bi-' . $icon[1] . ' {', $css, "{$icon[1]} is not defined by the kernel" );
+        }
+    }
+
+    public function testSettingsPagesLinkToTheRulesPageForItsHolders()
+    {
+        foreach ( self::DESIGNS as $design )
+        {
+            $src = preg_replace( '/\{\*.*?\*\}/s', '', file_get_contents( __DIR__ . '/../design/' . $design . '/templates/ticketsystem/settings.tpl' ) );
+            $this->assertMatchesRegularExpression( '/\{if \$ts_admin\.may_rules\}.*?ticketsystem\/rules\/transitions/s', $src, $design );
+        }
+    }
+
+    public function testTheRulesViewChecksThePolicyBeforeAnythingElse()
+    {
+        $src = file_get_contents( __DIR__ . '/../modules/ticketsystem/rules.php' );
+        $guard = strpos( $src, "ticketsystemView::guard( \$Module, 'rules'" );
+        $this->assertNotFalse( $guard );
+        $this->assertLessThan( strpos( $src, 'REQUEST_METHOD' ), $guard, 'the guard comes before any POST is read' );
+        $this->assertLessThan( strpos( $src, 'new ticketsystemRulesAdmin' ), $guard );
+        $module = file_get_contents( __DIR__ . '/../modules/ticketsystem/module.php' );
+        $this->assertMatchesRegularExpression( "/\\\$ViewList\\['rules'\\].*?'functions' => array\\( 'rules' \\)/s", $module );
+        $this->assertStringContainsString( "\$FunctionList['rules']", $module );
+    }
 }

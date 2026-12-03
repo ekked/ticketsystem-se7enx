@@ -205,6 +205,12 @@
                 "disabled": false
             },
             {
+                "name": "RulesSaveFields",
+                "value": "1",
+                "form": "",
+                "disabled": false
+            },
+            {
                 "name": "RulesRemoveStale",
                 "value": "1",
                 "form": "",
