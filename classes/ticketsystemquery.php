@@ -20,6 +20,22 @@ class ticketsystemQuery
     /** @var array user id => levels */
     protected static $levels = array();
 
+    /** Page sizes offered when [SavedQuerySettings] PageSizes[] is not set. */
+    const DEFAULT_PAGE_SIZES = array( 10, 25, 50, 100 );
+
+    /** @var ticketsystemAccess */
+    protected $access;
+    /** @var ticketsystemSettings */
+    protected $settings;
+    /** @var array|null the spec of this reader */
+    protected $spec;
+
+    public function __construct( ticketsystemAccess $access, ?ticketsystemSettings $settings = null )
+    {
+        $this->access = $access;
+        $this->settings = $settings ?: ticketsystemSettings::instance();
+    }
+
     /**
      * The share levels a policy result grants (pure).
      *
@@ -150,6 +166,132 @@ class ticketsystemQuery
     const DEFAULT_COLUMNS = array( 'number', 'subject', 'status', 'priority', 'queue', 'assignee', 'last_post' );
     const CUSTOMER_COLUMNS = array( 'number', 'subject', 'status', 'priority', 'queue', 'last_post' );
     const VISIBILITIES = array( 'private', 'group', 'staff' );
+
+    // ------------------------------------------------------------------------------------------- instance
+
+    /** What this reader may put in a view: spec() with the reader's queues, fields, staff, page sizes and groups. */
+    public function specFor()
+    {
+        if ( $this->spec !== null )
+            return $this->spec;
+        $isStaff = $this->access->isStaff();
+        $set = $this->settings->statusSet();
+        $fields = new ticketsystemFields( $this->access, $this->settings );
+        $rules = new ticketsystemRules( $this->access, $this->settings );
+        $queues = array_keys( $this->settings->categories() );
+        $visible = array();
+        foreach ( $fields->definitions() as $f )
+        {
+            // a field is offered when the rules show it in at least one queue it applies to
+            foreach ( $queues as $queue )
+            {
+                if ( !ticketsystemFieldType::appliesTo( isset( $f['categories'] ) ? $f['categories'] : '', $queue ) )
+                    continue;
+                $right = $rules->fieldRightIn( $queue, $set->role( 'Default' ), 'cf_' . $f['identifier'], true );
+                if ( $right !== null && $right['mode'] !== 'hidden' )
+                {
+                    $visible[] = $f;
+                    break;
+                }
+            }
+        }
+        $sizes = array_filter( (array)$this->settings->value( 'SavedQuerySettings', 'PageSizes', array() ), 'is_numeric' );
+        $staff = $isStaff ? ( new ticketsystemService( $this->access, $this->settings ) )->staffMembers() : array();
+        return $this->spec = self::spec( array_keys( $set->statuses ), $this->settings->priorities(), $this->settings->categories(), $staff,
+                                         $visible, $isStaff, $sizes ? array_values( $sizes ) : self::DEFAULT_PAGE_SIZES,
+                                         $isStaff ? self::userGroups() : array() );
+    }
+
+    /** The user groups below the Users root: object id => name. */
+    protected static function userGroups()
+    {
+        $out = array();
+        $root = (int)eZINI::instance( 'content.ini' )->variable( 'NodeSettings', 'UserRootNode' );
+        foreach ( (array)eZContentObjectTreeNode::subTreeByNodeID( array( 'ClassFilterType' => 'include', 'ClassFilterArray' => array( 'user_group' ),
+                                                                          'Limitation' => array(), 'IgnoreVisibility' => true ), $root ) as $n )
+            $out[(int)$n->attribute( 'contentobject_id' )] = (string)$n->attribute( 'name' );
+        return $out;
+    }
+
+    /**
+     * One page of a view within the reader's own scope and user id, never the saver's.
+     *
+     * @param string $sort a sort key for this request; the view's when empty or not offered
+     * @param string $order asc or desc
+     * @return array total, tickets, in_notes, incomplete, left_out, definition
+     */
+    public function run( array $definition, $offset, $limit, $sort = '', $order = '', $now = null )
+    {
+        $now = $now === null ? time() : (int)$now;
+        $spec = $this->specFor();
+        $n = self::normalize( $definition, $spec );
+        $def = $n['definition'];
+        $out = array( 'total' => 0, 'tickets' => array(), 'in_notes' => array(), 'incomplete' => false,
+                      'left_out' => $n['left_out'], 'definition' => $def );
+        $where = $this->whereFor( $def, $now, true );
+        if ( $where === null )
+            return $out;
+        $sort = isset( $spec['sorts'][(string)$sort] ) ? (string)$sort : $def['sort'];
+        $dir = ( in_array( $order, array( 'asc', 'desc' ), true ) ? $order : $def['order'] ) === 'asc' ? 'ASC' : 'DESC';
+        $by = array();
+        foreach ( $spec['sorts'][$sort] as $column )
+            $by[] = $column . ' ' . $dir;
+        $by[] = 'id ' . $dir;
+        $out['total'] = ticketsystemTicket::countWhere( $where );
+        $out['tickets'] = ticketsystemTicket::fetchWhere( $where, max( 0, (int)$offset ), max( 1, (int)$limit ), implode( ', ', $by ) );
+        return $out;
+    }
+
+    /** The WHERE clause of a view within the reader's scope; null when the reader may read no ticket. */
+    public function where( array $definition, $now, $withStatus = true )
+    {
+        $n = self::normalize( $definition, $this->specFor() );
+        return $this->whereFor( $n['definition'], (int)$now, $withStatus );
+    }
+
+    /** status => number of tickets of a view, every status. */
+    public function statusCounts( array $definition, $now )
+    {
+        $where = $this->where( $definition, $now, false );
+        if ( $where === null )
+            return array();
+        $out = array();
+        foreach ( array_keys( $this->settings->statusSet()->statuses ) as $s )
+            $out[$s] = ticketsystemTicket::countWhere( $where . ' AND status = ' . call_user_func( ticketsystemDesk::quoter(), $s ) );
+        return $out;
+    }
+
+    /** @param array $def a normalized definition */
+    protected function whereFor( array $def, $now, $withStatus )
+    {
+        $base = $this->access->listConditions();
+        if ( $base === null )
+            return null;
+        $quote = ticketsystemDesk::quoter();
+        $filter = $def['filter'];
+        $parts = $base === '1=1' ? array() : array( '(' . $base . ')' );
+        foreach ( self::conditions( $filter, $quote, $this->access->userId(), $now ) as $c )
+            $parts[] = $c;
+        foreach ( $this->extraConditions( $def, $now ) as $c )
+            $parts[] = $c;
+        if ( $withStatus )
+        {
+            $set = $this->settings->statusSet();
+            $sc = ticketsystemDesk::statusCondition( ticketsystemDesk::statusesFor( isset( $filter['status'] ) ? $filter['status'] : '',
+                                                                                   array_keys( $set->statuses ), $set->done ), $quote );
+            if ( $sc !== '' )
+                $parts[] = $sc;
+        }
+        return $parts ? implode( ' AND ', $parts ) : '1=1';
+    }
+
+    /** Conditions beyond the plain filter (words, custom fields); none yet. */
+    protected function extraConditions( array $def, $now )
+    {
+        return array();
+    }
+
+    // ------------------------------------------------------------------------------------------------- pure
 
     /** The columns of a view: key => label, staff only, and the sort key a click on the header uses ('' for none). */
     public static function columnCatalog()
