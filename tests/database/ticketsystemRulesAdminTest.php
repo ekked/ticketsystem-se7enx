@@ -339,4 +339,170 @@ class ticketsystemRulesAdminTest extends ticketsystemDatabaseTestCase
         $this->assertSame( '', $vars['queue'] );
         $this->assertSame( array(), $vars['matrix'] );
     }
+
+    private function fieldRows( array $conds = array() ): array
+    {
+        $out = array();
+        foreach ( ticketsystemFieldRule::fetchBy( $conds ) as $r )
+            $out[] = $r->attribute( 'role_id' ) . '|' . $r->attribute( 'queue' ) . '|' . $r->attribute( 'status' ) . '|' . $r->attribute( 'field_key' ) . '|' . $r->attribute( 'field_mode' );
+        sort( $out );
+        return $out;
+    }
+
+    public function testFieldRulesRoundTrip()
+    {
+        $this->makeField( array( 'identifier' => 'version', 'name' => 'Version', 'categories' => '|billing|' ) );
+        $this->makeField( array( 'identifier' => 'other', 'name' => 'Other', 'categories' => '|technical|' ) );
+        $this->makeField( array( 'identifier' => 'any', 'name' => 'Any' ) );
+        $a = $this->makeRole( 'fa' );
+        $b = $this->makeRole( 'fb' );
+        $this->fieldRuleRow( $a, 'billing', 'open', 'priority', 'hidden' );
+        $this->fieldRuleRow( $a, 'technical', '*', 'priority', 'hidden' );
+        $this->fieldRuleRow( $b, 'billing', '*', 'priority', 'hidden' );
+        $admin = $this->adminFor( $this->admin() );
+
+        $view = $admin->fields( 'billing', $this->roleId( $a ) );
+        $this->assertSame( array( 'priority', 'queue', 'assignee', 'cf_version', 'cf_any' ), array_keys( $view['fields'] ) );
+        $this->assertSame( '*', $view['statuses'][0]['id'] );
+        $this->assertSame( array( 'priority' => array( 'open' => 'hidden' ) ), $view['rules'] );
+
+        $r = $admin->handle( array( 'RulesSaveFields' => '1', 'RulesRole' => (string)$this->roleId( $a ), 'RulesQueue' => 'billing',
+            'FieldMode' => array( 'priority' => array( '*' => 'readonly', 'open' => '' ), 'cf_version' => array( 'resolved' => 'required' ),
+                                  'assignee' => array( 'on_hold' => 'editable' ) ) ), true );
+        $this->assertTrue( $r['ok'], $r['message'] );
+        $this->assertSame( $this->roleId( $a ), $r['role'] );
+        $this->assertSame( 'billing', $r['queue'] );
+        $id = $this->roleId( $a );
+        $expected = array( $id . '|billing|*|priority|readonly', $id . '|billing|on_hold|assignee|editable', $id . '|billing|resolved|cf_version|required',
+                           $id . '|technical|*|priority|hidden', $this->roleId( $b ) . '|billing|*|priority|hidden' );
+        sort( $expected );
+        $this->assertSame( $expected, $this->fieldRows() );
+        $this->assertSame( array( 'priority' => array( '*' => 'readonly' ), 'assignee' => array( 'on_hold' => 'editable' ), 'cf_version' => array( 'resolved' => 'required' ) ),
+                           $admin->fields( 'billing', $id )['rules'] );
+        $this->assertCount( 1, $admin->audits );
+        $this->assertSame( 'save', $admin->audits[0]['Action'] );
+        $this->assertSame( 'fields', $admin->audits[0]['Section'] );
+        $this->assertSame( 1, $admin->audits[0]['Rows before'] );
+        $this->assertSame( 3, $admin->audits[0]['Rows after'] );
+        // the stored rows take effect
+        $this->assertSame( array( 'mode' => 'readonly', 'required' => false ),
+            ( new ticketsystemFieldRights( array_map( function ( $r ) { return $r->values(); }, ticketsystemFieldRule::fetchBy( array() ) ) ) )->rule( 'billing', 'open', 'priority', array( $id ) ) );
+
+        // an empty form leaves the role nothing in the queue
+        $this->assertTrue( $admin->saveFields( $id, 'billing', array() )['ok'] );
+        $this->assertSame( array( 'priority' => array( '*' => 'hidden' ) ), $admin->fields( 'technical', $id )['rules'] );
+        $this->assertSame( array(), $admin->fields( 'billing', $id )['rules'] );
+    }
+
+    public function testUnknownField()
+    {
+        $this->makeField( array( 'identifier' => 'only_tech', 'name' => 'Tech', 'categories' => '|technical|' ) );
+        $this->makeField( array( 'identifier' => 'gone', 'name' => 'Gone', 'retired' => 1 ) );
+        $role = $this->makeRole( 'uf' );
+        $id = $this->roleId( $role );
+        $this->fieldRuleRow( $role, 'billing', '*', 'priority', 'hidden' );
+        $admin = $this->adminFor( $this->admin() );
+        $before = $this->fieldRows();
+        $cases = array(
+            'unknown' => array( $id, 'billing', array( 'cf_nothing' => array( '*' => 'hidden' ) ), 'cf_nothing' ),
+            'other queue' => array( $id, 'billing', array( 'cf_only_tech' => array( '*' => 'hidden' ), 'priority' => array( '*' => 'hidden' ) ), 'cf_only_tech' ),
+            'retired' => array( $id, 'billing', array( 'cf_gone' => array( '*' => 'hidden' ) ), 'cf_gone' ),
+            'identifier without prefix' => array( $id, 'billing', array( 'only_tech' => array( '*' => 'hidden' ) ), 'only_tech' ),
+            'not a list' => array( $id, 'billing', array( 'priority' => 'hidden' ), 'priority' ),
+            'unknown status' => array( $id, 'billing', array( 'priority' => array( 'no_such_status' => 'hidden' ) ), 'no_such_status' ),
+            'unknown mode' => array( $id, 'billing', array( 'priority' => array( '*' => 'writable' ) ), 'priority' ),
+            'mode not a string' => array( $id, 'billing', array( 'priority' => array( '*' => array( 'hidden' ) ) ), 'priority' ),
+            'unknown role' => array( 999999, 'billing', array( 'priority' => array( '*' => 'hidden' ) ), 'role' ),
+            'unknown queue' => array( $id, 'nowhere', array( 'priority' => array( '*' => 'hidden' ) ), 'queue' ),
+        );
+        foreach ( $cases as $label => $case )
+        {
+            list( $roleId, $queue, $modes, $named ) = $case;
+            $r = $admin->saveFields( $roleId, $queue, $modes );
+            $this->assertFalse( $r['ok'], $label );
+            $this->assertStringContainsString( $named, implode( ' ', $r['errors'] ), $label );
+            $this->assertSame( $before, $this->fieldRows(), $label );
+        }
+        foreach ( array( array( 'RulesRole' => 'x', 'RulesQueue' => 'billing' ), array( 'RulesRole' => (string)$id, 'RulesQueue' => 'billing', 'FieldMode' => 'hidden' ) ) as $post )
+            $this->assertFalse( $admin->handle( $post + array( 'RulesSaveFields' => '1' ), true )['ok'], json_encode( $post ) );
+        $this->assertSame( $before, $this->fieldRows() );
+        $this->assertSame( array(), $admin->audits );
+    }
+
+    public function testSaveFieldsReplacesOnlyThatRoleAndQueue()
+    {
+        $a = $this->makeRole( 'fra' );
+        $this->fieldRuleRow( $a, 'technical', '*', 'queue', 'readonly' );
+        $this->transitionRow( $a, 'billing', '*', 'closed' );
+        $admin = $this->adminFor( $this->admin() );
+        $this->assertTrue( $admin->saveFields( $this->roleId( $a ), 'billing', array( 'queue' => array( '*' => 'hidden' ) ) )['ok'] );
+        $this->assertSame( array( $this->roleId( $a ) . '|billing|*|queue|hidden', $this->roleId( $a ) . '|technical|*|queue|readonly' ), $this->fieldRows() );
+        $this->assertSame( array( $this->roleId( $a ) . '|billing|*|closed' ), $this->rows() );
+        // every queue is a queue of its own and offers every custom field
+        $this->makeField( array( 'identifier' => 'scoped', 'categories' => '|billing|' ) );
+        $this->assertArrayHasKey( 'cf_scoped', $admin->fields( '*' )['fields'] );
+        $this->assertTrue( $admin->saveFields( $this->roleId( $a ), '*', array( 'cf_scoped' => array( 'open' => 'readonly' ) ) )['ok'] );
+    }
+
+    public function testFieldsWithoutTheRulesFunctionOrWithAnExpiredToken()
+    {
+        $role = $this->makeRole( 'fn' );
+        $this->fieldRuleRow( $role, 'billing', '*', 'priority', 'hidden' );
+        $before = $this->fieldRows();
+        $post = array( 'RulesSaveFields' => '1', 'RulesRole' => (string)$this->roleId( $role ), 'RulesQueue' => 'billing',
+                       'FieldMode' => array( 'priority' => array( '*' => 'readonly' ) ) );
+        $staff = $this->adminFor( $this->staffUser( 'fn' ) );
+        $r = $staff->handle( $post, true );
+        $this->assertFalse( $r['ok'] );
+        $this->assertSame( ticketsystemRulesAdmin::REFUSED, $r['message'] );
+        $this->assertFalse( $staff->saveFields( $this->roleId( $role ), 'billing', array() )['ok'] );
+        $admin = $this->adminFor( $this->admin() );
+        $r = $admin->handle( $post, false );
+        $this->assertFalse( $r['ok'] );
+        $this->assertSame( ticketsystemRulesAdmin::EXPIRED, $r['message'] );
+        $this->assertSame( $before, $this->fieldRows() );
+        $this->assertSame( array(), $staff->audits );
+        $this->assertSame( array(), $admin->audits );
+    }
+
+    public function testRemovedCustomFieldIsStale()
+    {
+        $field = $this->makeField( array( 'identifier' => 'removed', 'categories' => '|billing|' ) );
+        $keep = $this->makeField( array( 'identifier' => 'kept' ) );
+        $role = $this->makeRole( 'rs' );
+        $gone = $this->makeRole( 'rsg' );
+        $this->fieldRuleRow( $role, 'billing', '*', 'cf_removed', 'hidden' );
+        $this->fieldRuleRow( $role, 'billing', '*', 'cf_kept', 'readonly' );
+        $this->fieldRuleRow( $role, 'billing', 'open', 'priority', 'readonly' );
+        $this->fieldRuleRow( $role, 'billing', 'no_such_status', 'priority', 'readonly' );
+        $this->fieldRuleRow( $role, 'technical', '*', 'cf_removed', 'hidden' );
+        $this->fieldRuleRow( $gone, 'billing', '*', 'priority', 'hidden' );
+        $this->transitionRow( $role, 'billing', '*', 'closed' );
+        eZRole::removeRole( $this->roleId( $gone ) );
+        eZDB::instance()->query( 'DELETE FROM ticketsystem_field WHERE id = ' . (int)$field->attribute( 'id' ) );
+        ticketsystemField::forget();
+
+        $admin = $this->adminFor( $this->admin() );
+        $stale = array();
+        foreach ( $admin->stale() as $row )
+            if ( $row['kind'] === 'field' )
+            {
+                $this->assertNotSame( '', $row['reason'] );
+                $stale[] = $row['role_id'] . '|' . $row['queue'] . '|' . $row['from_status'] . '|' . $row['field'];
+            }
+        sort( $stale );
+        $id = $this->roleId( $role );
+        $expected = array( $id . '|billing|*|cf_removed', $id . '|billing|no_such_status|priority', $id . '|technical|*|cf_removed', $this->roleId( $gone ) . '|billing|*|priority' );
+        sort( $expected );
+        $this->assertSame( $expected, $stale );
+        $this->assertCount( 3, $admin->fields( 'billing', $id )['stale'] );
+
+        $r = $admin->handle( array( 'RulesRemoveStale' => '1' ), true );
+        $this->assertTrue( $r['ok'], $r['message'] );
+        $this->assertSame( array( $id . '|billing|*|cf_kept|readonly', $id . '|billing|open|priority|readonly' ), $this->fieldRows() );
+        $this->assertSame( array( $id . '|billing|*|closed' ), $this->rows() );
+        $this->assertSame( array(), $admin->stale() );
+        $this->assertSame( 'remove-stale', $admin->audits[0]['Action'] );
+        $this->assertSame( 4, $admin->audits[0]['Rows before'] );
+    }
 }

@@ -1,11 +1,11 @@
 <?php
 /**
  * ticketsystem/rules/<section>: which status changes each role may make per queue (doc/transitions.md). Policy
- * ticketsystem/rules (not granted by the installer: whoever holds it decides what every role may do). Section
- * transitions; view parameters (role)/<role id> and (queue)/<queue identifier or "all" for every queue).
+ * ticketsystem/rules (not granted by the installer: whoever holds it decides what every role may do). Sections
+ * transitions and fields; view parameters (role)/<role id> and (queue)/<queue identifier or "all" for every queue).
  *
  * POST with the form token, then post/redirect/get: RulesSave (RulesRole, RulesQueue, Transition[<from>][]),
- * RulesSeed (RulesQueue), RulesReset (RulesQueue, RulesResetConfirm), RulesRemoveStale.
+ * RulesSaveFields (RulesRole, RulesQueue, FieldMode[<field>][<status>]), RulesSeed (RulesQueue), RulesReset (RulesQueue, RulesResetConfirm), RulesRemoveStale.
  *
  * @copyright Copyright (C) 2026 7x. All rights reserved.
  * @license GNU General Public License v2.0 (or any later version)
