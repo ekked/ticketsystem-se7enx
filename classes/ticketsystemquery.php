@@ -38,6 +38,10 @@ class ticketsystemQuery
     protected $noteOnly = array();
     /** @var string the LIKE pattern of the words of the last where clause */
     protected $like = '';
+    /** @var ticketsystemRules|null */
+    protected $rules;
+    /** @var array field identifier => condition on ticketsystem_ticket where this reader sees the field */
+    protected $fieldScopes = array();
 
     public function __construct( ticketsystemAccess $access, ?ticketsystemSettings $settings = null )
     {
@@ -325,7 +329,8 @@ class ticketsystemQuery
     }
 
     /**
-     * Conditions beyond the plain filter, matched in other tables among the candidates of $where.
+     * Conditions beyond the plain filter, matched in other tables among the candidates of $where: the words and the
+     * custom field filters. A field counts only where the reader sees it (fieldScope()).
      *
      * @param string $where the reader's scope, the status and the ticket-column conditions
      * @return string[]
@@ -333,32 +338,167 @@ class ticketsystemQuery
     protected function extraConditions( array $def, $where )
     {
         $q = isset( $def['filter']['q'] ) ? trim( (string)$def['filter']['q'] ) : '';
-        if ( $q === '' )
+        $fields = isset( $def['fields'] ) && is_array( $def['fields'] ) ? $def['fields'] : array();
+        if ( $q === '' && !$fields )
             return array();
         $quote = ticketsystemDesk::quoter();
-        if ( preg_match( ticketsystemDesk::NUMBER_PATTERN, $q ) )
-            return array( 'number = ' . $quote( strtoupper( $q ) ) );
-        $like = ticketsystemDesk::likePattern( $q );
-        if ( $like === '' )
-            return array();
-        // a project ticket number ("EXP-12") may also be words of a text ("php-8"): either matches
-        $or = preg_match( ticketsystemDesk::PROJECT_NUMBER_PATTERN, $q ) ? array( 'number = ' . $quote( strtoupper( $q ) ) ) : array();
-        $or[] = 'LOWER(subject) LIKE ' . $quote( $like );
-        $incomplete = false;
-        $candidates = $this->candidates( $where, $incomplete );
         $max = $this->setting( 'MaxMatches', 2000 );
-        $condition = 'LOWER(body) LIKE ' . $quote( $like );
-        $postIds = array_flip( self::matchIds( 'ticketsystem_post', $condition, $candidates, $max, $incomplete ) );
-        // internal notes are matched for staff only, never for a customer
-        $noteIds = $this->access->isStaff()
-                 ? array_flip( self::matchIds( 'ticketsystem_note', $condition, $candidates, $max, $incomplete ) ) : array();
-        $ids = array_keys( $postIds + $noteIds );
-        if ( $ids )
-            $or[] = ticketsystemReport::inList( 'id', $ids );
+        $incomplete = false;
+        $candidates = false;
+        $out = array();
+        if ( $q !== '' && preg_match( ticketsystemDesk::NUMBER_PATTERN, $q ) )
+            $out[] = 'number = ' . $quote( strtoupper( $q ) );
+        else if ( $q !== '' && ( $like = ticketsystemDesk::likePattern( $q ) ) !== '' )
+        {
+            // a project ticket number ("EXP-12") may also be words of a text ("php-8"): either matches
+            $or = preg_match( ticketsystemDesk::PROJECT_NUMBER_PATTERN, $q ) ? array( 'number = ' . $quote( strtoupper( $q ) ) ) : array();
+            $or[] = 'LOWER(subject) LIKE ' . $quote( $like );
+            $candidates = $this->candidates( $where, $incomplete );
+            $condition = 'LOWER(body) LIKE ' . $quote( $like );
+            $postIds = array_flip( self::matchIds( 'ticketsystem_post', $condition, $candidates, $max, $incomplete ) );
+            // internal notes are matched for staff only, never for a customer
+            $noteIds = $this->access->isStaff()
+                     ? array_flip( self::matchIds( 'ticketsystem_note', $condition, $candidates, $max, $incomplete ) ) : array();
+            $ids = array_keys( $postIds + $noteIds );
+            if ( $ids )
+                $or[] = ticketsystemReport::inList( 'id', $ids );
+            // searchable text fields the reader has, each only where the reader sees it
+            foreach ( $this->specFor()['fields'] as $field )
+            {
+                if ( !in_array( $field['field_type'], array( 'text', 'textarea' ), true ) || ( $scope = $this->fieldScope( $field ) ) === '0=1' )
+                    continue;
+                $fieldIds = self::matchIds( 'ticketsystem_field_value', 'field_id = ' . (int)$field['id'] . ' AND LOWER(value_search) LIKE ' . $quote( $like ),
+                                            $candidates, $max, $incomplete );
+                if ( $fieldIds )
+                    $or[] = '(' . $scope . ' AND ' . ticketsystemReport::inList( 'id', $fieldIds ) . ')';
+            }
+            $this->like = $like;
+            $this->noteOnly = array_diff_key( $noteIds, $postIds );
+            $out[] = '(' . implode( ' OR ', $or ) . ')';
+        }
+        $spec = $this->specFor();
+        foreach ( $fields as $identifier => $value )
+        {
+            $field = isset( $spec['fields'][(string)$identifier] ) ? $spec['fields'][(string)$identifier] : null;
+            $condition = $field ? self::fieldCondition( $field, $value, $quote, $this->access->userId() ) : '';
+            $scope = $field ? $this->fieldScope( $field ) : '0=1';
+            if ( $condition === '' || $scope === '0=1' )
+            {
+                $out[] = '0=1';
+                continue;
+            }
+            if ( $candidates === false )
+                $candidates = $this->candidates( $where, $incomplete );
+            $cut = false;
+            $ids = self::matchIds( 'ticketsystem_field_value', $condition, $candidates, $max, $cut );
+            if ( !self::fieldNegated( $field, $value ) )
+                $out[] = '(' . $scope . ' AND ' . ticketsystemReport::inList( 'id', $ids ) . ')';
+            else if ( !$cut )
+                $out[] = $ids ? '(' . $scope . ' AND NOT (' . ticketsystemReport::inList( 'id', $ids ) . '))' : $scope;
+            else
+            {
+                // the tickets holding 1 were cut by the limit: only stored 0s, so no ticket holding 1 is shown
+                $zeros = self::matchIds( 'ticketsystem_field_value', ticketsystemFieldType::valueCondition( $field, '0', $quote ), $candidates, $max, $cut );
+                $out[] = '(' . $scope . ' AND ' . ticketsystemReport::inList( 'id', $zeros ) . ')';
+            }
+            $incomplete = $incomplete || $cut;
+        }
         $this->incomplete = $this->incomplete || $incomplete;
-        $this->like = $like;
-        $this->noteOnly = array_diff_key( $noteIds, $postIds );
-        return array( '(' . implode( ' OR ', $or ) . ')' );
+        return $out;
+    }
+
+    /**
+     * The condition on ticketsystem_ticket for the tickets where this reader sees a custom field: the queues the field
+     * applies to, each in the statuses the reader's field rules do not hide it in. Never for a customer when the
+     * field is staff-only or a user field; unreadable rules hide it.
+     */
+    protected function fieldScope( array $field )
+    {
+        $identifier = (string)$field['identifier'];
+        if ( isset( $this->fieldScopes[$identifier] ) )
+            return $this->fieldScopes[$identifier];
+        if ( !$this->access->isStaff() && ( !empty( $field['staff_only'] ) || $field['field_type'] === 'user' ) )
+            return $this->fieldScopes[$identifier] = '0=1';
+        $quote = ticketsystemDesk::quoter();
+        $statuses = array_map( 'strval', array_keys( $this->settings->statusSet()->statuses ) );
+        $parts = array();
+        foreach ( array_keys( $this->settings->categories() ) as $queue )
+        {
+            if ( !ticketsystemFieldType::appliesTo( isset( $field['categories'] ) ? $field['categories'] : '', (string)$queue ) )
+                continue;
+            $shown = array();
+            foreach ( $statuses as $status )
+            {
+                $right = $this->rules()->fieldRightIn( (string)$queue, $status, 'cf_' . $identifier, true );
+                if ( $right !== null && $right['mode'] !== 'hidden' )
+                    $shown[] = $status;
+            }
+            if ( $shown )
+                $parts[] = '(category = ' . $quote( (string)$queue )
+                         . ( count( $shown ) < count( $statuses ) ? ' AND ' . ticketsystemDesk::statusCondition( $shown, $quote ) : '' ) . ')';
+        }
+        return $this->fieldScopes[$identifier] = $parts ? '(' . implode( ' OR ', $parts ) . ')' : '0=1';
+    }
+
+    /** The field rules of the reader (one instance per object). */
+    protected function rules()
+    {
+        if ( $this->rules === null )
+            $this->rules = new ticketsystemRules( $this->access, $this->settings );
+        return $this->rules;
+    }
+
+    /**
+     * The rows of a page of a view: the desk's row plus project key, last update, resolution target and the shown
+     * values of the custom field columns (cf: identifier => text, empty where the ticket has no value or the reader
+     * may not see it). Only columns of the reader's spec are read.
+     *
+     * @param ticketsystemTicket[] $tickets
+     * @param string[] $columns
+     * @return array[]
+     */
+    public function rows( array $tickets, array $columns )
+    {
+        $spec = $this->specFor();
+        $identifiers = array();
+        foreach ( $columns as $c )
+            if ( is_string( $c ) && strncmp( $c, 'cf_', 3 ) === 0 && isset( $spec['columns'][$c] ) )
+                $identifiers[] = substr( $c, 3 );
+        $values = $identifiers ? $this->fieldValues( $tickets, $identifiers ) : array();
+        $names = array();
+        $out = array();
+        foreach ( $tickets as $t )
+        {
+            $id = (int)$t->attribute( 'id' );
+            $row = ticketsystemView::deskRow( $t, $names, $this->settings ) + array( 'project_key' => (string)$t->attribute( 'project_key' ),
+                       'modified' => (int)$t->attribute( 'modified' ), 'resolve_due' => (int)$t->attribute( 'resolve_due' ) );
+            $row['cf'] = array();
+            foreach ( $identifiers as $identifier )
+                $row['cf'][$identifier] = isset( $values[$id][$identifier] ) ? $values[$id][$identifier] : '';
+            $out[] = $row;
+        }
+        return $out;
+    }
+
+    /**
+     * The shown values of custom fields for a page, the stored values read in one go; a value the reader may not see
+     * (ticket, staff-only field, a field hidden by the rules in the ticket's queue and status) is left out.
+     *
+     * @param ticketsystemTicket[] $tickets
+     * @param string[] $identifiers
+     * @return array ticket id => identifier => text
+     */
+    public function fieldValues( array $tickets, array $identifiers )
+    {
+        $want = array_flip( array_map( 'strval', $identifiers ) );
+        $out = array();
+        if ( !$want || !$tickets )
+            return $out;
+        foreach ( ( new ticketsystemFields( $this->access, $this->settings ) )->valuesForTickets( $tickets ) as $id => $rows )
+            foreach ( $rows as $r )
+                if ( isset( $want[(string)$r['identifier']] ) )
+                    $out[(int)$id][(string)$r['identifier']] = (string)$r['display'];
+        return $out;
     }
 
     /**
@@ -521,6 +661,7 @@ class ticketsystemQuery
             if ( !empty( $f['searchable'] ) )
                 $usable[$id] = array( 'id' => (int)$f['id'], 'identifier' => $id, 'name' => $columns['cf_' . $id]['label'], 'field_type' => (string)$f['field_type'],
                                       'type' => (string)$f['field_type'], 'options' => isset( $f['options'] ) ? $f['options'] : array(),
+                                      'categories' => isset( $f['categories'] ) ? (string)$f['categories'] : '',
                                       'staff_only' => !empty( $f['staff_only'] ), 'searchable' => true );
         }
 
@@ -822,18 +963,52 @@ class ticketsystemQuery
     /** The clean form of one custom field filter by the field, or null (pure): text, a choice key, or a range as "from..to". */
     protected static function cleanFieldValue( array $field, $value )
     {
+        $raw = self::fieldFilterText( $field, $value );
+        if ( $raw === null || ticketsystemFieldType::parseFilter( $field, $raw ) === null )
+            return null;
+        if ( !is_array( $value ) )
+            return $raw;
+        list( $from, $to ) = explode( '..', $raw, 2 );
+        return array( 'from' => $from, 'to' => $to );
+    }
+
+    /** A custom field filter of a view in the form of the address filter ("a..b" for a range), or null (pure). */
+    protected static function fieldFilterText( array $field, $value )
+    {
         if ( is_array( $value ) )
         {
-            if ( !in_array( $field['field_type'], array( 'number', 'date' ), true ) )
+            if ( !isset( $field['field_type'] ) || !in_array( $field['field_type'], array( 'number', 'date' ), true ) )
                 return null;
             $from = isset( $value['from'] ) && is_scalar( $value['from'] ) ? trim( (string)$value['from'] ) : '';
             $to = isset( $value['to'] ) && is_scalar( $value['to'] ) ? trim( (string)$value['to'] ) : '';
-            if ( ticketsystemFieldType::parseFilter( $field, $from . '..' . $to ) === null )
-                return null;
-            return array( 'from' => $from, 'to' => $to );
+            return $from . '..' . $to;
         }
-        $v = is_scalar( $value ) ? trim( (string)$value ) : '';
-        return ticketsystemFieldType::parseFilter( $field, $v ) === null ? null : $v;
+        return is_scalar( $value ) ? trim( (string)$value ) : null;
+    }
+
+    /**
+     * The condition on ticketsystem_field_value of a custom field filter of a view (pure), through the field types'
+     * own filter grammar; '' for a value the field does not accept. For a negated filter (fieldNegated()) it is the
+     * condition of the rows the run leaves out.
+     *
+     * @param array $field a field of spec()['fields']
+     * @param string|array $value a scalar or array( from, to )
+     * @param int $me the reader's user id
+     */
+    public static function fieldCondition( array $field, $value, $quote, $me )
+    {
+        $raw = self::fieldFilterText( $field, $value );
+        $parsed = $raw === null ? null : ticketsystemFieldType::parseFilter( $field, $raw );
+        if ( $parsed === null )
+            return '';
+        // checkbox 0 also stands for "no value": the rows holding 1 are matched, the run takes the other tickets
+        return ticketsystemFieldType::valueCondition( $field, self::fieldNegated( $field, $value ) ? '1' : $parsed, $quote, (int)$me );
+    }
+
+    /** Whether a custom field filter matches the tickets outside its rows: a checkbox filtered by 0 (pure). */
+    public static function fieldNegated( array $field, $value )
+    {
+        return isset( $field['field_type'] ) && $field['field_type'] === 'checkbox' && is_scalar( $value ) && trim( (string)$value ) === '0';
     }
 
     protected static function emptyFieldValue( $value )

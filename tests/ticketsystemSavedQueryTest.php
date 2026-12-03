@@ -395,6 +395,43 @@ class ticketsystemSavedQueryTest extends TestCase
         }
     }
 
+    public function testFieldConditionPerType()
+    {
+        $quote = function ( $v ) { return "'" . str_replace( "'", "''", $v ) . "'"; };
+        $this->assertSame( "field_id = 4 AND LOWER(value_search) LIKE '%o''brien%'",
+                           ticketsystemQuery::fieldCondition( $this->field( 4, 'contact', 'text' ), "O'Brien", $quote, 9 ) );
+        $this->assertSame( 'field_id = 5 AND value_int >= 1 AND value_int <= 10',
+                           ticketsystemQuery::fieldCondition( $this->field( 5, 'seats', 'number' ), array( 'from' => '1', 'to' => '10' ), $quote, 9 ) );
+        $this->assertSame( 'field_id = 5 AND value_int >= 3',
+                           ticketsystemQuery::fieldCondition( $this->field( 5, 'seats', 'number' ), array( 'from' => '3', 'to' => '' ), $quote, 9 ) );
+        $this->assertSame( "field_id = 1 AND value_text = 'gold'",
+                           ticketsystemQuery::fieldCondition( $this->field( 1, 'contract', 'choice' ), 'gold', $quote, 9 ) );
+        $this->assertSame( 'field_id = 6 AND value_int = 9',
+                           ticketsystemQuery::fieldCondition( $this->field( 6, 'owner', 'user' ), 'me', $quote, 9 ) );
+        $this->assertSame( 'field_id = 7 AND value_int = 1',
+                           ticketsystemQuery::fieldCondition( $this->field( 7, 'onsite', 'checkbox' ), '1', $quote, 9 ) );
+        // checkbox 0: the rows with 1 are matched, the run takes the tickets that are not among them
+        $this->assertSame( 'field_id = 7 AND value_int = 1',
+                           ticketsystemQuery::fieldCondition( $this->field( 7, 'onsite', 'checkbox' ), '0', $quote, 9 ) );
+        $this->assertTrue( ticketsystemQuery::fieldNegated( $this->field( 7, 'onsite', 'checkbox' ), '0' ) );
+        $this->assertFalse( ticketsystemQuery::fieldNegated( $this->field( 7, 'onsite', 'checkbox' ), '1' ) );
+        $this->assertFalse( ticketsystemQuery::fieldNegated( $this->field( 1, 'contract', 'choice' ), '0' ) );
+        // unusable values and unknown types give nothing
+        $this->assertSame( '', ticketsystemQuery::fieldCondition( $this->field( 8, 'odd', 'colour' ), 'red', $quote, 9 ) );
+        $this->assertSame( '', ticketsystemQuery::fieldCondition( $this->field( 1, 'contract', 'choice' ), 'platinum', $quote, 9 ) );
+        $this->assertSame( '', ticketsystemQuery::fieldCondition( $this->field( 5, 'seats', 'number' ), array( 'from' => 'x' ), $quote, 9 ) );
+        $this->assertSame( '', ticketsystemQuery::fieldCondition( $this->field( 1, 'contract', 'choice' ), array( 'gold' ), $quote, 9 ) );
+    }
+
+    public function testCustomFieldColumnsAreNotSortable()
+    {
+        $spec = $this->spec();
+        $this->assertSame( '', $spec['columns']['cf_contract']['sort'] );
+        $this->assertSame( '', $spec['columns']['cf_notes']['sort'] );
+        $this->assertSame( 'gold', $spec['fields']['contract']['options']['choices'][0]['key'] );
+        $this->assertArrayHasKey( 'categories', $spec['fields']['contract'] );
+    }
+
     public function testCustomerCannotShare()
     {
         $r = ticketsystemQuery::validate( array( 'name' => 'a', 'visibility' => 'staff', 'columns' => array( 'number' ) ), $this->spec( false ), $this->now() );
