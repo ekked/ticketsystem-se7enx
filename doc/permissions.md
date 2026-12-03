@@ -68,4 +68,5 @@ A role whose policies differ is completed (missing policies added); nothing else
   no note and no post text, and every cell is defused against formula injection ([reports.md](reports.md)).
 - **Canned replies** (`ticketsystem/canned`, function `canned`): using them needs `manage`; keeping them needs
   `canned` with the scope of the canned reply's owner ([canned-replies.md](canned-replies.md)).
+- **Notification settings** (`ticketsystem/notifications`): no policy function of its own; everyone with `read` sets their own mails ([notifications.md](notifications.md)).
 - **Fetch functions** (`search`, `report`, `canned_replies`) answer for the signed-in user with the same rules.

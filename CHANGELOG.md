@@ -22,6 +22,7 @@ Custom fields. Run `bin/php/install.php` after updating: it adds the tables `tic
   time list shows the activity.
 - Added: Tables `ticketsystem_notify`, `ticketsystem_digest` and `ticketsystem_cc_refusal` for notification preferences,
   the digest and unsubscribed CC addresses (run `bin/php/install.php`).
+- Added: The notification settings page `ticketsystem/notifications` (site frame and administration), linked from the ticket list.
 - Added: A database test base on throwaway databases.
 - Changed: The administration templates moved from `design/admin` to `design/admin4`; the classic design `admin` is no
   longer served, and the classic left menu is removed. Use admin4 or admin4l.

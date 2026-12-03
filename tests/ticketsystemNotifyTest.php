@@ -139,4 +139,25 @@ class ticketsystemNotifyTest extends TestCase
         $this->assertStringNotContainsString( 'Choose which mails', $c['footer'] );
         $this->assertSame( $c, ticketsystemMailer::withPreferences( $c, '' ) );
     }
+
+    public function testNotificationsViewIsGuardedByRead()
+    {
+        $src = file_get_contents( __DIR__ . '/../modules/ticketsystem/notifications.php' );
+        $this->assertStringContainsString( "ticketsystemView::guard( \$Module, 'read', '/ticketsystem/notifications' )", $src );
+    }
+
+    public function testNotificationTemplatesFollowTheDesignRules()
+    {
+        foreach ( array( 'standard', 'admin4' ) as $design )
+        {
+            $src = file_get_contents( __DIR__ . "/../design/$design/templates/ticketsystem/notifications.tpl" );
+            $this->assertStringContainsString( '{$ts_token_field|wash}', $src, $design );
+            $this->assertStringContainsString( '{$ts_token|wash}', $src, $design );
+            $this->assertSame( 0, ticketsystemAdminStylingTest::inlineCssCount( $src ), $design );
+            $plain = preg_replace( '/\{\*.*?\*\}/s', '', $src );
+            preg_match_all( '/\{\$([\w.]+)(\|[^}]*)?\}/', $plain, $m, PREG_SET_ORDER );
+            foreach ( $m as $out )
+                $this->assertStringContainsString( '|wash', $out[0], "$design: $out[0] is not washed" );
+        }
+    }
 }

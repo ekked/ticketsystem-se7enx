@@ -95,6 +95,7 @@ handler (`override/templates/edit_ticket.tpl`, `templates/ticketsystem/ticketsys
 | `ticketsystem/search` | `report` (customers: `read` with `[SearchSettings] Customers=enabled`) | the search with its filters ([search.md](search.md)) |
 | `ticketsystem/reports` | `report` | the figures of a period and queue, `(format)/csv` the export ([reports.md](reports.md)) |
 | `ticketsystem/canned` | `canned` | the canned replies and macros: list, `(edit)/new`, `(edit)/<id>` ([canned-replies.md](canned-replies.md)) |
+| `ticketsystem/notifications` | `read` | the signed-in user's mail preferences; buttons `TicketNotifySave` (`TicketNotifyScope`, `TicketNotifyDelivery`, for staff `TicketNotifyAssignment`, `TicketNotifySla`) and `TicketNotifyReset`; 404 with `[NotificationSettings] Preferences=disabled` ([notifications.md](notifications.md)) |
 | `ticketsystem/fields` | `manage` to look, `fields` to change | the custom fields: list (with `(queue)/<category>`), `(edit)/new`, `(edit)/<id>` ([custom-fields.md](custom-fields.md)) |
 
 Each has a plain template in `design/standard/templates/ticketsystem/` and one for the administration in

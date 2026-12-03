@@ -126,6 +126,57 @@ class ticketsystemNotify
     }
 
     /**
+     * Handles the POST of the settings page: save or reset, only with a valid form token.
+     *
+     * @param eZUser $user
+     * @param array $post the POST variables
+     * @param bool $tokenValid whether the form token was valid
+     * @return array ok (null when no button was posted), message, errors
+     */
+    public function handle( eZUser $user, array $post, $tokenValid )
+    {
+        $save = isset( $post['TicketNotifySave'] );
+        $reset = isset( $post['TicketNotifyReset'] );
+        if ( !$save && !$reset )
+            return array( 'ok' => null, 'message' => '', 'errors' => array() );
+        if ( !$tokenValid )
+        {
+            $m = 'The form had expired. Nothing was saved; please send it again.';
+            return array( 'ok' => false, 'message' => $m, 'errors' => array( $m ) );
+        }
+        if ( $reset )
+            return $this->reset( $user );
+        $input = array();
+        foreach ( array( 'scope' => 'TicketNotifyScope', 'delivery' => 'TicketNotifyDelivery', 'assignment' => 'TicketNotifyAssignment', 'sla' => 'TicketNotifySla' ) as $key => $field )
+            if ( isset( $post[$field] ) )
+                $input[$key] = $post[$field];
+        return $this->save( $user, $input, ( new ticketsystemAccess( $user ) )->isStaff() );
+    }
+
+    /**
+     * What the settings page shows.
+     *
+     * @param eZUser $user
+     * @return array pref (four keys), custom, is_staff, options (key => value => label), defaults
+     */
+    public function pageVars( eZUser $user )
+    {
+        $pref = $this->forUser( $user );
+        $isStaff = ( new ticketsystemAccess( $user ) )->isStaff();
+        $options = array(
+            'scope' => array( 'all' => 'All tickets I follow', 'involved' => 'Only tickets I am involved in', 'none' => 'No ticket mails' ),
+            'delivery' => array( 'immediate' => 'Each mail at once', 'hourly' => 'A digest every hour', 'daily' => 'A digest once a day' ) );
+        if ( $isStaff )
+        {
+            $options['assignment'] = array( 'enabled' => 'Tell me when a ticket is assigned to me', 'disabled' => 'Do not tell me' );
+            $options['sla'] = array( 'all' => 'All SLA alerts', 'breaches' => 'Breaches only' );
+        }
+        $custom = $pref['custom'];
+        unset( $pref['custom'] );
+        return array( 'pref' => $pref, 'custom' => $custom, 'is_staff' => $isStaff, 'options' => $options, 'defaults' => $this->defaults( $user ) );
+    }
+
+    /**
      * Whether a user has to do with a ticket: opened it, is assigned to it or wrote a post in it.
      *
      * @param ticketsystemTicket $t
