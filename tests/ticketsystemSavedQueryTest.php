@@ -302,6 +302,71 @@ class ticketsystemSavedQueryTest extends TestCase
         $this->assertNotContains( 'assignee', $r['definition']['columns'] );
     }
 
+    /** The keys of [SavedQuerySettings] in the INI file, as the section lists them. */
+    private function iniKeys()
+    {
+        $in = false;
+        $keys = array();
+        foreach ( file( __DIR__ . '/../settings/ticketsystem.ini' ) as $line )
+        {
+            $line = trim( $line );
+            if ( preg_match( '/^\[(.+)\]$/', $line, $m ) )
+                $in = $m[1] === 'SavedQuerySettings';
+            elseif ( $in && preg_match( '/^([A-Za-z]+)(\[\])?=?/', $line, $m ) )
+                $keys[$m[1]] = true;
+        }
+        return array_keys( $keys );
+    }
+
+    public function testEverySettingIsInTheIniAndDocumented()
+    {
+        $expected = array( 'Enabled', 'MaxPerUser', 'MaxInMenu', 'PageSizes', 'DefaultPageSize', 'DefaultColumns', 'CustomerColumns', 'MaxCandidates', 'MaxMatches' );
+        $code = file_get_contents( __DIR__ . '/../classes/ticketsystemquery.php' );
+        preg_match_all( "/(?:'SavedQuerySettings',|setting\\()\\s*'([A-Za-z]+)'/", $code, $m );
+        $read = array_unique( $m[1] );
+        $this->assertNotEmpty( $read );
+        $doc = file_get_contents( __DIR__ . '/../doc/settings.md' );
+        $ini = $this->iniKeys();
+        foreach ( array_unique( array_merge( $expected, $read ) ) as $key )
+        {
+            $this->assertContains( $key, $ini, "$key is missing in [SavedQuerySettings] of the INI" );
+            $this->assertStringContainsString( '`' . $key, $doc, "$key is not documented in doc/settings.md" );
+        }
+        foreach ( $read as $key )
+            $this->assertContains( $key, $expected, "$key is read by the code but not in the expected list" );
+    }
+
+    public function testDefaultsCarryTheSettings()
+    {
+        $s = array();
+        $in = false;
+        foreach ( file( __DIR__ . '/../settings/ticketsystem.ini' ) as $line )
+        {
+            $line = trim( $line );
+            if ( preg_match( '/^\\[(.+)\\]$/', $line, $m ) )
+                $in = $m[1] === 'SavedQuerySettings';
+            elseif ( $in && preg_match( '/^([A-Za-z]+)(\\[\\])?=(.+)$/', $line, $m ) )
+            {
+                if ( $m[2] === '' )
+                    $s[$m[1]] = $m[3];
+                else
+                    $s[$m[1]][] = $m[3];
+            }
+        }
+        $this->assertSame( ticketsystemQuery::DEFAULT_COLUMNS, array_values( $s['DefaultColumns'] ) );
+        $this->assertSame( ticketsystemQuery::CUSTOMER_COLUMNS, array_values( $s['CustomerColumns'] ) );
+        $this->assertSame( ticketsystemQuery::DEFAULT_PAGE_SIZE, (int)$s['DefaultPageSize'] );
+        $this->assertSame( ticketsystemQuery::DEFAULT_PAGE_SIZES, array_map( 'intval', $s['PageSizes'] ) );
+        $custom = ticketsystemQuery::spec( array(), array(), array(), array(), array(), true, array( 10, 50 ), array(),
+                                           array( 'staff_columns' => array( 'number', 'posts' ), 'page_size' => 50 ) );
+        $this->assertSame( array( 'number', 'posts' ), $custom['default_columns'] );
+        $this->assertSame( 50, $custom['default_page_size'] );
+        $custom = ticketsystemQuery::spec( array(), array(), array(), array(), array(), false, array( 10, 50 ), array(),
+                                           array( 'customer_columns' => array( 'subject', 'updated' ) ) );
+        $this->assertSame( array( 'subject', 'updated' ), $custom['default_columns'] );
+        $this->assertSame( 10, $custom['default_page_size'] );
+    }
+
     public function testQueueRemovedSentence()
     {
         $r = ticketsystemQuery::normalize( array( 'filter' => array( 'category' => 'billing' ), 'columns' => array( 'number' ), 'limit' => 25 ), $this->spec() );
