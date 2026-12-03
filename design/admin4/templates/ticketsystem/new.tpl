@@ -85,7 +85,7 @@
         {/if}
         <div class="a4-actions">
             <button type="submit" class="a4-btn a4-btn-primary" name="TicketCreate" value="1" id="ts-create">{'Open the ticket'|i18n( 'extension/ticketsystem' )}</button>
-            {if $fields_any}<button type="submit" class="a4-btn a4-btn-ghost" name="TicketFieldsRefresh" value="1" formnovalidate="formnovalidate" id="ts-fields-refresh">{'Show the fields of this queue'|i18n( 'extension/ticketsystem' )}</button>{/if}
+            {if and( $fields_any, $field_rights.queue|ne( 'readonly' ), $field_rights.queue|ne( 'hidden' ) )}<button type="submit" class="a4-btn a4-btn-ghost" name="TicketFieldsRefresh" value="1" formnovalidate="formnovalidate" id="ts-fields-refresh">{'Show the fields of this queue'|i18n( 'extension/ticketsystem' )}</button>{/if}
             <a class="a4-btn a4-btn-ghost" href={'ticketsystem/list'|ezurl}><span class="a4-icon a4-bi-x-lg" aria-hidden="true"></span>{'Cancel'|i18n( 'extension/ticketsystem' )}</a>
         </div>
     </form>

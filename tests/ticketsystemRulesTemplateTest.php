@@ -129,6 +129,23 @@ class ticketsystemRulesTemplateTest extends TestCase
                 // a read-only value is text, not a control
                 $this->assertStringContainsString( 'id="' . $id . '-readonly"', $src, $design );
             }
+            foreach ( array( 'queue' => array( 'ts-category', 'select' ), 'priority' => array( 'ts-priority', 'select' ) ) as $field => $ids )
+            {
+                $wrap = strpos( $src, "{if \$field_rights.$field|ne( 'hidden' )}" );
+                $else = strpos( $src, "{if \$field_rights.$field|eq( 'readonly' )}" );
+                $this->assertNotFalse( $wrap, "$design $field is not wrapped in a hidden check" );
+                $this->assertNotFalse( $else, "$design $field has no readonly branch" );
+                $readonly = strpos( $src, 'id="' . $ids[0] . '-readonly"', $else );
+                $elsePos = strpos( $src, '{else}', $else );
+                $selectPos = strpos( $src, '<select', $else );
+                $this->assertLessThan( $elsePos, $readonly, "$design $field: the text comes before {else}" );
+                $this->assertLessThan( $selectPos, $elsePos, "$design $field: the control comes after {else}" );
+                $this->assertGreaterThan( $wrap, $else, $design );
+                $this->assertStringNotContainsString( '<select', substr( $src, $else, $elsePos - $else ), "$design $field: no control in the readonly branch" );
+            }
+            // the refresh button only makes sense while the queue can be chosen
+            $guard = "{if and( \$fields_any, \$field_rights.queue|ne( 'readonly' ), \$field_rights.queue|ne( 'hidden' ) )}";
+            $this->assertMatchesRegularExpression( '/' . preg_quote( $guard, '/' ) . '<button[^>]*TicketFieldsRefresh/', $src, $design );
             foreach ( array( "'hidden'", "'readonly'", "'required'" ) as $mode )
                 $this->assertStringContainsString( $mode, $src, $design );
             $this->assertSame( 0, ticketsystemAdminStylingTest::inlineCssCount( file_get_contents( $file ) ), $design );

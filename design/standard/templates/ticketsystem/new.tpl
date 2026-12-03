@@ -88,7 +88,7 @@
         {/if}
         <p class="ktl-actions ts-actions">
             <button type="submit" class="ktl-btn is-primary ts-btn is-primary" name="TicketCreate" value="1" id="ts-create">{'Open the ticket'|i18n( $tsI )}</button>
-            {if $fields_any}<button type="submit" class="ktl-btn is-ghost ts-btn is-ghost" name="TicketFieldsRefresh" value="1" formnovalidate id="ts-fields-refresh">{'Show the fields of this category'|i18n( $tsI )}</button>{/if}
+            {if and( $fields_any, $field_rights.queue|ne( 'readonly' ), $field_rights.queue|ne( 'hidden' ) )}<button type="submit" class="ktl-btn is-ghost ts-btn is-ghost" name="TicketFieldsRefresh" value="1" formnovalidate id="ts-fields-refresh">{'Show the fields of this category'|i18n( $tsI )}</button>{/if}
             <a class="ktl-btn is-ghost ts-btn is-ghost" href={'ticketsystem/list'|ezurl}>{'Cancel'|i18n( $tsI )}</a>
         </p>
     </form>

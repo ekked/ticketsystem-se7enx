@@ -241,4 +241,72 @@ class ticketsystemRulesViewVariablesTest extends ticketsystemDatabaseTestCase
         $v = ticketsystemView::newFormVariables( $service, 'technical', 'high' );
         $this->assertSame( array( 'priority' => 'readonly', 'queue' => 'readonly' ), $v['field_rights'] );
     }
+
+    /** Opens a ticket as the person with the form's posted values and returns queue and priority it ended with. */
+    private function openedWith( eZUser $user, string $category, string $priority ): array
+    {
+        $r = $this->serviceFor( $user )->open( array( 'subject' => 'Parity', 'body' => 'Body', 'category' => $category, 'priority' => $priority ) );
+        $this->assertTrue( !empty( $r['ok'] ), json_encode( $r['errors'] ?? array() ) );
+        return array( (string)$r['ticket']->attribute( 'category' ), (string)$r['ticket']->attribute( 'priority' ) );
+    }
+
+    public function testNewFormRightsMatchWhatOpeningDoes()
+    {
+        $settings = ticketsystemSettings::instance();
+        $opening = $settings->statusSet()->role( 'Default' );
+        $default = $settings->defaultCategory();
+        $other = 'technical' === $default ? 'general' : 'technical';
+        foreach ( array( 'hidden', 'readonly' ) as $mode )
+        {
+            $this->clearRuleTables();
+            $role = $this->makeRole( 'par' . $mode );
+            $this->fieldRuleRow( $role, $other, $opening, 'queue', $mode );
+            // the rule of the queue the person tried does not count for the priority, the one of the default queue does
+            $this->fieldRuleRow( $role, $other, $opening, 'priority', 'editable' );
+            $this->fieldRuleRow( $role, $default, $opening, 'priority', 'readonly' );
+            $agent = $this->staffUser( 'par' . $mode );
+            $this->giveRole( $role, $agent );
+            $form = $this->serviceFor( $agent )->newFormRights( $other, 'high' );
+            $this->assertSame( $default, $form['category'], $mode );
+            $this->assertSame( $mode, $form['queue'], $mode );
+            $this->assertSame( 'readonly', $form['priority_mode'], $mode );
+            $this->assertSame( $settings->defaultPriority(), $form['priority'], $mode );
+            $this->assertSame( array( $form['category'], $form['priority'] ), $this->openedWith( $agent, $other, 'high' ), $mode );
+        }
+    }
+
+    public function testNewFormRequiredModes()
+    {
+        $settings = ticketsystemSettings::instance();
+        $opening = $settings->statusSet()->role( 'Default' );
+        $role = $this->makeRole( 'parreq' );
+        $this->fieldRuleRow( $role, 'technical', $opening, 'queue', 'required' );
+        $this->fieldRuleRow( $role, 'technical', $opening, 'priority', 'required' );
+        $agent = $this->staffUser( 'parreq' );
+        $this->giveRole( $role, $agent );
+        $form = $this->serviceFor( $agent )->newFormRights( 'technical', 'high' );
+        $this->assertSame( 'required', $form['queue'] );
+        $this->assertSame( 'required', $form['priority_mode'] );
+        $this->assertSame( array( 'technical', 'high' ), array( $form['category'], $form['priority'] ) );
+        $this->assertSame( array( 'technical', 'high' ), $this->openedWith( $agent, 'technical', 'high' ) );
+        $v = ticketsystemView::newFormVariables( $this->serviceFor( $agent ), 'technical', 'high' );
+        $this->assertSame( array( 'priority' => 'required', 'queue' => 'required' ), $v['field_rights'] );
+    }
+
+    public function testAForgedHiddenQueueAndPriorityEndAsTheDefault()
+    {
+        $settings = ticketsystemSettings::instance();
+        $opening = $settings->statusSet()->role( 'Default' );
+        $default = $settings->defaultCategory();
+        $other = 'technical' === $default ? 'general' : 'technical';
+        $role = $this->makeRole( 'parforge' );
+        $this->fieldRuleRow( $role, $other, $opening, 'queue', 'hidden' );
+        $this->fieldRuleRow( $role, $default, $opening, 'priority', 'hidden' );
+        $agent = $this->staffUser( 'parforge' );
+        $this->giveRole( $role, $agent );
+        // the form leaves both controls out; a hand-made post that names them anyway changes nothing
+        $this->assertSame( array( $default, $settings->defaultPriority() ), $this->openedWith( $agent, $other, 'high' ) );
+        // and a post without them is the same
+        $this->assertSame( array( $default, $settings->defaultPriority() ), $this->openedWith( $agent, '', '' ) );
+    }
 }
