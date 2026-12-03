@@ -347,4 +347,61 @@ class ticketsystemSavedQueryTest extends TestCase
         $r = ticketsystemQuery::validate( array( 'name' => 'a', 'visibility' => 'private', 'columns' => array( 'number' ), 'limit' => 30 ), $this->spec(), $this->now() );
         $this->assertSame( array( 'limit' => 'Choose a page size of the list.' ), $r['errors'] );
     }
+
+    public function testNestedAndArrayInputsRaiseNoWarning()
+    {
+        $spec = ticketsystemQuery::spec( array(), array(), array(), array(), array( $this->field( 4, 'seats', 'number' ) ), true, array( 25 ), array() );
+        set_error_handler( function ( $no, $msg ) { throw new ErrorException( $msg ); } );
+        try
+        {
+            $r = ticketsystemQuery::validate( array( 'name' => 'a', 'visibility' => 'private', 'in_menu' => array( '1' ), 'columns' => array( 'number', array( 'x' ) ),
+                'fields' => array( 'seats' => array( 'from' => array( 1 ), 'to' => 'x' ) ), 'filter' => array( 'q' => array( 'x' ) ) ), $spec, $this->now() );
+            $n = ticketsystemQuery::normalize( array( 'fields' => array( 'seats' => array( 'from' => array( 1 ), 'to' => 'x' ) ), 'filter' => array( array( 'x' ) ) ), $spec );
+        }
+        finally
+        {
+            restore_error_handler();
+        }
+        $this->assertFalse( $r['in_menu'] );
+        $this->assertArrayHasKey( 'fields.seats', $r['errors'] );
+        $this->assertArrayNotHasKey( 'seats', $n['definition']['fields'] );
+    }
+
+    public function testLeftOutIsCappedAndWashed()
+    {
+        $filter = array();
+        for ( $i = 0; $i < 80; $i++ )
+            $filter["k$i\n"] = 'x';
+        $r = ticketsystemQuery::normalize( array( 'filter' => $filter ), $this->spec() );
+        $this->assertCount( 50, $r['left_out'] );
+        $this->assertStringNotContainsString( "\n", $r['left_out'][0] );
+    }
+
+    public function testRelativeDatesAcrossDaylightSavingChange()
+    {
+        $old = date_default_timezone_get();
+        date_default_timezone_set( 'Europe/Berlin' );
+        try
+        {
+            $now = mktime( 12, 0, 0, 10, 27, 2026 );
+            $this->assertSame( mktime( 0, 0, 0, 10, 20, 2026 ), ticketsystemQuery::resolveDate( 'today-7', $now ) );
+            $now = mktime( 12, 0, 0, 10, 24, 2026 );
+            $this->assertSame( mktime( 0, 0, 0, 10, 26, 2026 ), ticketsystemQuery::resolveDate( 'today+2', $now ) );
+            $this->assertSame( '2026-10-26 00:00', date( 'Y-m-d H:i', ticketsystemQuery::resolveDate( 'today+2', $now ) ) );
+        }
+        finally
+        {
+            date_default_timezone_set( $old );
+        }
+    }
+
+    public function testCustomerCannotShare()
+    {
+        $r = ticketsystemQuery::validate( array( 'name' => 'a', 'visibility' => 'staff', 'columns' => array( 'number' ) ), $this->spec( false ), $this->now() );
+        $this->assertArrayHasKey( 'visibility', $r['errors'] );
+        $r = ticketsystemQuery::validate( array( 'name' => 'a', 'visibility' => 'group', 'group_id' => 5, 'columns' => array( 'number' ) ), $this->spec( false ), $this->now() );
+        $this->assertArrayHasKey( 'visibility', $r['errors'] );
+        $r = ticketsystemQuery::validate( array( 'name' => 'a', 'visibility' => 'staff', 'columns' => array( 'number' ) ), $this->spec( true ), $this->now() );
+        $this->assertArrayNotHasKey( 'visibility', $r['errors'] );
+    }
 }

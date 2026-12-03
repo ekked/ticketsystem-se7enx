@@ -145,6 +145,7 @@ class ticketsystemQuery
     const VERSION = 1;
     const DATE_KEYS = array( 'opened' => 'created', 'updated' => 'modified', 'due' => 'resolve_due' );
     const NAME_MAX = 100;
+    const MAX_LEFT_OUT = 50;
     const DEFAULT_PAGE_SIZE = 25;
     const DEFAULT_COLUMNS = array( 'number', 'subject', 'status', 'priority', 'queue', 'assignee', 'last_post' );
     const CUSTOMER_COLUMNS = array( 'number', 'subject', 'status', 'priority', 'queue', 'last_post' );
@@ -285,7 +286,7 @@ class ticketsystemQuery
             $errors['name'] = 'Enter a name of 1 to 100 characters.';
 
         $visibility = isset( $input['visibility'] ) && is_scalar( $input['visibility'] ) ? (string)$input['visibility'] : 'private';
-        if ( !in_array( $visibility, self::VISIBILITIES, true ) )
+        if ( !in_array( $visibility, self::VISIBILITIES, true ) || ( $visibility !== 'private' && empty( $spec['is_staff'] ) ) )
         {
             $errors['visibility'] = $notAllowed;
             $visibility = 'private';
@@ -374,7 +375,7 @@ class ticketsystemQuery
         return array( 'definition' => array( 'v' => self::VERSION, 'filter' => $filter, 'fields' => $fields, 'sort' => $sort, 'order' => $order,
                                              'columns' => $columns, 'limit' => $limit ),
                       'name' => $name, 'visibility' => $visibility, 'group_id' => $groupId,
-                      'in_menu' => !empty( $input['in_menu'] ) && (string)$input['in_menu'] !== '0', 'errors' => $errors );
+                      'in_menu' => isset( $input['in_menu'] ) && is_scalar( $input['in_menu'] ) && !in_array( (string)$input['in_menu'], array( '', '0' ), true ), 'errors' => $errors );
     }
 
     /**
@@ -396,7 +397,7 @@ class ticketsystemQuery
                 continue;
             if ( !isset( $spec['filters'][$key] ) )
             {
-                $left[] = self::leftOut( 'filter', $key );
+                $left[] = self::leftOut( 'filter', self::show( $key ) );
                 continue;
             }
             $clean = self::cleanFilterValue( $spec['filters'][$key], $value );
@@ -419,7 +420,7 @@ class ticketsystemQuery
             if ( isset( $spec['fields'][$identifier] ) && ( $clean = self::cleanFieldValue( $spec['fields'][$identifier], $value ) ) !== null )
                 $fields[$identifier] = $clean;
             else
-                $left[] = self::leftOut( 'field', $identifier );
+                $left[] = self::leftOut( 'field', self::show( $identifier ) );
         }
 
         $columns = array();
@@ -438,7 +439,7 @@ class ticketsystemQuery
         $sort = isset( $definition['sort'] ) && is_scalar( $definition['sort'] ) ? (string)$definition['sort'] : $spec['default_sort'];
         if ( !isset( $spec['sorts'][$sort] ) )
         {
-            $left[] = self::leftOut( 'sort', $sort );
+            $left[] = self::leftOut( 'sort', self::show( $sort ) );
             $sort = $spec['default_sort'];
         }
         $order = isset( $definition['order'] ) && in_array( $definition['order'], array( 'asc', 'desc' ), true ) ? $definition['order'] : $spec['default_order'];
@@ -453,7 +454,7 @@ class ticketsystemQuery
         }
         return array( 'definition' => array( 'v' => self::VERSION, 'filter' => $filter, 'fields' => $fields, 'sort' => $sort, 'order' => $order,
                                              'columns' => $columns, 'limit' => $limit ),
-                      'left_out' => $left );
+                      'left_out' => array_slice( $left, 0, self::MAX_LEFT_OUT ) );
     }
 
     /**
@@ -542,8 +543,9 @@ class ticketsystemQuery
     protected static function emptyFieldValue( $value )
     {
         if ( is_array( $value ) )
-            return ( !isset( $value['from'] ) || trim( (string)$value['from'] ) === '' ) && ( !isset( $value['to'] ) || trim( (string)$value['to'] ) === '' );
-        return !is_scalar( $value ) ? false : trim( (string)$value ) === '';
+            return ( !isset( $value['from'] ) || ( is_scalar( $value['from'] ) && trim( (string)$value['from'] ) === '' ) )
+                && ( !isset( $value['to'] ) || ( is_scalar( $value['to'] ) && trim( (string)$value['to'] ) === '' ) );
+        return is_scalar( $value ) && trim( (string)$value ) === '';
     }
 
     protected static function inSpecOrder( array $filter, array $order )
