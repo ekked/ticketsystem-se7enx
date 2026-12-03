@@ -1083,6 +1083,14 @@ class ticketsystemService
                                 'created' => (int)$e->attribute( 'created' ), 'old' => $show( $old ), 'new' => $show( $new ) );
                 continue;
             }
+            // a built-in field the rules hide from the reader keeps its changes out of the history, too
+            $builtIn = array( 'priority' => 'priority', 'category' => 'queue', 'assign' => 'assignee', 'claim' => 'assignee', 'unassign' => 'assignee' );
+            if ( isset( $builtIn[$k] ) )
+            {
+                $right = $this->rules()->fieldRight( $t, $builtIn[$k] );
+                if ( $right === null || $right['mode'] === 'hidden' )
+                    continue;
+            }
             $out[] = array( 'kind' => $k, 'actor' => $name( $e->attribute( 'actor_id' ) ), 'created' => (int)$e->attribute( 'created' ),
                             'old' => $label( $k, $old ), 'new' => $label( $k, $new ) );
         }

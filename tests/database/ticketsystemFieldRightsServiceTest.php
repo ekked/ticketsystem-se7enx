@@ -317,6 +317,29 @@ class ticketsystemFieldRightsServiceTest extends ticketsystemDatabaseTestCase
         return (string)$cats[$queue];
     }
 
+    public function testHistoryLeavesOutHiddenBuiltInFields()
+    {
+        $t = $this->ticketIn( 'technical' );
+        $admin = $this->service( eZUser::fetch( self::ADMIN_ID ) );
+        $this->assertTrue( $admin->changePriority( $t, 'urgent' )['ok'] );
+        $this->assertTrue( $admin->assign( $this->reload( $t ), self::ADMIN_ID )['ok'] );
+        $this->assertTrue( $admin->changeQueue( $this->reload( $t ), 'billing' )['ok'] );
+        $kinds = function ( ticketsystemService $s, ticketsystemTicket $t ) {
+            return array_unique( array_column( $s->history( $this->reload( $t ) ), 'kind' ) );
+        };
+        $s = $this->service( $this->agent() );
+        $before = $kinds( $s, $t );
+        $this->assertContains( 'priority', $before );
+        $this->assertContains( 'category', $before );
+        $this->assertNotEmpty( array_intersect( array( 'assign', 'claim' ), $before ) );
+        $this->fieldRule( $this->support, '*', '*', 'priority', 'hidden' );
+        $this->fieldRule( $this->support, '*', '*', 'queue', 'hidden' );
+        $this->fieldRule( $this->support, '*', '*', 'assignee', 'hidden' );
+        $after = $kinds( $s, $t );
+        foreach ( array( 'priority', 'category', 'assign', 'claim', 'unassign' ) as $k )
+            $this->assertNotContains( $k, $after );
+    }
+
     public function testHiddenAssigneeCannotBeClaimed()
     {
         $this->fieldRule( $this->support, '*', '*', 'assignee', 'hidden' );
