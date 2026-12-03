@@ -462,6 +462,12 @@ class ticketsystemService
         $canned = $staff && (int)$cannedId > 0 ? $this->cannedFor( (int)$cannedId ) : null;
         if ( $canned && (string)$canned->attribute( 'set_status' ) !== '' && (string)$status === '' )
             $status = (string)$canned->attribute( 'set_status' );
+        if ( $staff && (string)$status !== '' )
+        {
+            $refusal = $this->replyStatusRefusal( $t, (string)$status );
+            if ( $refusal !== null )
+                return self::fail( $refusal, array( 'status' => $refusal ) );
+        }
         $next = $set->afterPost( (string)$t->attribute( 'status' ), $staff, $staff ? (string)$status : '' );
         if ( $next === null )
             return self::fail( 'This ticket is closed. Please open a new ticket and mention its number.' );
@@ -575,6 +581,27 @@ class ticketsystemService
         if ( $next !== $current && !$table->allows( $queue, $current, $next, $this->rules()->roleIds() ) )
             return array( null, sprintf( 'You cannot change the status from %s to %s.', $set->label( $current ), $set->label( $next ) ), 'status' );
         return array( $next, null, '' );
+    }
+
+    /**
+     * Why the status chosen with a staff reply is refused in a queue with a transition table, or null when it is allowed.
+     * The current status and the set's staff-reply status are always allowed; without a table nothing is checked.
+     */
+    protected function replyStatusRefusal( ticketsystemTicket $t, $status )
+    {
+        $set = $this->settings->statusSet();
+        $current = (string)$t->attribute( 'status' );
+        if ( $status === $current || $status === $set->role( 'StaffReply' ) || $set->isClosed( $current ) )
+            return null;
+        $queue = (string)$t->attribute( 'category' );
+        $table = $this->rules()->transitions( $queue );
+        if ( $table === null )
+            return ticketsystemRules::READ_ERROR;
+        if ( !$table->governs( $queue ) )
+            return null;
+        if ( $set->has( $status ) && $table->allows( $queue, $current, $status, $this->rules()->roleIds() ) )
+            return null;
+        return sprintf( 'You cannot change the status from %s to %s.', $set->label( $current ), $set->label( $status ) );
     }
 
     /** Whether the person may make this chosen status change now (the check changeStatus() makes). */
