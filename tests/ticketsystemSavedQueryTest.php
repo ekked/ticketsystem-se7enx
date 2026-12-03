@@ -561,6 +561,7 @@ class ticketsystemSavedQueryTest extends TestCase
         foreach ( array_keys( ticketsystemQuery::columnCatalog() ) as $key )
             $this->assertMatchesRegularExpression( '/^\| `' . preg_quote( $key, '/' ) . '` \|/m', $columns, 'column table lacks `' . $key . '`' );
     }
+
     public function testViewsDocumentationNamesNewParametersAndButtons()
     {
         $file = dirname( __DIR__ ) . '/doc/views.md';
