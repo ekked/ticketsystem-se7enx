@@ -752,6 +752,30 @@ class ticketsystemService
         return sprintf( 'You cannot change the status from %s to %s.', $set->label( $current ), $set->has( $status ) ? $set->label( $status ) : '?' );
     }
 
+    /** Whether the signed-in person is a member of the staff (manage). */
+    public function isStaff()
+    {
+        return $this->access->isStaff();
+    }
+
+    /** The status set the service works with. */
+    public function statusSet()
+    {
+        return $this->settings->statusSet();
+    }
+
+    /**
+     * Whether the ticket's queue has a transition table, so the status choices come from the table.
+     *
+     * @return bool|null null when the rules cannot be read
+     */
+    public function statusGoverned( ticketsystemTicket $t )
+    {
+        $queue = (string)$t->attribute( 'category' );
+        $table = $this->rules()->transitions( $queue );
+        return $table === null ? null : $table->governs( $queue );
+    }
+
     /** Whether the person may make this chosen status change now (the check changeStatus() makes). */
     public function mayChangeStatus( ticketsystemTicket $t, $action, $status = '' )
     {

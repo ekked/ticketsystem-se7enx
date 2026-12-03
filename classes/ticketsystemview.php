@@ -53,6 +53,74 @@ class ticketsystemView
     }
 
     /**
+     * What the ticket view's templates need to offer only the allowed statuses and fields: the choices of the status
+     * controls, whether the person may set a status, resolve or reopen, and the mode of every field. A queue without
+     * rules gives what the view always offered.
+     *
+     * @param string $statusChosen the status a canned reply asked for ("" for none)
+     * @return array staff_choices, reply_choices (arrays of id and label), staff_default, may_set_status, may_resolve,
+     *               may_reopen, field_rights (field => editable, required, readonly or hidden)
+     */
+    public static function ruleVariables( ticketsystemService $service, ticketsystemTicket $t, $statusChosen )
+    {
+        $set = $service->statusSet();
+        $isStaff = $service->isStaff();
+        $current = (string)$t->attribute( 'status' );
+        $label = function ( $status ) use ( $set ) {
+            return array( 'id' => $status, 'label' => $set->label( $status ) );
+        };
+        $governed = $service->statusGoverned( $t );
+        if ( $governed === false )
+        {
+            $choices = $isStaff ? array_map( $label, $set->staffChoices ) : array();
+            $reply = $choices;
+            $maySet = $isStaff;
+        }
+        else
+        {
+            // A queue with a table, or rules that cannot be read (then nothing is offered but the current status).
+            $allowed = $governed === null ? array() : $service->statusChoices( $t );
+            $setIds = array();
+            $allIds = array();
+            foreach ( $allowed as $c )
+            {
+                $allIds[] = $c['id'];
+                if ( $c['action'] === 'set' )
+                    $setIds[] = $c['id'];
+            }
+            $choices = array_map( $label, self::inSetOrder( $set, array_merge( array( $current ), $setIds ) ) );
+            $maySet = (bool)$setIds;
+            $reply = $isStaff && $governed !== null
+                   ? array_map( $label, self::inSetOrder( $set, array_merge( array( $current, $set->role( 'StaffReply' ) ), $allIds ) ) )
+                   : array();
+        }
+        $replyIds = array_column( $reply, 'id' );
+        $statusChosen = (string)$statusChosen;
+        $rights = $service->fieldRights( $t );
+        foreach ( ticketsystemFieldRights::BUILTIN as $field )
+            if ( !isset( $rights[$field] ) )
+                $rights[$field] = 'editable';
+        return array(
+            'staff_choices' => $choices,
+            'reply_choices' => $reply,
+            'staff_default' => $statusChosen !== '' && in_array( $statusChosen, $replyIds, true ) ? $statusChosen : $set->role( 'StaffReply' ),
+            'may_set_status' => $maySet,
+            // the set's own conditions stay (a table only narrows them): solving needs an open ticket, reopening a solved one
+            'may_resolve' => $set->customerMayResolve( $current ) && $service->mayChangeStatus( $t, 'resolve' ),
+            'may_reopen' => $set->customerMayReopen( $current ) && $service->mayChangeStatus( $t, 'reopen' ),
+            'field_rights' => $rights,
+        );
+    }
+
+    /** The statuses without repeats: those of the set's staff choices first, in their order, then the others. */
+    protected static function inSetOrder( ticketsystemStatusSet $set, array $ids )
+    {
+        $ids = array_values( array_unique( array_filter( array_map( 'strval', $ids ), array( $set, 'has' ) ) ) );
+        $first = array_values( array_intersect( $set->staffChoices, $ids ) );
+        return array_merge( $first, array_values( array_diff( $ids, $first ) ) );
+    }
+
+    /**
      * Renders design:ticketsystem/<template>.tpl in the user's frame.
      *
      * @return array the module result

@@ -160,7 +160,12 @@ if ( isset( $_SERVER['REQUEST_METHOD'] ) && $_SERVER['REQUEST_METHOD'] === 'POST
         $postedFields = (array)$http->postVariable( 'TicketField', array() );
         $r = $customFields->save( $ticket, $postedFields, array_keys( (array)$http->postVariable( 'TicketFieldSent', array() ) ) );
         if ( $r['ok'] || !$r['errors'] )
+        {
+            // unreadable rules leave no field to change: say that, not "you cannot change these fields"
+            if ( !$r['ok'] && $service->statusGoverned( $ticket ) === null )
+                $r['message'] = ticketsystemRules::READ_ERROR;
             return $done( $r, '#ts-fields' );
+        }
         // keep the posted values in the form next to their messages
         $fieldErrors = $r['errors'];
         $errors[] = $r['message'];
@@ -231,10 +236,8 @@ if ( isset( $_SERVER['REQUEST_METHOD'] ) && $_SERVER['REQUEST_METHOD'] === 'POST
 $names = array();
 $row = ticketsystemView::deskRow( $ticket, $names, $settings );
 $timeDraft['checked'] = $timeDraft['billable'] === null ? ( $isStaff && $time->enabled() && $time->defaultBillable( $ticket ) ) : (bool)$timeDraft['billable'];
-$staffChoices = array();
-if ( $isStaff )
-    foreach ( $set->staffChoices as $s )
-        $staffChoices[] = array( 'id' => $s, 'label' => $set->label( $s ) );
+// the status choices, the status buttons and the field modes the rules of the ticket's queue allow this person
+$ruleVars = ticketsystemView::ruleVariables( $service, $ticket, $statusChosen );
 $attachments = ticketsystemFiles::byPost( $service->attachments( $ticket ) );
 // staff: the canned replies of the ticket's queue, each with its text filled in (the script inserts it at the cursor;
 // without the script the "Insert the text" button does it on the server)
@@ -244,20 +247,16 @@ $fieldForm = $customFields->editableFields( (string)$ticket->attribute( 'categor
     ? $customFields->formRows( (string)$ticket->attribute( 'category' ), $postedFields, $ticket, $fieldErrors ) : array();
 
 $timeEntries = $isStaff ? $time->entries( $ticket ) : array();
-$Result = ticketsystemView::render( $user, 'tickets', 'view', array(
+$Result = ticketsystemView::render( $user, 'tickets', 'view', $ruleVars + array(
     'ticket' => $row,
     'posts' => $service->posts( $ticket ),
     'attachments' => $attachments,
     'attach' => $files->formInfo(),
     'may_reply' => $access->canReply( $ticket ) && !$set->isClosed( $ticket->attribute( 'status' ) ),
-    'may_resolve' => $access->canReply( $ticket ) && $set->customerMayResolve( $ticket->attribute( 'status' ) ),
-    'may_reopen' => $access->canReply( $ticket ) && $set->customerMayReopen( $ticket->attribute( 'status' ) ),
     'may_rate' => $service->mayRate( $ticket ),
     'rating' => array( 'score' => (int)$ticket->attribute( 'rating' ), 'comment' => (string)$ticket->attribute( 'rating_comment' ),
                        'rated' => (int)$ticket->attribute( 'rated' ), 'enabled' => $settings->enabled( 'CSATSettings', 'Enabled' ) ),
     'is_staff' => $isStaff,
-    'staff_choices' => $staffChoices,
-    'staff_default' => $statusChosen !== '' && in_array( $statusChosen, $set->staffChoices, true ) ? $statusChosen : $set->role( 'StaffReply' ),
     // staff only: the internal notes, the history, the people, the queues, the canned replies, the SLA
     'notes' => $service->notes( $ticket ),
     'history' => $service->history( $ticket ),
