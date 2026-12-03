@@ -157,6 +157,10 @@
         "submit": [],
         "button": []
     },
+    "ticketsystem/parts/query_table.tpl": {
+        "submit": [],
+        "button": []
+    },
     "ticketsystem/parts/sla_state.tpl": {
         "submit": [],
         "button": []

@@ -21,7 +21,7 @@ $ViewList['list'] = array(
     'params' => array(),
     'unordered_params' => array( 'status' => 'status', 'offset' => 'offset', 'q' => 'q', 'priority' => 'priority', 'category' => 'category',
                                  'reply' => 'reply', 'assignee' => 'assignee', 'sla' => 'sla', 'account' => 'account',
-                                 'subscription' => 'subscription', 'sort' => 'sort', 'order' => 'order' ) );
+                                 'subscription' => 'subscription', 'sort' => 'sort', 'order' => 'order', 'query' => 'query', 'format' => 'format' ) );
 $ViewList['new'] = array(
     'script' => 'new.php',
     'default_navigation_part' => 'ezticketsystemnavigationpart',
