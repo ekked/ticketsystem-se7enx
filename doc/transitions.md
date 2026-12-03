@@ -45,7 +45,7 @@ allowed. A refused reply posts nothing, sends no mail and keeps the draft in the
 
 - **Automatic statuses**: the status of a new ticket, of a customer's post (including a customer's reply by e-mail on a
   solved ticket, which reopens it), of a staff reply without a chosen status, the closing of solved tickets by the
-  auto-close job, escalation, automatic assignment, imported statuses and a status written in the content editor of the
+  auto-close job, closing the source ticket of a merge, escalation, automatic assignment, imported statuses and a status written in the content editor of the
   ticket object.
 - **The current status**: keeping it is not a change and is always allowed.
 - **A reply's own status**: staff can always choose the status the set gives a staff reply (`StaffReply`) with a reply.
@@ -80,9 +80,9 @@ The service of a signed-in person exposes the decisions, so a view or another pa
   rules cannot be read.
 - `mayChangeStatus( $ticket, $action, $status )` tells whether one change would be accepted now.
 - `changeStatus( $ticket, $action, $status )` makes the change. Its result is an array with `ok`, `message` and
-  `errors`; a refusal has `ok` false, the reason in `message` and, for a table refusal, in `errors['status']`.
+  `errors`; a refusal has `ok` false, the reason in `message` and, for a table refusal, in `errors['status']` (also when the table cannot be read).
 
-The ticket view offers only these choices, and a request for a change the form did not offer is refused the same way.
+A request for a change that is not among these choices is refused by the service, whatever form it came from.
 
 ## What this feature does not evaluate
 
