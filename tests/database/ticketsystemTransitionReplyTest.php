@@ -264,6 +264,30 @@ class ticketsystemTransitionReplyTest extends ticketsystemDatabaseTestCase
         $this->assertSame( 'closed', $this->statusOf( $t ) );
     }
 
+    public function testClosedTicketKeepsItsOwnMessage()
+    {
+        $this->rule( $this->first, 'technical', 'open', 'waiting_staff' );
+        $t = $this->ticketIn( 'technical', 'closed' );
+        $posts = $this->postCount( $t );
+        ticketsystemMailer::$capture = array();
+        $r = $this->service( $this->agent() )->reply( $t, 'Too late.', 'on_hold' );
+        $this->assertFalse( $r['ok'] );
+        $this->assertStringStartsWith( 'This ticket is closed.', $r['message'] );
+        $this->assertSame( 'closed', $this->statusOf( $t ) );
+        $this->assertSame( $posts, $this->postCount( $t ) );
+        $this->assertSame( array(), ticketsystemMailer::$capture );
+    }
+
+    public function testStaffMemberWhoOwnsTheTicketPostsAsCustomer()
+    {
+        $this->rule( $this->first, 'technical', 'open', 'waiting_staff' );
+        $user = $this->agent();
+        $t = $this->force( $this->openTicket( $user, array( 'category' => 'technical' ) ), 'resolved' );
+        $r = $this->service( $user )->reply( $t, 'Not fixed.', 'on_hold' );
+        $this->assertTrue( $r['ok'], $r['message'] );
+        $this->assertSame( 'waiting_staff', $this->statusOf( $t ) );
+    }
+
     public function testReadErrorRefusesChosenReply()
     {
         ticketsystemRules::reset();

@@ -131,6 +131,9 @@ if ( isset( $_SERVER['REQUEST_METHOD'] ) && $_SERVER['REQUEST_METHOD'] === 'POST
                 return $done( $r, '#ts-latest' );
             $fieldErrors = array_filter( $r['errors'], 'is_string', ARRAY_FILTER_USE_KEY );
             $errors = array_values( array_diff_key( $r['errors'], $fieldErrors ) );
+            // a refused status is keyed by field, which the form does not show: give the reason as a message
+            if ( isset( $fieldErrors['status'] ) )
+                $errors[] = $r['message'];
         }
     }
     else if ( $http->hasPostVariable( 'TicketNote' ) )
