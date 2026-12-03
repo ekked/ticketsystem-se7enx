@@ -6,7 +6,7 @@
    inline CSS. *}
 {def $tsI = 'extension/ticketsystem'
      $tsLast = $posts|count|dec}
-{include uri='design:ticketsystem/parts/admin_open.tpl' title=$ticket.subject sub=concat( $ticket.number, ' · ', $ticket.category_label|i18n( $tsI ) )}
+{include uri='design:ticketsystem/parts/admin_open.tpl' title=$ticket.subject sub=cond( $field_rights.queue|ne( 'hidden' ), concat( $ticket.number, ' · ', $ticket.category_label|i18n( $tsI ) ), $ticket.number )}
 
 <div class="a4-grid is-wide">
 
@@ -22,8 +22,10 @@
         {if $field_rights.queue|ne( 'hidden' )}
         <div><dt>{'Queue'|i18n( $tsI )}</dt><dd id="ts-queue-value">{$ticket.category_label|i18n( $tsI )|wash}</dd></div>
         {/if}
-        {if and( $is_staff, $field_rights.assignee|ne( 'hidden' ) )}
+        {if $is_staff}
+        {if $field_rights.assignee|ne( 'hidden' )}
         <div><dt>{'Assigned to'|i18n( $tsI )}</dt><dd id="ts-assignee">{if $ticket.assignee_id}{$ticket.assignee|wash}{else}<span class="a4-muted">{'nobody'|i18n( $tsI )}</span>{/if}</dd></div>
+        {/if}
         <div><dt>{'Account'|i18n( $tsI )}</dt><dd>{$ticket.account_label|wash}</dd></div>
         <div><dt>{'Opened by'|i18n( $tsI )}</dt><dd>{$opener|wash}</dd></div>
         {/if}

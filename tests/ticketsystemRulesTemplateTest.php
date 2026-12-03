@@ -41,27 +41,69 @@ class ticketsystemRulesTemplateTest extends TestCase
         }
     }
 
+    /** The conditions of the {if} blocks still open at a position of the template. */
+    private function openConditions( $src, $pos )
+    {
+        $stack = array();
+        preg_match_all( '/\{(if\b[^}]*|\/if)\}/', substr( $src, 0, $pos ), $m );
+        foreach ( $m[1] as $tag )
+        {
+            if ( $tag === '/if' )
+                array_pop( $stack );
+            else
+                $stack[] = $tag;
+        }
+        return implode( ' ', $stack );
+    }
+
     public function testHiddenFieldsAreGuarded()
     {
+        $places = array(
+            'priority' => array( 'id="ts-priority-select"', 'id="ts-priority-value"' ),
+            'queue' => array( 'id="ts-queue-select"', 'id="ts-queue-value"' ),
+            'assignee' => array( 'id="ts-assignee-select"', 'id="ts-assignee"' ),
+        );
         foreach ( self::DESIGNS as $design )
         {
             $src = $this->template( $design );
-            foreach ( array( 'priority' => 'ts-priority-select', 'queue' => 'ts-queue-select', 'assignee' => 'ts-assignee-select' ) as $field => $control )
-            {
-                $this->assertStringContainsString( "\$field_rights.$field", $src, "$design $field" );
-                $pos = strpos( $src, 'id="' . $control . '"' );
-                $this->assertNotFalse( $pos, "$design $control" );
-                // the nearest guard before the control mentions the field's right and is not closed before the control
-                $before = substr( $src, 0, $pos );
-                $guard = strrpos( $before, "\$field_rights.$field" );
-                $this->assertNotFalse( $guard, "$design $control is not guarded" );
-                $this->assertLessThan( 1500, $pos - $guard, "$design $control: guard too far away" );
-            }
+            foreach ( $places as $field => $ids )
+                foreach ( $ids as $id )
+                {
+                    $pos = strpos( $src, $id );
+                    if ( $pos === false )
+                        continue; // the site's design has no control or value element with this id
+                    $this->assertStringContainsString( "\$field_rights.$field", $this->openConditions( $src, $pos ), "$design $id is not inside a check of its field right" );
+                }
             $this->assertStringContainsString( "'hidden'", $src, $design );
-            // the administration shows a read-only value in place of the control; the site's facts list already shows it
+            $this->assertStringContainsString( "'required'", $src, $design );
             if ( $design === 'admin4' )
                 $this->assertStringContainsString( "'readonly'", $src, $design );
-            $this->assertStringContainsString( "'required'", $src, $design );
+        }
+        // the site's design shows the category and priority in its facts list, the assignee in the work card
+        $standard = $this->template( 'standard' );
+        foreach ( array( 'Category' => 'queue', 'Priority' => 'priority', 'Assigned to' => 'assignee' ) as $label => $field )
+        {
+            $pos = strpos( $standard, "<dt>{'$label'|i18n" );
+            $this->assertNotFalse( $pos, $label );
+            $this->assertStringContainsString( "\$field_rights.$field", $this->openConditions( $standard, $pos + 3 ) . substr( $standard, strrpos( substr( $standard, 0, $pos ), '{if' ), $pos - strrpos( substr( $standard, 0, $pos ), '{if' ) ), "standard $label" );
+        }
+    }
+
+    public function testHeaderLeavesOutAHiddenQueue()
+    {
+        $src = $this->template( 'admin4' );
+        $this->assertSame( 1, preg_match( '/admin_open\.tpl[^\n]*/', $src, $m ) );
+        $this->assertStringContainsString( "\$field_rights.queue", $m[0] );
+    }
+
+    public function testAccountAndOpenedByStayWhenTheAssigneeIsHidden()
+    {
+        $src = $this->template( 'admin4' );
+        foreach ( array( "<dt>{'Account'|i18n", "<dt>{'Opened by'|i18n" ) as $needle )
+        {
+            $cond = $this->openConditions( $src, strpos( $src, $needle ) );
+            $this->assertStringContainsString( '$is_staff', $cond );
+            $this->assertStringNotContainsString( 'field_rights', $cond, $needle );
         }
     }
 

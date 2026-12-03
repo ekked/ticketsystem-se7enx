@@ -10,6 +10,21 @@
 require_once __DIR__ . '/ticketsystemDatabaseTestCase.php';
 require_once __DIR__ . '/ticketsystemRulesTestTrait.php';
 
+/** A service whose rules cannot be read. */
+class ticketsystemViewVariablesUnreadableService extends ticketsystemService
+{
+    protected function rules(): ticketsystemRules
+    {
+        return new class( $this->access ) extends ticketsystemRules
+        {
+            protected function query( $sql )
+            {
+                return null;
+            }
+        };
+    }
+}
+
 #[\PHPUnit\Framework\Attributes\Group( 'database' )]
 class ticketsystemRulesViewVariablesTest extends ticketsystemDatabaseTestCase
 {
@@ -103,5 +118,56 @@ class ticketsystemRulesViewVariablesTest extends ticketsystemDatabaseTestCase
         $this->assertSame( 'required', $v['field_rights']['assignee'] );
         // field rules alone do not govern the statuses
         $this->assertTrue( $v['may_set_status'] );
+    }
+
+    public function testCustomerVariablesKeepTheReplyBasedButtons()
+    {
+        $set = ticketsystemSettings::instance()->statusSet();
+        $customer = $this->customer( 'cb' );
+        $ticket = $this->openTicket( $customer, array( 'category' => 'technical' ) );
+        foreach ( array( 'open', 'resolved' ) as $status )
+        {
+            $ticket->setAttribute( 'status', $status );
+            $ticket->store();
+            $t = ticketsystemTicket::fetch( (int)$ticket->attribute( 'id' ) );
+            $service = $this->serviceFor( $customer );
+            $access = new ticketsystemAccess( eZUser::fetch( (int)$customer->attribute( 'contentobject_id' ) ) );
+            $v = ticketsystemView::ruleVariables( $service, $t, '' );
+            $this->assertSame( $access->canReply( $t ) && $set->customerMayResolve( $status ), $v['may_resolve'], $status );
+            $this->assertSame( $access->canReply( $t ) && $set->customerMayReopen( $status ), $v['may_reopen'], $status );
+            $this->assertFalse( $v['may_set_status'] );
+        }
+    }
+
+    public function testUnreadableRulesOfferTheCurrentStatusOnly()
+    {
+        $ticket = $this->openTicket( $this->customer( 're' ), array( 'category' => 'technical' ) );
+        // opening the ticket read the rules; the unreadable service must not find them in the request cache
+        ticketsystemRules::reset();
+        $this->actAs( $this->staffUser( 're' ) );
+        $user = eZUser::currentUser();
+        $service = new ticketsystemViewVariablesUnreadableService( new ticketsystemAccess( $user ) );
+        $v = ticketsystemView::ruleVariables( $service, $ticket, '' );
+        $this->assertSame( array( (string)$ticket->attribute( 'status' ) ), $this->ids( $v['staff_choices'] ) );
+        $this->assertFalse( $v['may_set_status'] );
+        $this->assertFalse( $v['may_resolve'] );
+        $this->assertFalse( $v['may_reopen'] );
+        $this->assertSame( array(), $v['reply_choices'] );
+        foreach ( $v['field_rights'] as $mode )
+            $this->assertSame( 'readonly', $mode );
+    }
+
+    public function testGovernedQueueWithoutAnAllowedTarget()
+    {
+        $other = $this->makeRole( 'other' );
+        $this->transitionRow( $other, 'technical', 'open', 'waiting_customer' );
+        $ticket = $this->openTicket( $this->customer( 'nt' ), array( 'category' => 'technical' ) );
+        $ticket->setAttribute( 'status', 'open' );
+        $ticket->store();
+        $ticket = ticketsystemTicket::fetch( (int)$ticket->attribute( 'id' ) );
+        // the staff member holds no role with a row, so the queue is governed and nothing is allowed
+        $v = ticketsystemView::ruleVariables( $this->serviceFor( $this->staffUser( 'nt' ) ), $ticket, '' );
+        $this->assertSame( array( 'open' ), $this->ids( $v['staff_choices'] ) );
+        $this->assertFalse( $v['may_set_status'] );
     }
 }
