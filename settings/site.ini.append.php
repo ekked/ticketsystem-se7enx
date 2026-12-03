@@ -16,5 +16,6 @@ PolicyOmitList[]=ticketsystem/settings
 PolicyOmitList[]=ticketsystem/sla
 PolicyOmitList[]=ticketsystem/satisfaction
 PolicyOmitList[]=ticketsystem/rate
+PolicyOmitList[]=ticketsystem/unsubscribe
 
 */ ?>

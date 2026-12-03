@@ -92,6 +92,10 @@ $ViewList['rate'] = array(
     'script' => 'rate.php',
     'default_navigation_part' => 'ezmynavigationpart',
     'params' => array( 'Token', 'Score' ) );
+$ViewList['unsubscribe'] = array(
+    'script' => 'unsubscribe.php',
+    'default_navigation_part' => 'ezmynavigationpart',
+    'params' => array( 'Token' ) );
 // staff (manage): the WHMCS import (doc/import-whmcs.md) and the reply-by-e-mail log (doc/mail-in.md)
 $ViewList['import'] = array(
     'script' => 'import.php',

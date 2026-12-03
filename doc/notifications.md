@@ -54,4 +54,7 @@ It prints the number of items due per user id, never an address.
 
 ## CC addresses
 
-To be described with the CC unsubscribe.
+A CC address has no account and no preferences. Every copy carries a link (and the one-click headers) that stops the
+copies of that ticket for that address; the address is then refused on that ticket, as a hash only, and no mail is
+sent ([watchers.md](watchers.md#cc-addresses)). This does not limit who may add CC addresses or how many mails they
+get before they unsubscribe.
