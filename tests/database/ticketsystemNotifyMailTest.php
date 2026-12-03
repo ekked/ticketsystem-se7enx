@@ -1,0 +1,208 @@
+<?php
+/**
+ * Post mails follow each follower's notification preference: skipped, queued for a digest or sent at once.
+ *
+ * @copyright Copyright (C) 2026 7x. All rights reserved.
+ * @license GNU General Public License v2.0 (or any later version)
+ */
+
+require_once __DIR__ . '/ticketsystemDatabaseTestCase.php';
+
+#[\PHPUnit\Framework\Attributes\Group( 'database' )]
+class ticketsystemNotifyMailTest extends ticketsystemDatabaseTestCase
+{
+    private function prefer( eZUser $user, array $pref ): void
+    {
+        $r = ( new ticketsystemNotify() )->save( $user, $pref, true );
+        $this->assertTrue( $r['ok'], json_encode( $r ) );
+    }
+
+    private function uid( eZUser $u ): int
+    {
+        return (int)$u->attribute( 'contentobject_id' );
+    }
+
+    /** A ticket of a new customer, followed by $follower. */
+    private function followedTicket( eZUser $customer, eZUser $follower ): ticketsystemTicket
+    {
+        $this->actAs( $customer );
+        $t = $this->openTicket( $customer );
+        $this->actAs( $this->admin() );
+        $r = ( new ticketsystemWatch( new ticketsystemAccess( $this->admin() ) ) )->addWatcher( $t, $this->uid( $follower ) );
+        $this->assertTrue( !empty( $r['ok'] ), json_encode( $r ) );
+        return ticketsystemTicket::fetch( (int)$t->attribute( 'id' ) );
+    }
+
+    private function reply( ticketsystemTicket $t, eZUser $by ): array
+    {
+        $this->actAs( $by );
+        $r = ( new ticketsystemService( new ticketsystemAccess( $by ) ) )->reply( $t, 'A reply.' );
+        $this->assertTrue( !empty( $r['ok'] ), json_encode( $r ) );
+        return $r;
+    }
+
+    private function mailsTo( eZUser $u ): int
+    {
+        $n = 0;
+        foreach ( (array)ticketsystemMailer::$capture as $mail )
+            if ( $mail['to'] === strtolower( $u->attribute( 'email' ) ) )
+                $n++;
+        return $n;
+    }
+
+    private function items( eZUser $u, ?ticketsystemTicket $t = null ): int
+    {
+        $c = array( 'user_id' => $this->uid( $u ) );
+        if ( $t )
+            $c['ticket_id'] = (int)$t->attribute( 'id' );
+        return ticketsystemDigest::countBy( $c );
+    }
+
+    public function testOnlyInvolvedSkipsUninvolvedFollower()
+    {
+        $customer = $this->customer();
+        $follower = $this->staffUser( 'f' );
+        $this->prefer( $follower, array( 'scope' => 'involved' ) );
+        $t = $this->followedTicket( $customer, $follower );
+        ticketsystemMailer::$capture = array();
+        $this->reply( $t, $this->admin() );
+        $this->assertSame( 0, $this->mailsTo( $follower ) );
+        $this->assertSame( 1, $this->mailsTo( $customer ) );
+    }
+
+    public function testInvolvedByPostingGetsReply()
+    {
+        $customer = $this->customer();
+        $follower = $this->staffUser( 'f' );
+        $this->prefer( $follower, array( 'scope' => 'involved' ) );
+        $t = $this->followedTicket( $customer, $follower );
+        $this->reply( $t, $follower );
+        ticketsystemMailer::$capture = array();
+        $this->reply( $t, $this->admin() );
+        $this->assertSame( 1, $this->mailsTo( $follower ) );
+    }
+
+    public function testNoneGetsNothingNotEvenOwnCopy()
+    {
+        $customer = $this->customer();
+        $follower = $this->staffUser( 'f' );
+        $this->prefer( $follower, array( 'scope' => 'none' ) );
+        $t = $this->followedTicket( $customer, $follower );
+        ticketsystemMailer::$capture = array();
+        $this->reply( $t, $this->admin() );
+        $this->assertSame( 0, $this->mailsTo( $follower ) );
+        ticketsystemMailer::$capture = array();
+        $this->reply( $t, $follower );
+        $this->assertSame( 0, $this->mailsTo( $follower ), 'no own copy' );
+        $this->assertSame( 1, $this->mailsTo( $customer ) );
+    }
+
+    public function testHourlyQueuesInsteadOfMail()
+    {
+        $customer = $this->customer();
+        $follower = $this->staffUser( 'f' );
+        $this->prefer( $follower, array( 'delivery' => 'hourly' ) );
+        $t = $this->followedTicket( $customer, $follower );
+        ticketsystemMailer::$capture = array();
+        $r = $this->reply( $t, $this->admin() );
+        $this->assertSame( 0, $this->mailsTo( $follower ) );
+        $this->assertSame( 1, $r['mail']['queued'] );
+        $rows = ticketsystemDigest::fetchBy( array( 'user_id' => $this->uid( $follower ) ) );
+        $this->assertCount( 1, $rows );
+        $this->assertSame( 'post', $rows[0]->attribute( 'kind' ) );
+        $this->assertSame( (int)$t->attribute( 'id' ), (int)$rows[0]->attribute( 'ticket_id' ) );
+        $this->assertSame( (int)$r['post']->attribute( 'id' ), (int)$rows[0]->attribute( 'post_id' ) );
+    }
+
+    public function testCustomerNoneStillGetsStaffReply()
+    {
+        $customer = $this->customer();
+        $this->prefer( $customer, array( 'scope' => 'none' ) );
+        $this->actAs( $customer );
+        $t = $this->openTicket( $customer );
+        ticketsystemMailer::$capture = array();
+        $this->reply( $t, $this->admin() );
+        $this->assertSame( 1, $this->mailsTo( $customer ) );
+        $this->assertSame( 0, $this->items( $customer ) );
+    }
+
+    public function testCustomerDailyGetsReplyAtOnceAndNoItem()
+    {
+        $customer = $this->customer();
+        $this->prefer( $customer, array( 'delivery' => 'daily' ) );
+        $this->actAs( $customer );
+        $t = $this->openTicket( $customer );
+        ticketsystemMailer::$capture = array();
+        $this->reply( $t, $this->admin() );
+        $this->assertSame( 1, $this->mailsTo( $customer ) );
+        $this->assertSame( 0, $this->items( $customer ) );
+    }
+
+    public function testUnfollowedCustomerGetsNothing()
+    {
+        $customer = $this->customer();
+        $this->actAs( $customer );
+        $t = $this->openTicket( $customer );
+        $r = ( new ticketsystemWatch( new ticketsystemAccess( $customer ) ) )->unfollow( $t );
+        $this->assertTrue( !empty( $r['ok'] ), json_encode( $r ) );
+        ticketsystemMailer::$capture = array();
+        $this->reply( $t, $this->admin() );
+        $this->assertSame( 0, $this->mailsTo( $customer ) );
+        $this->assertSame( 0, $this->items( $customer ) );
+    }
+
+    public function testColleagueOfAccountNotRequired()
+    {
+        $opener = $this->customer( 'o' );
+        $colleague = $this->customer( 'k' );
+        $this->prefer( $colleague, array( 'scope' => 'none' ) );
+        $this->actAs( $opener );
+        $t = $this->openTicket( $opener );
+        ticketsystemService::subscribe( (int)$t->attribute( 'node_id' ), $this->uid( $colleague ) );
+        ticketsystemMailer::$capture = array();
+        $this->reply( $t, $this->admin() );
+        $this->assertSame( 0, $this->mailsTo( $colleague ) );
+        $this->assertSame( 1, $this->mailsTo( $opener ) );
+    }
+
+    public function testSamePostQueuedOnce()
+    {
+        $customer = $this->customer();
+        $follower = $this->staffUser( 'f' );
+        $this->prefer( $follower, array( 'delivery' => 'daily' ) );
+        $t = $this->followedTicket( $customer, $follower );
+        $r = $this->reply( $t, $this->admin() );
+        $again = ( new ticketsystemMailer() )->sendPost( $t, $r['post'], $this->uid( $this->admin() ), false, true );
+        $this->assertSame( 0, $again['queued'] );
+        $this->assertSame( 1, $this->items( $follower, $t ) );
+    }
+
+    public function testOwnPostNeitherMailedNorQueuedWithDigest()
+    {
+        $customer = $this->customer();
+        $this->prefer( $customer, array( 'delivery' => 'daily' ) );
+        $this->actAs( $customer );
+        $t = $this->openTicket( $customer );
+        ticketsystemMailer::$capture = array();
+        $r = $this->reply( $t, $customer );
+        $this->assertSame( 0, $this->mailsTo( $customer ) );
+        $this->assertSame( 0, $r['mail']['queued'] );
+        $this->assertSame( 0, $this->items( $customer ) );
+    }
+
+    public function testStaffRecipientsAddressStillGetsEveryPost()
+    {
+        $this->setIni( 'MailSettings', 'StaffRecipients', array( 'desk@example.invalid' ) );
+        ticketsystemSettings::setInstance( null );
+        $customer = $this->customer();
+        $this->actAs( $customer );
+        $t = $this->openTicket( $customer );
+        ticketsystemMailer::$capture = array();
+        $this->reply( $t, $this->admin() );
+        $got = 0;
+        foreach ( (array)ticketsystemMailer::$capture as $mail )
+            if ( $mail['to'] === 'desk@example.invalid' )
+                $got++;
+        $this->assertSame( 1, $got );
+    }
+}

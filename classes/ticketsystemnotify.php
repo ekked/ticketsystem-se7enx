@@ -142,6 +142,32 @@ class ticketsystemNotify
         return ticketsystemPostIndex::countBy( array( 'ticket_id' => (int)$t->attribute( 'id' ), 'author_id' => $userId ) ) > 0;
     }
 
+    /**
+     * Puts a mail item into the digest of a user.
+     *
+     * @param int $userId
+     * @param ticketsystemTicket $t
+     * @param string $kind post or assignment
+     * @param int $postId content object id of the post, 0 for none
+     * @return bool true when a new item was stored, false when it exists already
+     */
+    public function queue( $userId, ticketsystemTicket $t, $kind, $postId )
+    {
+        $key = array( 'user_id' => (int)$userId, 'kind' => (string)$kind, 'ticket_id' => (int)$t->attribute( 'id' ), 'post_id' => (int)$postId );
+        if ( ticketsystemDigest::countBy( $key ) > 0 )
+            return false;
+        try
+        {
+            ticketsystemDigest::make( $key + array( 'created' => time(), 'claimed' => 0, 'run_key' => '', 'attempts' => 0, 'sent' => 0, 'result' => '' ) )->store();
+        }
+        catch ( \Throwable $e )
+        {
+            // a concurrent run stored the same item first
+            return false;
+        }
+        return true;
+    }
+
     /** @return ticketsystemNotifyPref|null */
     protected function row( eZUser $user )
     {

@@ -205,11 +205,12 @@ class ticketsystemMailer
      * @param int $posterId
      * @param bool $isOpening
      * @param bool $posterIsStaff
-     * @return array sent, captured, failed, skipped (counts)
+     * @return array sent, captured, failed, skipped, queued, cc (counts)
      */
     public function sendPost( ticketsystemTicket $t, eZContentObject $post, $posterId, $isOpening, $posterIsStaff )
     {
-        $result = array( 'sent' => 0, 'captured' => 0, 'failed' => 0, 'skipped' => 0 );
+        $result = array( 'sent' => 0, 'captured' => 0, 'failed' => 0, 'skipped' => 0, 'queued' => 0 );
+        $notify = $this->notify();
         $set = $this->settings->statusSet();
         $cats = $this->settings->categories();
         $prios = $this->settings->priorities();
@@ -242,6 +243,26 @@ class ticketsystemMailer
                 continue;
             }
             $seen[$address] = true;
+            if ( $r['user_id'] > 0 && ( $user = eZUser::fetch( (int)$r['user_id'] ) ) instanceof eZUser )
+            {
+                $own = (int)$r['user_id'] === (int)$posterId;
+                $pref = $notify->forUser( $user );
+                $facts = array( 'own' => $own,
+                                'required' => !$own && (int)$t->attribute( 'opener_id' ) === (int)$r['user_id'] && !( new ticketsystemAccess( $user ) )->isStaff(),
+                                'involved' => $pref['scope'] === 'involved' && $notify->involved( $t, (int)$r['user_id'] ) );
+                $decision = ticketsystemNotify::decidePost( $pref, $facts );
+                if ( $decision === 'skip' )
+                {
+                    $result['skipped']++;
+                    continue;
+                }
+                if ( $decision === 'digest' )
+                {
+                    if ( $notify->queue( (int)$r['user_id'], $t, 'post', (int)$post->attribute( 'id' ) ) )
+                        $result['queued']++;
+                    continue;
+                }
+            }
             $reference = $r['user_id'] > 0 && $this->mailInEnabled() && $this->secret() !== '' ? ticketsystemReplyToken::reference( $base['number'], (int)$r['user_id'], $this->secret() ) : '';
             $rate = '';
             if ( $posterIsStaff && $r['user_id'] > 0 && (int)$r['user_id'] !== (int)$posterId && $set->isDone( $t->attribute( 'status' ) )
@@ -335,9 +356,22 @@ class ticketsystemMailer
             else
                 $result['failed']++;
         }
-        eZLog::write( sprintf( 'ticket %s post %d: %d sent, %d captured, %d failed, %d skipped, %d cc', $base['number'], (int)$post->attribute( 'id' ),
-                               $result['sent'], $result['captured'], $result['failed'], $result['skipped'], $result['cc'] ), 'ticketsystem.log' );
+        eZLog::write( sprintf( 'ticket %s post %d: %d sent, %d captured, %d failed, %d skipped, %d queued, %d cc', $base['number'], (int)$post->attribute( 'id' ),
+                               $result['sent'], $result['captured'], $result['failed'], $result['skipped'], $result['queued'], $result['cc'] ), 'ticketsystem.log' );
         return $result;
+    }
+
+    /** @var ticketsystemNotify|null */
+    protected $notify;
+
+    public function setNotify( ticketsystemNotify $n )
+    {
+        $this->notify = $n;
+    }
+
+    protected function notify(): ticketsystemNotify
+    {
+        return $this->notify ?: $this->notify = new ticketsystemNotify( $this->settings );
     }
 
     /**
