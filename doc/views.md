@@ -138,7 +138,8 @@ and change nothing in the stored view:
 | `(format)/csv` | the view as a CSV file ([reports.md](reports.md#export-of-a-saved-view)); needs staff and the `report` function, else access denied |
 
 The head of an opened view has the name, the link "Change the view" (only where the user may change it) and, for
-readers who may export, the link "Export CSV" (`(format)/csv`). Parts of the view that no longer fit are listed in a
+readers who may export, the link "Export CSV" (`(format)/csv`); only the admin4 desk shows that link (the plain
+template has none), but the parameter works wherever the user has the right. Parts of the view that no longer fit are listed in a
 notice, and a notice says when more tickets match than are shown. The desk's filter bar is replaced by the view; a
 filtered desk list has the link "Save as view", which opens `ticketsystem/queries/(edit)/new` filled from the desk's
 view parameters.
@@ -162,4 +163,4 @@ The owner is never posted: it is the signed-in user, or stays as stored.
 
 `menu` false (the default) gives every view the user sees, true only those marked for the menu (at most `MaxInMenu`).
 Each row has `id`, `name`, `owner_id`, `owner`, `visibility`, `group_id`, `in_menu`, `url` and `may_edit`. The result
-is an empty list when the feature is off or the user may neither keep nor see views.
+is an empty list unless the feature is on and the user is signed in with the `query` function or is staff.

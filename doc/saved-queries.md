@@ -144,6 +144,6 @@ and opens the form of a new or a stored one: name and sharing, filters, custom f
 
 Every form posts with the form token and is answered with a redirect. With `[SavedQuerySettings] Enabled=disabled`
 the page answers "not found".
-- **Opening and exporting**: `ticketsystem/list/(query)/<id>` opens a view, `(format)/csv` exports it to staff with the
-  `report` function ([views.md](views.md#saved-views), [reports.md](reports.md#export-of-a-saved-view)). Templates
-  read the views with `fetch( 'ticketsystem', 'saved_queries' )`.
+A view opens at `ticketsystem/list/(query)/<id>`; `(format)/csv` exports it to staff with the `report` function
+([views.md](views.md#saved-views), [reports.md](reports.md#export-of-a-saved-view)). Templates read the views with
+`fetch( 'ticketsystem', 'saved_queries' )`.

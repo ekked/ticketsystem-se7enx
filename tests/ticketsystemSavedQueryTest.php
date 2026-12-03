@@ -574,7 +574,18 @@ class ticketsystemSavedQueryTest extends TestCase
         foreach ( array_unique( $m[1] ) as $button )
             if ( $button !== 'QueryInMenu' )
                 $this->assertStringContainsString( $button, $text, "doc/views.md does not name the button $button" );
-        foreach ( array( 'QueryName', 'QueryVisibility', 'QueryGroup', 'QueryInMenu', 'QueryFilter', 'QueryField', 'QueryColumns', 'QuerySort', 'QueryOrder', 'QueryLimit' ) as $field )
+        foreach ( array( 'QueryID', 'QueryName', 'QueryVisibility', 'QueryGroup', 'QueryInMenu', 'QueryFilter', 'QueryField', 'QueryColumns', 'QuerySort', 'QueryOrder', 'QueryLimit' ) as $field )
             $this->assertStringContainsString( $field, $text, "doc/views.md does not name the form field $field" );
+
+        $reports = (string)file_get_contents( dirname( __DIR__ ) . '/doc/reports.md' );
+        foreach ( array( '(format)/csv', 'MaxRows', 'Incomplete' ) as $needle )
+            $this->assertStringContainsString( $needle, $reports, "doc/reports.md does not name $needle" );
+        // the documented fetch row keys are the keys the function returns
+        $code = (string)file_get_contents( dirname( __DIR__ ) . '/classes/ticketsystemfunctioncollection.php' );
+        $this->assertSame( 1, preg_match( '/function savedQueries.*?\$out\[\] = array\((.*?)\);/s', $code, $c ) );
+        preg_match_all( "/'([a-z_]+)' =>/", $c[1], $keys );
+        $this->assertNotEmpty( $keys[1] );
+        foreach ( $keys[1] as $key )
+            $this->assertStringContainsString( '`' . $key . '`', $text, "doc/views.md does not name the fetch row key $key" );
     }
 }
