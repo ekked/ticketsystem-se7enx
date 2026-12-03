@@ -441,4 +441,14 @@ class ticketsystemSavedQueryTest extends TestCase
         $r = ticketsystemQuery::validate( array( 'name' => 'a', 'visibility' => 'staff', 'columns' => array( 'number' ) ), $this->spec( true ), $this->now() );
         $this->assertArrayNotHasKey( 'visibility', $r['errors'] );
     }
+
+    public function testDocumentationNamesEveryFilter()
+    {
+        $file = dirname( __DIR__ ) . '/doc/saved-queries.md';
+        $this->assertFileExists( $file );
+        $text = (string)file_get_contents( $file );
+        $keys = array_merge( array_keys( $this->spec( true )['filters'] ), array_keys( ticketsystemQuery::columnCatalog() ) );
+        foreach ( $keys as $key )
+            $this->assertStringContainsString( '`' . $key . '`', $text, 'doc/saved-queries.md does not name `' . $key . '`' );
+    }
 }
