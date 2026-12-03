@@ -1,6 +1,6 @@
 {* ticketsystem/rules/<section> in the administration (doc/transitions.md): which status changes each role may make in
    a queue. Sections: transitions (status changes) and fields (field rights). Input: $section, $roles (id => name), $role, $queues (identifier => label, "*" every queue), $queue,
-   $queue_param, $governed (queue => bool), $sources and $targets (id, label), $matrix (from => targets), $queue_has_rows,
+   $queue_param, $queue_params (queue => (queue) parameter), $governed (queue => bool), $sources and $targets (id, label), $matrix (from => targets), $queue_has_rows,
    $stale, $may_edit, the form token. Only the shared admin4 components; no inline CSS. *}
 {def $tsI = 'extension/ticketsystem'
      $tsQ = ''
@@ -18,7 +18,7 @@
     <div class="a4-card-head"><h2 class="a4-card-title a4-h3" id="ts-r-queues-h">{'Queues'|i18n( $tsI )}</h2></div>
     <div class="a4-card-body"><ul class="a4-plain a4-stack" id="ts-r-queues">
     {foreach $queues as $tsK => $tsL}
-        {set $tsQ = cond( $tsK|eq( '*' ), 'all', $tsK )}
+        {set $tsQ = $queue_params[$tsK]}
         <li>{if $queue|eq( $tsK )}<strong aria-current="page">{$tsL|i18n( $tsI )|wash}</strong>{else}<a href={concat( 'ticketsystem/rules/', $section, cond( $role, concat( '/(role)/', $role ), '' ), '/(queue)/', $tsQ )|ezurl}>{$tsL|i18n( $tsI )|wash}</a>{/if}
             {if $governed[$tsK]}<span class="a4-badge is-warn">{'rules apply'|i18n( $tsI )}</span>{else}<span class="a4-badge">{'today\'s rules'|i18n( $tsI )}</span>{/if}</li>
     {/foreach}

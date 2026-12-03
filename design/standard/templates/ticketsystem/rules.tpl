@@ -1,6 +1,6 @@
 {* ticketsystem/rules/<section> (doc/transitions.md): which status changes each role may make in a queue; the
    administration has its own (design admin4). Sections: transitions (status changes) and fields (field rights). Input: $section, $roles (id => name), $role, $queues (identifier =>
-   label, "*" every queue), $queue, $queue_param, $governed (queue => bool), $sources and $targets (id, label), $matrix
+   label, "*" every queue), $queue, $queue_param, $queue_params (queue => (queue) parameter), $governed (queue => bool), $sources and $targets (id, label), $matrix
    (from => targets), $queue_has_rows, $stale, $may_edit, the form token. No inline CSS. *}
 {def $tsI = 'extension/ticketsystem'
      $tsQ = ''
@@ -20,7 +20,7 @@
 <div class="ktl-card-head ts-card-head"><h2 class="ktl-h2 ts-h2" id="ts-r-queues-h">{'Queues'|i18n( $tsI )}</h2></div>
 <ul class="ktl-list ts-cc" id="ts-r-queues">
 {foreach $queues as $tsK => $tsL}
-    {set $tsQ = cond( $tsK|eq( '*' ), 'all', $tsK )}
+    {set $tsQ = $queue_params[$tsK]}
     <li>{if $queue|eq( $tsK )}<strong aria-current="page">{$tsL|i18n( $tsI )|wash}</strong>{else}<a href={concat( 'ticketsystem/rules/', $section, cond( $role, concat( '/(role)/', $role ), '' ), '/(queue)/', $tsQ )|ezurl}>{$tsL|i18n( $tsI )|wash}</a>{/if}
         {if $governed[$tsK]}<span class="ktl-pill is-warn ts-pill is-warn">{'rules apply'|i18n( $tsI )}</span>{else}<span class="ktl-pill ts-pill">{'today\'s rules'|i18n( $tsI )}</span>{/if}</li>
 {/foreach}

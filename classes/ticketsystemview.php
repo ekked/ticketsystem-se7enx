@@ -90,9 +90,11 @@ class ticketsystemView
             }
             $choices = array_map( $label, self::inSetOrder( $set, array_merge( array( $current ), $setIds ) ) );
             $maySet = (bool)$setIds;
-            $reply = $isStaff && $governed !== null
-                   ? array_map( $label, self::inSetOrder( $set, array_merge( array( $current, $set->role( 'StaffReply' ) ), $allIds ) ) )
-                   : array();
+            // A reply sets only the set's staff choices (or its own status): offer no status the reply would not set.
+            $replyStatuses = array_filter( array_merge( array( $current, $set->role( 'StaffReply' ) ), $allIds ), function ( $id ) use ( $set ) {
+                return (string)$id === (string)$set->role( 'StaffReply' ) || in_array( (string)$id, $set->staffChoices, true );
+            } );
+            $reply = $isStaff && $governed !== null ? array_map( $label, self::inSetOrder( $set, $replyStatuses ) ) : array();
         }
         $replyIds = array_column( $reply, 'id' );
         $statusChosen = (string)$statusChosen;

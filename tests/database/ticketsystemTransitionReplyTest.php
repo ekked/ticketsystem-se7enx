@@ -254,6 +254,41 @@ class ticketsystemTransitionReplyTest extends ticketsystemDatabaseTestCase
         $this->assertSame( 'waiting_staff', $this->statusOf( $t ) );
     }
 
+    public function testMailThatWouldOpenATicketNamesTheReadErrorWhenHeldBack()
+    {
+        $this->setIni( 'MailInSettings', 'Enabled', 'enabled' );
+        $this->setIni( 'MailInSettings', 'OpenNewTickets', 'enabled' );
+        $this->setIni( 'MailInSettings', 'RefusedAction', 'quarantine' );
+        $this->setIni( 'MailInSettings', 'QuarantineDirectory', '' );
+        $this->setIni( 'MailInSettings', 'NoticeToSender', 'disabled' );
+        ticketsystemRules::reset();
+        $customer = $this->customer( 'mailrd' );
+        $before = ticketsystemTicket::countWhere( '1 = 1' );
+        $raw = "From: " . $customer->attribute( 'email' ) . "\r\nTo: support@example.com\r\nSubject: New question\r\nMessage-ID: <"
+             . bin2hex( random_bytes( 4 ) ) . "@example.com>\r\n\r\nPlease help.\r\n";
+        $mailIn = new class( ticketsystemSettings::instance() ) extends ticketsystemMailIn
+        {
+            protected function service( ticketsystemAccess $access )
+            {
+                return new ticketsystemUnreadableReplyRulesService( $access, $this->settings );
+            }
+        };
+        $result = $mailIn->handle( $raw );
+        $this->assertSame( 'quarantined', $result['result'], json_encode( $result ) );
+        $this->assertStringContainsString( ticketsystemRules::READ_ERROR, $result['reason'], 'the log names why the mail was held back' );
+        $this->assertSame( $before, ticketsystemTicket::countWhere( '1 = 1' ) );
+    }
+
+    public function testRefusalReasonListsEachReasonOnce()
+    {
+        $this->assertSame( 'Please check the form. ' . ticketsystemRules::READ_ERROR,
+            ticketsystemMailIn::refusalReason( array( 'message' => 'Please check the form.', 'errors' => array( 'queue' => ticketsystemRules::READ_ERROR ) ) ) );
+        $this->assertSame( ticketsystemRules::READ_ERROR,
+            ticketsystemMailIn::refusalReason( array( 'message' => ticketsystemRules::READ_ERROR, 'errors' => array( 'status' => ticketsystemRules::READ_ERROR ) ) ) );
+        $this->assertSame( 'You cannot reply to this ticket.',
+            ticketsystemMailIn::refusalReason( array( 'message' => 'You cannot reply to this ticket.', 'errors' => array( 'You cannot reply to this ticket.' ) ) ) );
+    }
+
     public function testAutoCloseStillCloses()
     {
         $this->rule( $this->first, 'billing', 'open', 'waiting_staff' );

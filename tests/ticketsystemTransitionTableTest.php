@@ -96,6 +96,14 @@ class ticketsystemTransitionTableTest extends TestCase
         $this->assertSame( array(), $t->targets( 'technical', 'open', array() ) );
     }
 
+    public function testRowsOfARemovedRoleKeepTheQueueGovernedAndAllowNothing()
+    {
+        // role 42 was removed: nobody holds it any more, its rows stay until they are removed as stale
+        $t = $this->table( array( $this->row( 42, 'technical', '*', 'on_hold' ) ) );
+        $this->assertTrue( $t->governs( 'technical' ), 'removing a role does not open the queue to today\'s rules' );
+        $this->assertSame( array(), $t->targets( 'technical', 'open', array( 7, 8 ) ) );
+    }
+
     public function testQueueRowsReplaceStarRowsOfThatRole()
     {
         $t = $this->table( array( $this->row( 7, '*', '*', 'closed' ), $this->row( 7, 'billing', 'open', 'waiting_staff' ) ) );

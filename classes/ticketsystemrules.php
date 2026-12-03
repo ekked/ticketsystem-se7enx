@@ -7,15 +7,23 @@
 
 /**
  * The status transition and field rules that apply to the signed-in person: loads the rows of a queue (and of "*")
- * once per request and hands them to the pure rule classes. A missing rule table means no rules; a table that cannot
+ * once per instance and hands them to the pure rule classes. A missing rule table means no rules; a table that cannot
  * be read means null, and the caller must not change anything.
+ *
+ * The rows are kept by the instance, not by the process: a long-running worker that builds its services per request
+ * reads the rules afresh for every request. reset() makes every instance read them again (after a write).
  */
 class ticketsystemRules
 {
     const READ_ERROR = 'The help desk rules could not be read; nothing was changed.';
 
-    /** @var array rows by "table|queue" */
-    protected static $cache = array();
+    /** @var int raised by reset(); an instance whose rows are older reads them again */
+    protected static $generation = 0;
+
+    /** @var array rows by "table|queue", read by this instance */
+    protected $cache = array();
+    /** @var int the generation the rows of $cache belong to */
+    protected $cacheGeneration = 0;
 
     /** @var ticketsystemAccess */
     protected $access;
@@ -32,10 +40,10 @@ class ticketsystemRules
         $this->settings = $settings;
     }
 
-    /** Forgets the rows read so far. */
+    /** Forgets the rows read so far, in every instance. */
     public static function reset()
     {
-        self::$cache = array();
+        ++self::$generation;
     }
 
     /** @return int[] the ids of the roles of the person, directly and through groups */
@@ -195,9 +203,14 @@ class ticketsystemRules
 
     protected function rows( $table, $columns, $queue )
     {
+        if ( $this->cacheGeneration !== self::$generation )
+        {
+            $this->cache = array();
+            $this->cacheGeneration = self::$generation;
+        }
         $key = $table . '|' . $queue;
-        if ( isset( self::$cache[$key] ) )
-            return self::$cache[$key];
+        if ( isset( $this->cache[$key] ) )
+            return $this->cache[$key];
         $db = eZDB::instance();
         $rows = $this->query( "SELECT $columns FROM $table WHERE queue IN ( '" . $db->escapeString( $queue ) . "', '*' )" );
         if ( $rows === null )
@@ -212,6 +225,6 @@ class ticketsystemRules
             }
             $rows = array();
         }
-        return self::$cache[$key] = $rows;
+        return $this->cache[$key] = $rows;
     }
 }

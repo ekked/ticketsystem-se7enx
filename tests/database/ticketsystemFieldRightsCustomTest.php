@@ -279,6 +279,29 @@ class ticketsystemFieldRightsCustomTest extends ticketsystemDatabaseTestCase
         $this->assertSame( 'C-1', $this->stored( $t, $f ) );
     }
 
+    public function testReplyRefusedForARequiredFieldSaysWhyOnTheTicketView()
+    {
+        $this->setIni( 'AssignmentSettings', 'ClaimOnReply', 'disabled' );
+        $this->contract();
+        $this->fieldRule( $this->support, '*', 'on_hold', 'assignee', 'required' );
+        $this->fieldRule( $this->support, '*', 'on_hold', 'cf_contract', 'required' );
+        $t = $this->ticketIn();
+        $posts = (int)$t->attribute( 'post_count' );
+        $agent = $this->agent();
+        $this->actAs( $agent );
+        ticketsystemMailer::$capture = array();
+        list( $module, $result ) = $this->runView( $t, array( 'TicketReply' => '1', 'TicketBody' => 'Holding this one.', 'TicketStatus' => 'on_hold' ) );
+        $this->assertSame( '', (string)$module->redirectURI(), 'a refused reply stays on the page' );
+        $this->assertIsArray( $result );
+        $html = (string)$result['content'];
+        $this->assertStringContainsString( 'Assignee is required in the status On hold.', $html );
+        $this->assertStringContainsString( 'Contract is required in the status On hold.', $html );
+        $this->assertStringContainsString( 'Holding this one.', $html, 'the draft stays in the form' );
+        $this->assertSame( $posts, (int)$this->reload( $t )->attribute( 'post_count' ) );
+        $this->assertSame( 'open', (string)$this->reload( $t )->attribute( 'status' ) );
+        $this->assertSame( array(), ticketsystemMailer::$capture );
+    }
+
     public function testARuleRequiredFieldMustStayFilledOnTheTicketView()
     {
         $f = $this->contract();

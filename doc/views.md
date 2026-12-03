@@ -100,7 +100,7 @@ Shown in the left menu (group Manage) and in the settings page to its holders on
 
 The page is built top down: the sections, the queues (a badge says whether rules apply or today's rules are followed),
 the roles, then the matrix of the chosen role and queue. View parameters `(role)/<role id>` and `(queue)/<identifier>`
-(`all` for every queue) keep the choice, and the links keep the section. Every form posts the form token and is
+(`all` for every queue; a queue named `all` or starting with `~` gets a leading `~`) keep the choice, and the links keep the section. Every form posts the form token and is
 answered by a redirect with a message. "Start from today's rules" fills an empty queue, "Back to today's rules" (with a
 confirmation) removes the queue's rows, and the list of stale rules (a removed role, queue, status or field) has a
 button that removes them. A message says when a save or a removal leaves a queue without rules, so it follows today's

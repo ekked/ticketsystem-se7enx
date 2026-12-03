@@ -39,6 +39,34 @@ class ticketsystemRulesAdmin
         $this->settings = $settings ?: ticketsystemSettings::instance();
     }
 
+    /** How "*" (every queue) travels in the address of the rules page. */
+    const ANY_IN_ADDRESS = 'all';
+    /** Marks a queue whose own identifier would read as "every queue" (or starts with the mark) in the address. */
+    const ADDRESS_ESCAPE = '~';
+
+    /**
+     * The value of the view parameter (queue) for a queue: "*" becomes "all", and a queue named "all" (or starting
+     * with "~") gets a leading "~", so no queue can be mistaken for every queue.
+     */
+    public static function queueToAddress( $queue )
+    {
+        $queue = (string)$queue;
+        if ( $queue === self::ANY )
+            return self::ANY_IN_ADDRESS;
+        if ( $queue === self::ANY_IN_ADDRESS || strncmp( $queue, self::ADDRESS_ESCAPE, 1 ) === 0 )
+            return self::ADDRESS_ESCAPE . $queue;
+        return $queue;
+    }
+
+    /** The queue a value of the view parameter (queue) names; the reverse of queueToAddress(). */
+    public static function queueFromAddress( $param )
+    {
+        $param = (string)$param;
+        if ( strncmp( $param, self::ADDRESS_ESCAPE, 1 ) === 0 )
+            return (string)substr( $param, 1 );
+        return $param === self::ANY_IN_ADDRESS ? self::ANY : $param;
+    }
+
     public function mayEdit()
     {
         return $this->access->may( 'rules' );
@@ -523,6 +551,10 @@ class ticketsystemRulesAdmin
         return array(
             'section' => in_array( $section, self::SECTIONS, true ) ? $section : 'transitions',
             'roles' => $roles, 'role' => $roleId, 'queues' => $queues, 'queue' => $queue, 'governed' => $this->governed(),
+            // queue => the value of the view parameter (queue) that names it
+            'queue_params' => array_combine( array_map( 'strval', array_keys( $queues ) ),
+                                             array_map( array( __CLASS__, 'queueToAddress' ), array_keys( $queues ) ) ),
+            'queue_param' => $queue === '' ? '' : self::queueToAddress( $queue ),
             'sources' => array_merge( array( array( 'id' => self::ANY, 'label' => 'Any status' ) ), $statuses ),
             'targets' => $statuses,
             'matrix' => $roleId && $queue !== '' ? $this->transitions( $roleId, $queue ) : array(),

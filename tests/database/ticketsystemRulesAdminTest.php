@@ -688,6 +688,27 @@ class ticketsystemRulesAdminTest extends ticketsystemDatabaseTestCase
             }
     }
 
+    public function testAQueueNamedAllKeepsItsOwnAddress()
+    {
+        $this->setIni( 'CategorySettings', 'Categories', array( 'general' => 'General question', 'all' => 'All about it' ) );
+        $admin = $this->adminFor( $this->admin() );
+        $vars = $admin->pageVars( 'transitions', 0, 'all' );
+        $this->assertSame( 'all', $vars['queue'], 'the queue named "all", not every queue' );
+        $this->assertSame( '~all', $vars['queue_param'] );
+        $this->assertSame( array( '*' => 'all', 'general' => 'general', 'all' => '~all' ), $vars['queue_params'] );
+        $this->assertSame( '*', $admin->pageVars( 'transitions', 0, ticketsystemRulesAdmin::queueFromAddress( 'all' ) )['queue'] );
+        foreach ( array( 'standard', 'admin4' ) as $design )
+        {
+            $tpl = eZTemplate::factory();
+            foreach ( $admin->pageVars( 'transitions', 0, '' ) + array( 'ts_token' => 'tok', 'ts_token_field' => 'TsToken', 'ts_messages' => array(), 'ts_errors' => array(),
+                                     'ts_view' => 'rules', 'ts_chrome' => 'standard', 'ts_admin' => array( 'may_create' => false, 'is_staff' => true, 'may_report' => false, 'may_rules' => true, 'import' => false ) ) as $k => $v )
+                $tpl->setVariable( $k, $v );
+            $html = $tpl->fetch( 'extension/ticketsystem/design/' . $design . '/templates/ticketsystem/rules.tpl' );
+            $this->assertStringContainsString( '/(queue)/~all"', $html, "$design: the queue named all" );
+            $this->assertStringContainsString( '/(queue)/all"', $html, "$design: every queue" );
+        }
+    }
+
     public function testThePageWithoutAQueueRendersNoSaveForm()
     {
         $role = $this->makeRole( 'nq' );

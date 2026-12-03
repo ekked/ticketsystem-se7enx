@@ -102,6 +102,39 @@ class ticketsystemRulesViewVariablesTest extends ticketsystemDatabaseTestCase
         $this->assertNotSame( 'closed', ticketsystemView::ruleVariables( $this->serviceFor( $agent ), $ticket, 'closed' )['staff_default'] );
     }
 
+    public function testReplyChoicesOnlyOfferWhatAReplySets()
+    {
+        $ticket = $this->openTicket( $this->customer( 'oc' ), array( 'category' => 'technical' ) );
+        $current = (string)$ticket->attribute( 'status' );
+        $set = ticketsystemSettings::instance()->statusSet();
+        $staffReply = $set->role( 'StaffReply' );
+        // leave one status of the set out of the staff choices
+        $others = array_values( array_diff( array_map( 'strval', array_keys( $set->statuses ) ), array( $staffReply, $current ) ) );
+        $this->assertGreaterThanOrEqual( 2, count( $others ) );
+        $outside = array( $others[count( $others ) - 1] );
+        $inside = array( $others[0] );
+        $this->setIni( 'StatusSet_' . $set->name, 'StaffChoices', array_values( array_diff( array_map( 'strval', array_keys( $set->statuses ) ), $outside ) ) );
+        $set = ticketsystemSettings::instance()->statusSet();
+        $this->assertNotContains( $outside[0], $set->staffChoices );
+        $role = $this->makeRole( 'outside' );
+        $this->transitionRow( $role, 'technical', '*', $inside[0] );
+        $this->transitionRow( $role, 'technical', '*', $outside[0] );
+        $agent = $this->staffUser( 'oc' );
+        $this->giveRole( $role, $agent );
+        $service = $this->serviceFor( $agent );
+
+        $v = ticketsystemView::ruleVariables( $service, $ticket, '' );
+        // the status action may set it, a reply would not: the reply form leaves it out
+        $this->assertContains( $outside[0], $this->ids( $v['staff_choices'] ) );
+        $reply = $this->ids( $v['reply_choices'] );
+        $this->assertContains( $inside[0], $reply );
+        $this->assertContains( $staffReply, $reply );
+        $this->assertNotContains( $outside[0], $reply );
+        foreach ( $reply as $status )
+            $this->assertSame( $status, $set->afterPost( $current, true, $status ), "a reply sets $status" );
+        $this->assertNotSame( $outside[0], ticketsystemView::ruleVariables( $service, $ticket, $outside[0] )['staff_default'] );
+    }
+
     public function testHiddenFieldIsMarkedHidden()
     {
         $role = $this->makeRole( 'fields' );

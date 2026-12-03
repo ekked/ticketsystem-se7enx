@@ -19,7 +19,9 @@ The table is created by `bin/php/install.php` and starts empty ([upgrade.md](upg
 `ticketsystem_field_rule` is created by the same run; it does not take part in status changes.
 
 The tables are edited on the rules page `ticketsystem/rules` ([views.md](views.md)), for holders of the policy function
-`rules` ([permissions.md](permissions.md)); every change is written to the audit `ticketsystem-rules`.
+`rules` ([permissions.md](permissions.md)); every change is written to the audit `ticketsystem-rules`. In the page's
+address `*` (every queue) is written `(queue)/all`; a queue whose own identifier is `all` or starts with `~` is written
+with a leading `~` (`(queue)/~all`).
 
 ## Governed queues
 
@@ -52,13 +54,17 @@ allowed. A refused reply posts nothing, sends no mail and keeps the draft in the
   ticket object.
 - **The current status**: keeping it is not a change and is always allowed.
 - **A reply's own status**: staff can always choose the status the set gives a staff reply (`StaffReply`) with a reply.
-- **A status outside the staff choices**: if the table allows a status that is not in the set's `StaffChoices[]` and
-  staff choose it with a reply, the status is not set; the post gets the `StaffReply` status, silently, as it does
-  without a table. The table narrows what is allowed; it does not widen the staff choices of a reply.
+- **A status outside the staff choices**: if the table allows a status that is not in the set's `StaffChoices[]`, the
+  status action offers it, but the reply form does not: a reply only sets a staff choice or its own `StaffReply` status.
+  A request that sends such a status with a reply anyway does not set it; the post gets the `StaffReply` status,
+  silently, as it does without a table. The table narrows what is allowed; it does not widen the staff choices of a
+  reply.
 
 ## Reading the rows: failure and caching
 
-The rows of a queue (and of `*`) are read once per request by the facade `ticketsystemRules`. If a table is missing,
+The rows of a queue (and of `*`) are read once per instance of the facade `ticketsystemRules`; the service and the
+field helper each hold one, and every request builds its own, so a long-running worker sees a rule change with its next
+request. A save on the rules page makes every instance in the same process read the rows again. If a table is missing,
 there are no rules. If a table cannot be read, chosen changes are refused with the message "The help desk rules could not
 be read; nothing was changed." (fail-closed); automatic statuses still work.
 
@@ -71,7 +77,9 @@ be read; nothing was changed." (fail-closed); automatic statuses still work.
 - **Wildcards.** `*` in `queue` means every queue; `*` in `from_status` means any current status. `to_status` is always a
   status.
 - **Stale rows are ignored.** A row that names a status the status set does not have (for example after switching the
-  set) allows nothing. It still counts as a rule for its queue, so a governed queue stays governed.
+  set), a role that was removed or a queue that no longer exists allows nothing. It still counts as a rule for its
+  queue, so a governed queue stays governed: removing a role or a status never opens a queue to today's rules. The
+  rules page lists such rows for removal.
 
 ## Reading the result: the service
 
@@ -159,10 +167,12 @@ A field is required for a person in a status when a rule says so for that status
 ### What hidden covers
 
 A hidden field is not rendered in the ticket view and its forms (no value, no control), is left out of the per-ticket
-field list and the history the service hands out for that person, is blanked in canned reply texts, and cannot be changed by them. It is not hidden from the lists, the
-desk, the search, reports and CSV exports: those follow the read scope and a custom field's staff-only setting. A list
-shows many tickets in many statuses, so a column that depends on the status would leak through sorting and filtering
-anyway. To keep a field from customers, mark it staff-only.
+field list and the history the service hands out for that person, is blanked in canned reply texts, and cannot be
+changed by them. The per-ticket field list is also what the search fetch returns as the `fields` of each ticket it
+finds, so a hidden value is left out there too. Which tickets the lists, the desk and the search find, how they sort
+and filter, reports and CSV exports are not narrowed: those follow the read scope and a custom field's staff-only
+setting. A list shows many tickets in many statuses, so a column that depends on the status would leak through sorting
+and filtering anyway. To keep a field from customers, mark it staff-only.
 
 Merging tickets copies the custom field values the surviving ticket lacks, without looking at field rules; staff who may merge
 may see both tickets.
@@ -178,5 +188,5 @@ role administration ([permissions.md](permissions.md)).
 - Moving a ticket to another queue is not checked against the target queue's transition table or required fields. Where
   that matters, make the `queue` field read-only for the roles concerned.
 - Merging closes the source ticket as an automatic status change, outside the table.
-- When the rules cannot be read, a mail that would open a ticket is held back (with `RefusedAction=quarantine` the mail is kept and can be replayed; with `bounce` it is returned).
+- When the rules cannot be read, a mail that would open a ticket is held back (with `RefusedAction=quarantine` the mail is kept and can be replayed; with `bounce` it is returned). The mail-in log names the reason.
 - The audit of the rules page records row counts, not which pairs were granted or removed.

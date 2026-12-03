@@ -1,6 +1,6 @@
 <?php
 /**
- * The rules facade: roles of the signed-in person, rows read once per request, missing tables and read errors.
+ * The rules facade: roles of the signed-in person, rows read once per instance, missing tables and read errors.
  *
  * @copyright Copyright (C) 2026 7x. All rights reserved.
  * @license GNU General Public License v2.0 (or any later version)
@@ -99,24 +99,51 @@ class ticketsystemRulesFacadeTest extends ticketsystemDatabaseTestCase
         $this->assertSame( 'The help desk rules could not be read; nothing was changed.', ticketsystemRules::READ_ERROR );
     }
 
-    public function testRowsAreReadOncePerRequest()
+    public function testRowsAreReadOncePerInstance()
     {
         $rules = new ticketsystemCountingRules( new ticketsystemAccess( $this->admin() ) );
         $rules->transitions( 'x' );
         $rules->transitions( 'x' );
         $this->assertSame( 1, $rules->queries );
+        // a new instance (the next request of a long-running worker) reads the rows itself
         $other = new ticketsystemCountingRules( new ticketsystemAccess( $this->admin() ) );
         $other->transitions( 'x' );
-        $this->assertSame( 0, $other->queries );
+        $this->assertSame( 1, $other->queries );
     }
 
-    public function testResetClearsTheCache()
+    public function testANewInstanceSeesRowsWrittenMeanwhile()
+    {
+        $role = new eZRole( array( 'name' => 'ts-cache-' . bin2hex( random_bytes( 3 ) ) ) );
+        $role->store();
+        $db = eZDB::instance();
+        $db->query( 'DELETE FROM ticketsystem_transition' );
+        try
+        {
+            $first = new ticketsystemRules( new ticketsystemAccess( $this->admin() ) );
+            $this->assertFalse( $first->transitions( 'technical' )->governs( 'technical' ) );
+            // written by another process: no reset() in this one
+            $db->query( "INSERT INTO ticketsystem_transition ( role_id, queue, from_status, to_status, modified, modified_by ) VALUES ( "
+                      . (int)$role->attribute( 'id' ) . ", 'technical', '*', 'open', " . time() . ', ' . self::ADMIN_ID . ' )' );
+            $second = new ticketsystemRules( new ticketsystemAccess( $this->admin() ) );
+            $this->assertTrue( $second->transitions( 'technical' )->governs( 'technical' ) );
+        }
+        finally
+        {
+            $db->query( 'DELETE FROM ticketsystem_transition' );
+        }
+    }
+
+    public function testResetClearsTheCacheOfEveryInstance()
     {
         $rules = new ticketsystemCountingRules( new ticketsystemAccess( $this->admin() ) );
+        $other = new ticketsystemCountingRules( new ticketsystemAccess( $this->admin() ) );
         $rules->transitions( 'x' );
+        $other->transitions( 'x' );
         ticketsystemRules::reset();
         $rules->transitions( 'x' );
+        $other->transitions( 'x' );
         $this->assertSame( 2, $rules->queries );
+        $this->assertSame( 2, $other->queries );
     }
 
     public function testUnreadableCatalogFailsClosed()

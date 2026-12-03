@@ -48,7 +48,10 @@ class ticketsystemTransitionTable
         }
     }
 
-    /** Whether the rules of this table apply to the queue (a stale row still counts: a governed queue stays governed). */
+    /**
+     * Whether the rules of this table apply to the queue. A stale row, or a row of a role that was removed, still counts:
+     * a governed queue stays governed rather than falling back to the wider rules of a queue without rows.
+     */
     public function governs( $queue )
     {
         return isset( $this->queues[(string)$queue] ) || isset( $this->queues[self::ANY] );
