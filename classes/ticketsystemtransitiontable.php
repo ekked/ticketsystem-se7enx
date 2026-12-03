@@ -25,6 +25,8 @@ class ticketsystemTransitionTable
     protected $stale = array();
     /** @var array queues named by any row, stale or not */
     protected $queues = array();
+    /** @var array "role|queue" pairs named by any row, stale or not */
+    protected $roleQueues = array();
 
     /**
      * @param ticketsystemStatusSet $set
@@ -38,6 +40,7 @@ class ticketsystemTransitionTable
             $row = array( 'role_id' => (int)$row['role_id'], 'queue' => (string)$row['queue'],
                           'from_status' => (string)$row['from_status'], 'to_status' => (string)$row['to_status'] );
             $this->queues[$row['queue']] = true;
+            $this->roleQueues[$row['role_id'] . '|' . $row['queue']] = true;
             if ( ( $row['from_status'] !== self::ANY && !$set->has( $row['from_status'] ) ) || !$set->has( $row['to_status'] ) )
                 $this->stale[] = $row;
             else
@@ -68,7 +71,8 @@ class ticketsystemTransitionTable
         foreach ( array_unique( array_map( 'intval', $roleIds ) ) as $roleId )
         {
             $own = $star = array();
-            $hasOwn = false;
+            // A stale row for the queue still marks the role as restricted there.
+            $hasOwn = $queue !== self::ANY && isset( $this->roleQueues[$roleId . '|' . $queue] );
             foreach ( $this->rows as $row )
             {
                 if ( $row['role_id'] !== $roleId )

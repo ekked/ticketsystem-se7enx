@@ -139,6 +139,13 @@ class ticketsystemTransitionTableTest extends TestCase
         $this->assertSame( array(), $onlyStale->targets( 'q', 'gone', array( 7 ) ) );
     }
 
+    public function testStaleQueueRowStillReplacesStarRows()
+    {
+        $t = $this->table( array( $this->row( 7, '*', '*', 'closed' ), $this->row( 7, 'billing', 'open', 'verified' ) ) );
+        $this->assertSame( array(), $t->targets( 'billing', 'open', array( 7 ) ) );
+        $this->assertSame( array( 'closed' ), $t->targets( 'technical', 'open', array( 7 ) ) );
+    }
+
     public function testTodayTargetsMatchTheStatusSet()
     {
         $set = ticketsystemStatusSet::builtIn();
