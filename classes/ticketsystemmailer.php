@@ -553,6 +553,19 @@ class ticketsystemMailer
     public function sendNotice( ticketsystemTicket $t, $userId, $kind )
     {
         $n = (string)$t->attribute( 'number' );
+        // the assignee's preference: off sends nothing, a digest setting queues an item instead of a mail
+        if ( ( $user = eZUser::fetch( (int)$userId ) ) instanceof eZUser )
+        {
+            $notify = new ticketsystemNotify();
+            $decision = ticketsystemNotify::decideStaff( $notify->forUser( $user ), 'assignment' );
+            if ( $decision === 'skip' )
+                return 0;
+            if ( $decision === 'digest' )
+            {
+                $notify->queue( (int)$userId, $t, 'assignment', 0 );
+                return 0;
+            }
+        }
         return $this->sendPlain( $t, array( (int)$userId ), array(), sprintf( '[%s] Assigned to you: %s', $n, (string)$t->attribute( 'subject' ) ),
                                  array( sprintf( 'Ticket %s was assigned to you.', $n ) ) );
     }

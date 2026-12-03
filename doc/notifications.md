@@ -9,7 +9,7 @@ role, so a change of the default reaches everybody who did not choose.
 - **Ticket mails**: all tickets you follow, only tickets you are involved in (you opened it, it is assigned to you, or
   you wrote a post in it), or none.
 - **Delivery**: each mail at once, a digest every hour, or a digest once a day.
-- **Assignment notices** (staff): on or off.
+- **Assignment notices** (staff): on or off; with a digest delivery an assignment notice is queued like a ticket mail.
 - **SLA alerts** (staff): all alerts, or breaches only.
 
 "Reset to default" removes your choice; you get the mails of the default again.

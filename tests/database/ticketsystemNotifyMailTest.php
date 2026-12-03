@@ -217,4 +217,66 @@ class ticketsystemNotifyMailTest extends ticketsystemDatabaseTestCase
                 $got++;
         $this->assertSame( 1, $got );
     }
+
+    private function assignTo( ticketsystemTicket $t, eZUser $to ): void
+    {
+        $this->actAs( $this->admin() );
+        $r = ( new ticketsystemService( new ticketsystemAccess( $this->admin() ) ) )->assign( $t, $this->uid( $to ) );
+        $this->assertTrue( !empty( $r['ok'] ), json_encode( $r ) );
+    }
+
+    public function testAssignmentNoticeMailedByDefault()
+    {
+        $assignee = $this->staffUser( 'a' );
+        $this->actAs( $this->customer() );
+        $t = $this->openTicket( $this->customer( 'c2' ) );
+        ticketsystemMailer::$capture = array();
+        $this->assignTo( $t, $assignee );
+        $this->assertSame( 1, $this->mailsTo( $assignee ) );
+        $this->assertSame( 0, $this->items( $assignee ) );
+    }
+
+    public function testAssignmentNoticeOff()
+    {
+        $assignee = $this->staffUser( 'a' );
+        $this->prefer( $assignee, array( 'assignment' => 'disabled' ) );
+        $t = $this->openTicket( $this->customer() );
+        ticketsystemMailer::$capture = array();
+        $this->assignTo( $t, $assignee );
+        $this->assertSame( 0, $this->mailsTo( $assignee ) );
+        $this->assertSame( 0, $this->items( $assignee ) );
+        $this->assertTrue( ( new ticketsystemWatch( new ticketsystemAccess( $this->admin() ) ) )->isFollowing( ticketsystemTicket::fetch( (int)$t->attribute( 'id' ) ), $this->uid( $assignee ) ) );
+    }
+
+    public function testAssignmentNoticeQueuedForDailyDigest()
+    {
+        $assignee = $this->staffUser( 'a' );
+        $this->prefer( $assignee, array( 'delivery' => 'daily' ) );
+        $t = $this->openTicket( $this->customer() );
+        ticketsystemMailer::$capture = array();
+        $this->assignTo( $t, $assignee );
+        $this->assertSame( 0, $this->mailsTo( $assignee ) );
+        $rows = ticketsystemDigest::fetchBy( array( 'user_id' => $this->uid( $assignee ), 'kind' => 'assignment' ) );
+        $this->assertCount( 1, $rows );
+        $this->assertSame( (int)$t->attribute( 'id' ), (int)$rows[0]->attribute( 'ticket_id' ) );
+        $this->assertSame( 0, (int)$rows[0]->attribute( 'post_id' ) );
+    }
+
+    public function testAutoAssignHonoursPreference()
+    {
+        $this->setIni( 'AssignmentSettings', 'AutoAssign', array( 'general' => 'enabled' ) );
+        foreach ( array_keys( ( new ticketsystemService( new ticketsystemAccess( $this->admin() ) ) )->staffMembers() ) as $uid )
+            $this->prefer( eZUser::fetch( (int)$uid ), array( 'assignment' => 'disabled' ) );
+        $customer = $this->customer();
+        ticketsystemMailer::$capture = array();
+        $t = $this->openTicket( $customer );
+        $t = ticketsystemTicket::fetch( (int)$t->attribute( 'id' ) );
+        $assignee = eZUser::fetch( (int)$t->attribute( 'assignee_id' ) );
+        $this->assertInstanceOf( eZUser::class, $assignee, 'the ticket was not auto-assigned' );
+        $notices = 0;
+        foreach ( (array)ticketsystemMailer::$capture as $mail )
+            if ( $mail['to'] === strtolower( $assignee->attribute( 'email' ) ) && strpos( $mail['subject'], 'Assigned to you' ) !== false )
+                $notices++;
+        $this->assertSame( 0, $notices );
+    }
 }
