@@ -22,6 +22,7 @@ PHP 8.0 to 8.5, and it was cleaned up, re-documented and extended.
 - **Exponential notification subscriptions**: the opener and everyone who posts follow the ticket node.
 - **Notification preferences and digest**: every user chooses what reaches them (all followed tickets, only those they are involved in, none) and how
   (at once, hourly or daily digest); doc/notifications.md.
+- **Unsubscribe for CC addresses**: every CC copy carries a signed link and the one-click headers; doc/watchers.md.
 - **Technical Support Group**: a user group and the role *Ticket Support* for support staff.
 - **Assignment** (1.1): staff take a ticket or assign it, optional round-robin per queue; the staff list filters
   "assigned to me" and "unassigned"; staff change the priority and the queue of an open ticket.
