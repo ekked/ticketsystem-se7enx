@@ -147,6 +147,13 @@ $FunctionList['canned'] = array( 'CannedScope' => array(
 $FunctionList['fields'] = array();
 // decide which status changes each role may make per queue (no limitation; not granted by the installer)
 $FunctionList['rules'] = array();
+// keep saved ticket views: 1 Private, 2 Group (shared with one user group), 3 Staff (shared with all staff); none: all three
+$FunctionList['query'] = array( 'QueryShare' => array(
+    'name' => 'QueryShare',
+    'values' => array(
+        array( 'Name' => 'Private', 'value' => '1' ),
+        array( 'Name' => 'Group', 'value' => '2' ),
+        array( 'Name' => 'Staff', 'value' => '3' ) ) ) );
 // the functions of ticketsystem 1.x, kept for the roles that use them
 $FunctionList['use'] = array();
 $FunctionList['deligate'] = array();
