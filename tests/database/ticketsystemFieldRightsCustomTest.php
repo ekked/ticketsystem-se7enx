@@ -146,6 +146,8 @@ class ticketsystemFieldRightsCustomTest extends ticketsystemDatabaseTestCase
         $this->seed( $t, $f, 'C-1' );
         $agent = $this->agent();
         $this->assertSame( array( 'contract' ), $this->shown( $agent, $t ) );
+        ticketsystemService::event( $t, self::ADMIN_ID, 'cf_contract', '', 'C-1' );
+        $this->assertCount( 1, array_filter( $this->service( $agent )->history( $this->reload( $t ) ), function ( $e ) { return $e['kind'] === 'field'; } ) );
 
         $this->fieldRule( $this->support, '*', '*', 'cf_contract', 'hidden' );
         $this->assertSame( array(), $this->shown( $agent, $t ) );
@@ -155,6 +157,7 @@ class ticketsystemFieldRightsCustomTest extends ticketsystemDatabaseTestCase
         $this->assertSame( 'You cannot change Contract now.', $r['errors']['cf_contract'] );
         $this->assertSame( 'C-1', $this->stored( $t, $f ) );
         $this->assertSame( array(), $this->fieldsFor( $agent )->editableFields( 'technical', $this->reload( $t ) ) );
+        $this->assertCount( 0, array_filter( $this->service( $agent )->history( $this->reload( $t ) ), function ( $e ) { return $e['kind'] === 'field'; } ), 'no history of a hidden field' );
         // somebody without a rule still sees it
         $this->assertSame( array( 'contract' ), $this->shown( $this->staffUser( 'plain' ), $t ) );
     }

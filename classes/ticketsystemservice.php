@@ -1013,6 +1013,10 @@ class ticketsystemService
                     $fieldRows[$identifier] = $row ? $row->asArray() : null;
                 }
                 $field = $fieldRows[$identifier];
+                // a field the rules hide from the reader keeps its changes out of the history, too
+                $right = $field ? $this->rules()->fieldRight( $t, $k ) : array( 'mode' => 'readonly' );
+                if ( $right === null || $right['mode'] === 'hidden' )
+                    continue;
                 $show = function ( $v ) use ( $field ) {
                     return $field ? ticketsystemFieldType::display( $field, $v, ticketsystemFields::userNames( $field, $v ) ) : $v;
                 };
