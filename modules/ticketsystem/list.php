@@ -71,7 +71,7 @@ if ( $open )
     };
     if ( isset( $params['format'] ) && $params['format'] === 'csv' )
     {
-        if ( !$access->may( 'report' ) )
+        if ( !ticketsystemQuery::mayExport( $access->isStaff(), $access->may( 'report' ) ) )
             return $Module->handleError( eZError::KERNEL_ACCESS_DENIED, 'kernel' );
         $csv = $query->csv( $def, $now );
         if ( $csv === null )
@@ -104,7 +104,7 @@ if ( $open )
     $vars = array(
         'query' => array( 'id' => $qid, 'name' => (string)$open->attribute( 'name' ), 'may_edit' => $query->mayEdit( $open ),
                           'edit_url' => 'ticketsystem/queries/(edit)/' . $qid,
-                          'csv_url' => $access->may( 'report' ) ? $base . '/(format)/csv' : '', 'left_out' => $n['left_out'], 'incomplete' => false ),
+                          'csv_url' => ticketsystemQuery::mayExport( $access->isStaff(), $access->may( 'report' ) ) ? $base . '/(format)/csv' : '', 'left_out' => $n['left_out'], 'incomplete' => false ),
         'columns' => $columns, 'views' => $views, 'save_url' => '', 'may_query' => $mayQuery,
         'tickets' => $rows, 'total' => $r['total'], 'offset' => $offset, 'limit' => $pageSize, 'sort' => $sort, 'order' => $order, 'filter' => $def['filter'],
         'pager_prev' => $offset > 0 ? $viewUrl( $sort, $order, max( 0, $offset - $pageSize ) ) : '',

@@ -112,7 +112,15 @@ class ticketsystemSavedQueryCsvTest extends ticketsystemDatabaseTestCase
         $this->assertTrue( ( new ticketsystemAccess( $noReport ) )->isStaff() );
         $this->assertFalse( ( new ticketsystemAccess( $noReport ) )->may( 'report' ) );
         $this->assertFalse( ( new ticketsystemAccess( $this->customer( 'cust' ) ) )->may( 'report' ) );
-        // list.php refuses these users the file with the kernel's access denied before csv() runs
+        // list.php refuses the file with the kernel's access denied unless mayExport() allows it
+        $this->assertTrue( ticketsystemQuery::mayExport( ( new ticketsystemAccess( $staff ) )->isStaff(), ( new ticketsystemAccess( $staff ) )->may( 'report' ) ) );
+        foreach ( array( $noReport, $this->customer( 'cust3' ) ) as $u )
+        {
+            $a = new ticketsystemAccess( $u );
+            $this->assertFalse( ticketsystemQuery::mayExport( $a->isStaff(), $a->may( 'report' ) ) );
+        }
+        // a non-staff user holding the report right is refused too
+        $this->assertFalse( ticketsystemQuery::mayExport( false, true ) );
     }
 
     public function testExportStaysInTheViewersScope()

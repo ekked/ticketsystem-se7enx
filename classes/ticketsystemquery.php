@@ -825,6 +825,12 @@ class ticketsystemQuery
         );
     }
 
+    /** Whether a user may export a view: staff with the report right (pure). */
+    public static function mayExport( $isStaff, $mayReport )
+    {
+        return (bool)$isStaff && (bool)$mayReport;
+    }
+
     /** The most rows of an export: [ReportSettings] MaxRows, as in the reports. */
     protected function maxRows()
     {
