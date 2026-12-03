@@ -126,7 +126,7 @@ class ticketsystemTime
         foreach ( (array)$this->settings->value( 'TimeSettings', 'Activities', array() ) as $id => $name )
         {
             $id = (string)$id;
-            if ( !preg_match( self::ACTIVITY_PATTERN, $id ) )
+            if ( !preg_match( self::ACTIVITY_PATTERN, $id ) || $id === 'none' ) // 'none' is the report filter for no activity
             {
                 if ( class_exists( 'eZDebug', false ) )
                     eZDebug::writeWarning( "Time activity \"$id\" is ignored: not a valid identifier", __METHOD__ );
