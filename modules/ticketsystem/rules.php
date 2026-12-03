@@ -1,0 +1,49 @@
+<?php
+/**
+ * ticketsystem/rules/<section>: which status changes each role may make per queue (doc/transitions.md). Policy
+ * ticketsystem/rules (not granted by the installer: whoever holds it decides what every role may do). Section
+ * transitions; view parameters (role)/<role id> and (queue)/<queue identifier or "all" for every queue).
+ *
+ * POST with the form token, then post/redirect/get: RulesSave (RulesRole, RulesQueue, Transition[<from>][]),
+ * RulesSeed (RulesQueue), RulesReset (RulesQueue, RulesResetConfirm), RulesRemoveStale.
+ *
+ * @copyright Copyright (C) 2026 7x. All rights reserved.
+ * @license GNU General Public License v2.0 (or any later version)
+ * @package ticketsystem
+ */
+
+/** @var eZModule $Module */
+$Module = $Params['Module'];
+$section = isset( $Params['Section'] ) && in_array( $Params['Section'], ticketsystemRulesAdmin::SECTIONS, true ) ? (string)$Params['Section'] : 'transitions';
+if ( ( $denied = ticketsystemView::guard( $Module, 'rules', '/ticketsystem/rules/' . $section ) ) !== null )
+    return $denied;
+$user = eZUser::currentUser();
+$admin = new ticketsystemRulesAdmin( new ticketsystemAccess( $user ) );
+
+// "*" (every queue) travels as "all" in the address.
+$toUrlQueue = function ( $queue ) {
+    return $queue === ticketsystemRulesAdmin::ANY ? 'all' : (string)$queue;
+};
+$address = function ( $roleId, $queue ) use ( $section, $toUrlQueue ) {
+    return '/ticketsystem/rules/' . $section . ( $roleId ? '/(role)/' . (int)$roleId : '' )
+         . ( $queue !== '' ? '/(queue)/' . rawurlencode( $toUrlQueue( $queue ) ) : '' );
+};
+
+if ( isset( $_SERVER['REQUEST_METHOD'] ) && $_SERVER['REQUEST_METHOD'] === 'POST' )
+{
+    $http = eZHTTPTool::instance();
+    $r = $admin->handle( $_POST, ticketsystemFormToken::valid( $http->postVariable( ticketsystemFormToken::FIELD, '' ) ) );
+    if ( $r['ok'] !== null )
+        ticketsystemView::flash( $r['ok'] ? array( $r['message'] ) : array(), $r['ok'] ? array() : array_values( $r['errors'] ) );
+    return $Module->redirectTo( $address( $r['role'], $r['queue'] ) );
+}
+
+$params = isset( $Params['UserParameters'] ) ? (array)$Params['UserParameters'] : array();
+$roleId = isset( $params['role'] ) && is_string( $params['role'] ) && ctype_digit( $params['role'] ) ? (int)$params['role'] : 0;
+$queue = isset( $params['queue'] ) && is_string( $params['queue'] ) ? $params['queue'] : '';
+if ( $queue === 'all' )
+    $queue = ticketsystemRulesAdmin::ANY;
+$vars = $admin->pageVars( $section, $roleId, $queue );
+$vars['queue_param'] = $vars['queue'] === '' ? '' : $toUrlQueue( $vars['queue'] );
+$Result = ticketsystemView::render( $user, 'rules', 'rules', $vars,
+                                    ticketsystemView::path( ezpI18n::tr( 'extension/ticketsystem', 'Rules' ) ) );

@@ -1,0 +1,385 @@
+<?php
+/**
+ * @copyright Copyright (C) 2026 7x. All rights reserved.
+ * @license GNU General Public License v2.0 (or any later version)
+ * @package ticketsystem
+ */
+
+/**
+ * The rules page (ticketsystem/rules) for those who hold the policy "rules": the transition table per role and queue,
+ * starting a queue from today's rules, putting it back to today's rules, and removing stale rows. Every write checks
+ * the policy itself, validates against the existing roles, queues and the status set, and is written to the audit.
+ */
+class ticketsystemRulesAdmin
+{
+    const SECTIONS = array( 'transitions' );
+    const ANY = '*';
+    const AUDIT = 'ticketsystem-rules';
+    const EXPIRED = 'The form had expired. Nothing was saved; please send it again.';
+    const REFUSED = 'You cannot change the help desk rules.';
+    const WRITE_ERROR = 'The rules could not be saved; nothing was changed.';
+
+    /** @var ticketsystemAccess */
+    protected $access;
+    /** @var ticketsystemSettings */
+    protected $settings;
+    /** @var eZRole[]|null by id */
+    protected $roleObjects;
+
+    public function __construct( ticketsystemAccess $access, ?ticketsystemSettings $settings = null )
+    {
+        $this->access = $access;
+        $this->settings = $settings ?: ticketsystemSettings::instance();
+    }
+
+    public function mayEdit()
+    {
+        return $this->access->may( 'rules' );
+    }
+
+    /** @return array role id => name, every role of the installation */
+    public function roles()
+    {
+        $out = array();
+        foreach ( $this->roleObjects() as $id => $role )
+            $out[$id] = (string)$role->attribute( 'name' );
+        return $out;
+    }
+
+    /** @return int[] the roles that may manage tickets (ticketsystem/manage, ticketsystem/* or every module) */
+    public function staffRoleIds()
+    {
+        return $this->rolesWith( 'manage' );
+    }
+
+    /** @return int[] the roles that may reply to tickets (ticketsystem/reply, ticketsystem/* or every module) */
+    public function replyRoleIds()
+    {
+        return $this->rolesWith( 'reply' );
+    }
+
+    /** @return array queue identifier => label, "*" (every queue) first */
+    public function queues()
+    {
+        $out = array( self::ANY => 'Every queue' );
+        foreach ( $this->settings->categories() as $id => $label )
+            $out[(string)$id] = (string)$label;
+        return $out;
+    }
+
+    /** @return array queue => whether a transition row names it or every queue */
+    public function governed()
+    {
+        $named = array();
+        foreach ( ticketsystemTransitionRule::fetchBy( array() ) as $row )
+            $named[(string)$row->attribute( 'queue' )] = true;
+        $out = array();
+        foreach ( array_keys( $this->queues() ) as $queue )
+            $out[(string)$queue] = isset( $named[(string)$queue] ) || isset( $named[self::ANY] );
+        return $out;
+    }
+
+    /** @return array from status ("*" for any) => target statuses, the stored rows of one role and queue */
+    public function transitions( $roleId, $queue )
+    {
+        $out = array();
+        foreach ( ticketsystemTransitionRule::fetchBy( array( 'role_id' => (int)$roleId, 'queue' => (string)$queue ) ) as $row )
+            $out[(string)$row->attribute( 'from_status' )][] = (string)$row->attribute( 'to_status' );
+        return $out;
+    }
+
+    /**
+     * Replaces the rows of one role and queue with the given changes.
+     *
+     * @param array $pairs from status ("*" for any) => list of target statuses
+     * @return array ok, message, errors
+     */
+    public function saveTransitions( $roleId, $queue, $pairs )
+    {
+        if ( !$this->mayEdit() )
+            return $this->fail( self::REFUSED );
+        $roleId = (int)$roleId;
+        $queue = is_string( $queue ) ? $queue : '';
+        $errors = array();
+        if ( !isset( $this->roles()[$roleId] ) )
+            $errors['role'] = 'The role does not exist.';
+        if ( !isset( $this->queues()[$queue] ) )
+            $errors['queue'] = 'The queue does not exist.';
+        $set = $this->settings->statusSet();
+        $wanted = array();
+        if ( !is_array( $pairs ) )
+            $errors['transitions'] = 'The changes are not a list.';
+        else
+            foreach ( $pairs as $from => $targets )
+            {
+                $from = (string)$from;
+                if ( $from !== self::ANY && !$set->has( $from ) )
+                {
+                    $errors['status:' . $from] = sprintf( 'The status "%s" is not in the status set.', $from );
+                    continue;
+                }
+                if ( !is_array( $targets ) )
+                {
+                    $errors['from:' . $from] = sprintf( 'The changes from "%s" are not a list of statuses.', $from );
+                    continue;
+                }
+                foreach ( $targets as $to )
+                {
+                    if ( !is_string( $to ) )
+                    {
+                        $errors['from:' . $from] = sprintf( 'The changes from "%s" are not a list of statuses.', $from );
+                        continue;
+                    }
+                    if ( !$set->has( $to ) )
+                    {
+                        $errors['status:' . $to] = sprintf( 'The status "%s" is not in the status set.', $to );
+                        continue;
+                    }
+                    // a change into the current status is no change
+                    if ( $to !== $from )
+                        $wanted[$from][$to] = true;
+                }
+            }
+        if ( $errors )
+            return $this->fail( 'Nothing was saved. Check the role, the queue and the statuses.', $errors );
+
+        $rows = array();
+        foreach ( array_merge( array( self::ANY ), array_keys( $set->statuses ) ) as $from )
+            foreach ( array_keys( $set->statuses ) as $to )
+                if ( isset( $wanted[(string)$from][(string)$to] ) )
+                    $rows[] = array( 'role_id' => $roleId, 'queue' => $queue, 'from_status' => (string)$from, 'to_status' => (string)$to );
+        $conds = array( 'role_id' => $roleId, 'queue' => $queue );
+        $before = ticketsystemTransitionRule::countBy( $conds );
+        if ( !$this->replace( $conds, $rows ) )
+            return $this->fail( self::WRITE_ERROR );
+        $this->audit( $this->auditLine( 'save', $roleId, $queue, $before, count( $rows ) ) );
+        return $this->ok( 'The changes were saved.' );
+    }
+
+    /** Fills an empty queue's table with rows that reproduce today's rules. */
+    public function seed( $queue )
+    {
+        if ( !$this->mayEdit() )
+            return $this->fail( self::REFUSED );
+        $queue = is_string( $queue ) ? $queue : '';
+        if ( !isset( $this->queues()[$queue] ) )
+            return $this->fail( 'The queue does not exist.', array( 'queue' => 'The queue does not exist.' ) );
+        if ( ticketsystemTransitionRule::countBy( array( 'queue' => $queue ) ) > 0 )
+            return $this->fail( 'The queue already has rules. Put it back to today\'s rules first.' );
+        $rows = ticketsystemTransitionTable::seed( $this->settings->statusSet(), $this->staffRoleIds(), $this->replyRoleIds(), $queue );
+        if ( !$rows )
+            return $this->fail( 'No role may manage or reply to tickets; nothing was stored.' );
+        if ( !$this->replace( array( 'queue' => $queue ), $rows ) )
+            return $this->fail( self::WRITE_ERROR );
+        $this->audit( $this->auditLine( 'seed', '', $queue, 0, count( $rows ) ) );
+        return $this->ok( 'The queue starts from today\'s rules.' );
+    }
+
+    /** Removes every transition row of a queue, so it follows today's rules again. */
+    public function reset( $queue, $confirmed )
+    {
+        if ( !$this->mayEdit() )
+            return $this->fail( self::REFUSED );
+        $queue = is_string( $queue ) ? $queue : '';
+        if ( !isset( $this->queues()[$queue] ) )
+            return $this->fail( 'The queue does not exist.', array( 'queue' => 'The queue does not exist.' ) );
+        if ( !$confirmed )
+            return $this->fail( 'Tick the confirmation to put the queue back to today\'s rules.', array( 'confirm' => 'Tick the confirmation.' ) );
+        $conds = array( 'queue' => $queue );
+        $before = ticketsystemTransitionRule::countBy( $conds );
+        if ( !$this->replace( $conds, array() ) )
+            return $this->fail( self::WRITE_ERROR );
+        $this->audit( $this->auditLine( 'reset', '', $queue, $before, 0 ) );
+        return $this->ok( 'The queue follows today\'s rules again.' );
+    }
+
+    /**
+     * The rows that have no effect: a status the status set does not have, a queue that does not exist, a role that
+     * was removed.
+     *
+     * @return array[] id, role_id, role (name, "" when removed), queue, from_status, to_status, reason
+     */
+    public function stale()
+    {
+        $set = $this->settings->statusSet();
+        $roles = $this->roles();
+        $queues = $this->queues();
+        $out = array();
+        foreach ( ticketsystemTransitionRule::fetchBy( array() ) as $row )
+        {
+            $r = $row->values();
+            $reasons = array();
+            if ( !isset( $roles[$r['role_id']] ) )
+                $reasons[] = 'the role was removed';
+            if ( !isset( $queues[$r['queue']] ) )
+                $reasons[] = 'the queue does not exist';
+            if ( ( $r['from_status'] !== self::ANY && !$set->has( $r['from_status'] ) ) || !$set->has( $r['to_status'] ) )
+                $reasons[] = 'a status is not in the status set';
+            if ( $reasons )
+                $out[] = array( 'id' => $r['id'], 'role_id' => $r['role_id'], 'role' => isset( $roles[$r['role_id']] ) ? $roles[$r['role_id']] : '',
+                                'queue' => $r['queue'], 'from_status' => $r['from_status'], 'to_status' => $r['to_status'],
+                                'reason' => implode( '; ', $reasons ) );
+        }
+        return $out;
+    }
+
+    /** Removes the rows stale() lists. */
+    public function removeStale()
+    {
+        if ( !$this->mayEdit() )
+            return $this->fail( self::REFUSED );
+        $ids = array_column( $this->stale(), 'id' );
+        if ( !$ids )
+            return $this->ok( 'There were no stale rules.' );
+        if ( !$this->replace( array( 'id' => array( $ids ) ), array() ) )
+            return $this->fail( self::WRITE_ERROR );
+        $this->audit( $this->auditLine( 'remove-stale', '', '', count( $ids ), count( $this->stale() ) ) );
+        return $this->ok( 'The stale rules were removed.' );
+    }
+
+    /**
+     * Handles a POST of the page: RulesSave (RulesRole, RulesQueue, Transition[<from>][]), RulesSeed (RulesQueue),
+     * RulesReset (RulesQueue, RulesResetConfirm), RulesRemoveStale.
+     *
+     * @param bool $tokenValid whether the form token of the request is valid
+     * @return array ok (null when no button was sent), message, errors, role and queue to show next (0 and "" when
+     *               not valid)
+     */
+    public function handle( array $post, $tokenValid )
+    {
+        $roleId = isset( $post['RulesRole'] ) && is_string( $post['RulesRole'] ) && ctype_digit( $post['RulesRole'] ) ? (int)$post['RulesRole'] : 0;
+        $queue = isset( $post['RulesQueue'] ) && is_string( $post['RulesQueue'] ) ? $post['RulesQueue'] : '';
+        $next = array( 'role' => isset( $this->roles()[$roleId] ) ? $roleId : 0, 'queue' => isset( $this->queues()[$queue] ) ? $queue : '' );
+        $buttons = array_filter( array( 'RulesSave', 'RulesSeed', 'RulesReset', 'RulesRemoveStale' ), function ( $b ) use ( $post ) {
+            return isset( $post[$b] );
+        } );
+        if ( !$buttons )
+            return array( 'ok' => null, 'message' => '', 'errors' => array() ) + $next;
+        if ( !$tokenValid )
+            return $this->fail( self::EXPIRED ) + $next;
+        if ( !$this->mayEdit() )
+            return $this->fail( self::REFUSED ) + $next;
+        switch ( reset( $buttons ) )
+        {
+            case 'RulesSave':
+                if ( !$roleId )
+                    return $this->fail( 'The role does not exist.', array( 'role' => 'The role does not exist.' ) ) + $next;
+                $r = $this->saveTransitions( $roleId, $queue, isset( $post['Transition'] ) ? $post['Transition'] : array() );
+                break;
+            case 'RulesSeed':
+                $r = $this->seed( $queue );
+                break;
+            case 'RulesReset':
+                $r = $this->reset( $queue, !empty( $post['RulesResetConfirm'] ) );
+                break;
+            default:
+                $r = $this->removeStale();
+        }
+        return $r + $next;
+    }
+
+    /**
+     * What the page shows.
+     *
+     * @param string $section
+     * @param int $roleId the chosen role (0: none)
+     * @param string $queue the chosen queue ("*" for every queue, "" for none)
+     */
+    public function pageVars( $section, $roleId, $queue )
+    {
+        $roles = $this->roles();
+        $queues = $this->queues();
+        $roleId = isset( $roles[(int)$roleId] ) ? (int)$roleId : 0;
+        $queue = is_string( $queue ) && isset( $queues[$queue] ) ? $queue : '';
+        $set = $this->settings->statusSet();
+        $statuses = array();
+        foreach ( $set->rows() as $s )
+            $statuses[] = array( 'id' => $s['id'], 'label' => $s['label'] );
+        return array(
+            'section' => in_array( $section, self::SECTIONS, true ) ? $section : 'transitions',
+            'roles' => $roles, 'role' => $roleId, 'queues' => $queues, 'queue' => $queue, 'governed' => $this->governed(),
+            'sources' => array_merge( array( array( 'id' => self::ANY, 'label' => 'Any status' ) ), $statuses ),
+            'targets' => $statuses,
+            'matrix' => $roleId && $queue !== '' ? $this->transitions( $roleId, $queue ) : array(),
+            'queue_has_rows' => $queue !== '' && ticketsystemTransitionRule::countBy( array( 'queue' => $queue ) ) > 0,
+            'stale' => $this->stale(),
+            'may_edit' => $this->mayEdit(),
+        );
+    }
+
+    /** Writes a line to the audit "ticketsystem-rules" (when the site audits). Tests override it. */
+    protected function audit( array $attributes )
+    {
+        if ( class_exists( 'eZAudit' ) )
+            eZAudit::writeAudit( self::AUDIT, $attributes );
+    }
+
+    protected function auditLine( $action, $roleId, $queue, $before, $after )
+    {
+        return array( 'Actor' => $this->access->userId(), 'Action' => $action, 'Section' => 'transitions', 'Role' => $roleId,
+                      'Queue' => $queue, 'Rows before' => (int)$before, 'Rows after' => (int)$after );
+    }
+
+    /** Removes the rows matching $conds and stores $rows in one transaction. */
+    protected function replace( array $conds, array $rows )
+    {
+        $db = eZDB::instance();
+        $db->begin();
+        try
+        {
+            eZPersistentObject::removeObject( ticketsystemTransitionRule::definition(), $conds );
+            $now = time();
+            foreach ( $rows as $row )
+                ticketsystemTransitionRule::make( $row + array( 'modified' => $now, 'modified_by' => $this->access->userId() ) )->store();
+            $db->commit();
+        }
+        catch ( Throwable $e )
+        {
+            $db->rollback();
+            eZDebug::writeError( 'Could not write the transition rules: ' . $e->getMessage(), 'ticketsystem' );
+            return false;
+        }
+        ticketsystemRules::reset();
+        return true;
+    }
+
+    /** @return int[] roles with a policy for ticketsystem/<function>, ticketsystem/* or every module */
+    protected function rolesWith( $function )
+    {
+        $out = array();
+        foreach ( $this->roleObjects() as $id => $role )
+            foreach ( (array)$role->policyList() as $policy )
+            {
+                $module = (string)$policy->attribute( 'module_name' );
+                $fn = (string)$policy->attribute( 'function_name' );
+                if ( $module === '*' || ( $module === 'ticketsystem' && ( $fn === '*' || $fn === $function ) ) )
+                {
+                    $out[] = (int)$id;
+                    break;
+                }
+            }
+        return $out;
+    }
+
+    /** @return eZRole[] by id */
+    protected function roleObjects()
+    {
+        if ( $this->roleObjects === null )
+        {
+            $this->roleObjects = array();
+            foreach ( (array)eZRole::fetchList() as $role )
+                $this->roleObjects[(int)$role->attribute( 'id' )] = $role;
+        }
+        return $this->roleObjects;
+    }
+
+    protected function ok( $message )
+    {
+        return array( 'ok' => true, 'message' => $message, 'errors' => array() );
+    }
+
+    protected function fail( $message, array $errors = array() )
+    {
+        return array( 'ok' => false, 'message' => $message, 'errors' => $errors ? $errors : array( $message ) );
+    }
+}

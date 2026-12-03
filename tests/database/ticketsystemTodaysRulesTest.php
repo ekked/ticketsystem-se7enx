@@ -12,6 +12,9 @@ require_once __DIR__ . '/ticketsystemDatabaseTestCase.php';
 #[\PHPUnit\Framework\Attributes\Group( 'database' )]
 class ticketsystemTodaysRulesTest extends ticketsystemDatabaseTestCase
 {
+    /** The queue of the tickets these tests open. */
+    protected $queue = 'technical';
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -19,17 +22,23 @@ class ticketsystemTodaysRulesTest extends ticketsystemDatabaseTestCase
         $db->query( 'DELETE FROM ticketsystem_transition' );
         $db->query( 'DELETE FROM ticketsystem_field_rule' );
         ticketsystemRules::reset();
+        $this->prepareRules();
     }
 
-    private function service( eZUser $user ): ticketsystemService
+    /** Rows a subclass stores before every test; none here. */
+    protected function prepareRules(): void
+    {
+    }
+
+    protected function service( eZUser $user ): ticketsystemService
     {
         $this->actAs( $user );
         return new ticketsystemService( new ticketsystemAccess( eZUser::fetch( (int)$user->attribute( 'contentobject_id' ) ) ) );
     }
 
-    private function ticket( eZUser $opener, string $status = 'open' ): ticketsystemTicket
+    protected function ticket( eZUser $opener, string $status = 'open' ): ticketsystemTicket
     {
-        $t = $this->openTicket( $opener, array( 'category' => 'technical' ) );
+        $t = $this->openTicket( $opener, array( 'category' => $this->queue ) );
         if ( $status !== (string)$t->attribute( 'status' ) )
         {
             $t->setAttribute( 'status', $status );
