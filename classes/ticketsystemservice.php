@@ -468,6 +468,7 @@ class ticketsystemService
             if ( $refusal !== null )
                 return self::fail( $refusal, array( 'status' => $refusal ) );
         }
+        // A chosen status outside the set's StaffChoices is not set, in any queue: the post gets the StaffReply status.
         $next = $set->afterPost( (string)$t->attribute( 'status' ), $staff, $staff ? (string)$status : '' );
         if ( $next === null )
             return self::fail( 'This ticket is closed. Please open a new ticket and mention its number.' );
@@ -601,7 +602,8 @@ class ticketsystemService
             return null;
         if ( $set->has( $status ) && $table->allows( $queue, $current, $status, $this->rules()->roleIds() ) )
             return null;
-        return sprintf( 'You cannot change the status from %s to %s.', $set->label( $current ), $set->label( $status ) );
+        // The status comes from the request: show a label only for a status the set knows.
+        return sprintf( 'You cannot change the status from %s to %s.', $set->label( $current ), $set->has( $status ) ? $set->label( $status ) : '?' );
     }
 
     /** Whether the person may make this chosen status change now (the check changeStatus() makes). */
@@ -638,6 +640,7 @@ class ticketsystemService
                     $out[] = array( 'id' => $status, 'label' => $set->label( $status ), 'action' => $action );
             return $out;
         }
+        // Unlike the list without a table, this one never offers the current status.
         foreach ( $table->targets( $queue, $current, $this->rules()->roleIds() ) as $status )
         {
             if ( !$isStaff && $status === $set->role( 'Resolved' ) )
