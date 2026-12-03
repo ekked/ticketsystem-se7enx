@@ -115,3 +115,5 @@ GNU General Public License v2.0 or (at your option) any later version; see [LICE
 
 Copyright (C) 2006 - 2007 xrow GbR, Hannover (Germany). Original authors: Konstantin Pogrebnoj, Björn Dieding.
 Copyright (C) 2026 7x (se7enx.com) for the take-over and all new work.
+
+**Official status:** Officially Supported for Exponential 6.
