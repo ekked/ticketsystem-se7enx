@@ -74,9 +74,11 @@ class ticketsystemNotifyMailTest extends ticketsystemDatabaseTestCase
     {
         $customer = $this->customer();
         $follower = $this->staffUser( 'f' );
+        $this->setIni( 'AssignmentSettings', 'ClaimOnReply', 'disabled' );
         $this->prefer( $follower, array( 'scope' => 'involved' ) );
         $t = $this->followedTicket( $customer, $follower );
         $this->reply( $t, $follower );
+        $this->assertNotSame( $this->uid( $follower ), (int)ticketsystemTicket::fetch( (int)$t->attribute( 'id' ) )->attribute( 'assignee_id' ) );
         ticketsystemMailer::$capture = array();
         $this->reply( $t, $this->admin() );
         $this->assertSame( 1, $this->mailsTo( $follower ) );
@@ -155,10 +157,20 @@ class ticketsystemNotifyMailTest extends ticketsystemDatabaseTestCase
     {
         $opener = $this->customer( 'o' );
         $colleague = $this->customer( 'k' );
-        $this->prefer( $colleague, array( 'scope' => 'none' ) );
         $this->actAs( $opener );
         $t = $this->openTicket( $opener );
+        // the ticket belongs to an account the colleague holds, so the colleague may read it
+        $t->setAttribute( 'account_key', ticketsystemAccount::userKey( $this->uid( $colleague ) ) );
+        $t->store();
+        $t = ticketsystemTicket::fetch( (int)$t->attribute( 'id' ) );
+        $this->assertTrue( ( new ticketsystemAccess( $colleague ) )->canRead( $t ), 'the colleague can read the ticket' );
         ticketsystemService::subscribe( (int)$t->attribute( 'node_id' ), $this->uid( $colleague ) );
+
+        ticketsystemMailer::$capture = array();
+        $this->reply( $t, $this->admin() );
+        $this->assertSame( 1, $this->mailsTo( $colleague ), 'control: the default preference gets the mail' );
+
+        $this->prefer( $colleague, array( 'scope' => 'none' ) );
         ticketsystemMailer::$capture = array();
         $this->reply( $t, $this->admin() );
         $this->assertSame( 0, $this->mailsTo( $colleague ) );

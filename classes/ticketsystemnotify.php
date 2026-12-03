@@ -163,6 +163,7 @@ class ticketsystemNotify
         catch ( \Throwable $e )
         {
             // a concurrent run stored the same item first
+            eZLog::write( sprintf( 'digest item of ticket %s (%s) not stored: %s', (string)$t->attribute( 'number' ), (string)$kind, get_class( $e ) ), 'ticketsystem.log' );
             return false;
         }
         return true;
