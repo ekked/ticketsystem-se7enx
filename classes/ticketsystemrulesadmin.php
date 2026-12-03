@@ -18,7 +18,8 @@ class ticketsystemRulesAdmin
     const AUDIT = 'ticketsystem-rules';
     const EXPIRED = 'The form had expired. Nothing was saved; please send it again.';
     const REFUSED = 'You cannot change the help desk rules.';
-    const WRITE_ERROR = 'The rules could not be saved; nothing was changed.';
+    const WRITE_ERROR = 'The rules could not be written; nothing was changed.';
+    const UNREADABLE = 'The roles or the field definitions could not be read; nothing was changed.';
 
     /** @var ticketsystemAccess */
     protected $access;
@@ -26,6 +27,10 @@ class ticketsystemRulesAdmin
     protected $settings;
     /** @var eZRole[]|null by id */
     protected $roleObjects;
+    /** @var bool whether the roles were read as a list */
+    protected $rolesRead = true;
+    /** @var ticketsystemField[]|false|null every definition, retired ones included; false when they could not be read */
+    protected $definitions;
 
     public function __construct( ticketsystemAccess $access, ?ticketsystemSettings $settings = null )
     {
@@ -195,6 +200,8 @@ class ticketsystemRulesAdmin
     {
         if ( !$this->mayEdit() )
             return $this->fail( self::REFUSED );
+        if ( !$this->readable() )
+            return $this->fail( self::UNREADABLE );
         $roleId = (int)$roleId;
         $queue = is_string( $queue ) ? $queue : '';
         $errors = array();
@@ -247,28 +254,71 @@ class ticketsystemRulesAdmin
                 if ( isset( $wanted[$field][(string)$status] ) )
                     $rows[] = array( 'role_id' => $roleId, 'queue' => $queue, 'status' => (string)$status, 'field_key' => $field,
                                      'field_mode' => $wanted[$field][(string)$status] );
+        // rows of a retired field stay: the field may be brought back
+        $retired = array_diff_key( $this->fieldLabels( $queue, true ), $known );
         $conds = array( 'role_id' => $roleId, 'queue' => $queue );
-        $before = ticketsystemFieldRule::countBy( $conds );
-        if ( !$this->replace( $conds, $rows, 'ticketsystemFieldRule' ) )
+        $before = 0;
+        $drop = array();
+        foreach ( ticketsystemFieldRule::fetchBy( $conds ) as $old )
+        {
+            $before++;
+            if ( !isset( $retired[(string)$old->attribute( 'field_key' )] ) )
+                $drop[] = (int)$old->attribute( 'id' );
+        }
+        $removals = $drop ? array( array( 'ticketsystemFieldRule', array( 'id' => array( $drop ) ) ) ) : array();
+        $inserts = array();
+        foreach ( $rows as $row )
+            $inserts[] = array( 'ticketsystemFieldRule', $row );
+        if ( !$this->write( $removals, $inserts ) )
             return $this->fail( self::WRITE_ERROR );
-        $this->audit( $this->auditLine( 'save', $roleId, $queue, $before, count( $rows ), 'fields' ) );
+        $this->audit( $this->auditLine( 'save', $roleId, $queue, $before, count( $rows ) + $before - count( $drop ), 'fields' ) );
         return $this->ok( 'The changes were saved.' );
     }
 
     /** @return array field key => label for a queue: the built-in fields, then the custom fields that apply to it */
-    protected function fieldLabels( $queue )
+    protected function fieldLabels( $queue, $withRetired = false )
     {
         $out = array( 'priority' => 'Priority', 'queue' => 'Queue', 'assignee' => 'Assignee' );
-        $list = $queue === self::ANY ? ticketsystemField::all() : ticketsystemField::forQueue( $queue );
-        foreach ( $list as $field )
-            $out[$field->filterName()] = (string)$field->attribute( 'name' );
+        foreach ( (array)$this->definitions() as $field )
+        {
+            if ( !$withRetired && (int)$field->attribute( 'retired' ) )
+                continue;
+            if ( $queue === self::ANY || ticketsystemFieldType::appliesTo( (string)$field->attribute( 'categories' ), (string)$queue ) )
+                $out[$field->filterName()] = (string)$field->attribute( 'name' );
+        }
         return $out;
     }
 
-    /** Whether a field key is a built-in field or a custom field that applies to the queue. */
-    protected function fieldKnown( $queue, $key )
+    /** @return ticketsystemField[]|false every definition by position, retired ones included; false when not readable */
+    protected function definitions()
     {
-        return isset( $this->fieldLabels( $queue )[(string)$key] );
+        if ( $this->definitions === null )
+        {
+            $def = ticketsystemField::definition();
+            try
+            {
+                $rows = eZPersistentObject::fetchObjectList( $def, null, array(), $def['sort'], null );
+            }
+            catch ( Throwable $e )
+            {
+                $rows = false;
+            }
+            $this->definitions = is_array( $rows ) ? $rows : false;
+        }
+        return $this->definitions;
+    }
+
+    /** Whether the roles and the field definitions were read as lists; without them stale rows cannot be told from live ones. */
+    protected function readable()
+    {
+        $this->roleObjects();
+        return $this->rolesRead && $this->definitions() !== false;
+    }
+
+    /** @return eZRole[]|mixed the roles of the installation; tests override it */
+    protected function fetchRoles()
+    {
+        return eZRole::fetchList();
     }
 
     /** Fills an empty queue's table with rows that reproduce today's rules. */
@@ -317,8 +367,11 @@ class ticketsystemRulesAdmin
     public function stale()
     {
         $set = $this->settings->statusSet();
+        if ( !$this->readable() )
+            return array();
         $roles = $this->roles();
         $queues = $this->queues();
+        $knownByQueue = array();
         $out = array();
         foreach ( ticketsystemTransitionRule::fetchBy( array() ) as $row )
         {
@@ -343,8 +396,13 @@ class ticketsystemRulesAdmin
                 $reasons[] = 'the role was removed';
             if ( !isset( $queues[$r['queue']] ) )
                 $reasons[] = 'the queue does not exist';
-            else if ( !$this->fieldKnown( $r['queue'], $r['field_key'] ) )
-                $reasons[] = 'the field does not exist for the queue';
+            else
+            {
+                if ( !isset( $knownByQueue[$r['queue']] ) )
+                    $knownByQueue[$r['queue']] = $this->fieldLabels( $r['queue'], true );
+                if ( !isset( $knownByQueue[$r['queue']][$r['field_key']] ) )
+                    $reasons[] = 'the field does not exist for the queue';
+            }
             if ( $r['status'] !== self::ANY && !$set->has( $r['status'] ) )
                 $reasons[] = 'a status is not in the status set';
             if ( !in_array( $r['field_mode'], ticketsystemFieldRights::MODES, true ) )
@@ -357,24 +415,28 @@ class ticketsystemRulesAdmin
         return $out;
     }
 
-    /** Removes the rows stale() lists. */
+    /** Removes the rows stale() lists, those of the transition table and of the field rights in one transaction. */
     public function removeStale()
     {
         if ( !$this->mayEdit() )
             return $this->fail( self::REFUSED );
+        if ( !$this->readable() )
+            return $this->fail( self::UNREADABLE );
         $stale = $this->stale();
         if ( !$stale )
             return $this->ok( 'There were no stale rules.' );
-        foreach ( array( 'transition' => 'ticketsystemTransitionRule', 'field' => 'ticketsystemFieldRule' ) as $kind => $class )
-        {
-            $ids = array();
-            foreach ( $stale as $row )
-                if ( $row['kind'] === $kind )
-                    $ids[] = $row['id'];
-            if ( $ids && !$this->replace( array( 'id' => array( $ids ) ), array(), $class ) )
-                return $this->fail( self::WRITE_ERROR );
-        }
-        $this->audit( $this->auditLine( 'remove-stale', '', '', count( $stale ), count( $this->stale() ) ) );
+        $ids = array( 'transition' => array(), 'field' => array() );
+        foreach ( $stale as $row )
+            $ids[$row['kind']][] = $row['id'];
+        $removals = array();
+        if ( $ids['transition'] )
+            $removals[] = array( 'ticketsystemTransitionRule', array( 'id' => array( $ids['transition'] ) ) );
+        if ( $ids['field'] )
+            $removals[] = array( 'ticketsystemFieldRule', array( 'id' => array( $ids['field'] ) ) );
+        if ( !$this->write( $removals, array() ) )
+            return $this->fail( self::WRITE_ERROR );
+        $section = $ids['transition'] && $ids['field'] ? 'transitions+fields' : ( $ids['field'] ? 'fields' : 'transitions' );
+        $this->audit( $this->auditLine( 'remove-stale', '', '', count( $stale ), count( $this->stale() ), $section ) );
         return $this->ok( 'The stale rules were removed.' );
     }
 
@@ -471,20 +533,41 @@ class ticketsystemRulesAdmin
     /** Removes the rows matching $conds and stores $rows in one transaction. */
     protected function replace( array $conds, array $rows, $class = 'ticketsystemTransitionRule' )
     {
+        $inserts = array();
+        foreach ( $rows as $row )
+            $inserts[] = array( $class, $row );
+        return $this->write( array( array( $class, $conds ) ), $inserts );
+    }
+
+    /**
+     * Removes and stores rows in one transaction: nothing changes when a step fails.
+     *
+     * @param array[] $removals class name and conditions
+     * @param array[] $inserts class name and row values
+     */
+    protected function write( array $removals, array $inserts )
+    {
         $db = eZDB::instance();
         $db->begin();
         try
         {
-            eZPersistentObject::removeObject( $class::definition(), $conds );
+            foreach ( $removals as $removal )
+            {
+                $class = $removal[0];
+                eZPersistentObject::removeObject( $class::definition(), $removal[1] );
+            }
             $now = time();
-            foreach ( $rows as $row )
-                $class::make( $row + array( 'modified' => $now, 'modified_by' => $this->access->userId() ) )->store();
+            foreach ( $inserts as $insert )
+            {
+                $class = $insert[0];
+                $class::make( $insert[1] + array( 'modified' => $now, 'modified_by' => $this->access->userId() ) )->store();
+            }
             $db->commit();
         }
         catch ( Throwable $e )
         {
             $db->rollback();
-            eZDebug::writeError( 'Could not write the transition rules: ' . $e->getMessage(), 'ticketsystem' );
+            eZDebug::writeError( 'Could not write the rules: ' . $e->getMessage(), 'ticketsystem' );
             return false;
         }
         ticketsystemRules::reset();
@@ -515,7 +598,9 @@ class ticketsystemRulesAdmin
         if ( $this->roleObjects === null )
         {
             $this->roleObjects = array();
-            foreach ( (array)eZRole::fetchList() as $role )
+            $list = $this->fetchRoles();
+            $this->rolesRead = is_array( $list );
+            foreach ( (array)$list as $role )
                 $this->roleObjects[(int)$role->attribute( 'id' )] = $role;
         }
         return $this->roleObjects;

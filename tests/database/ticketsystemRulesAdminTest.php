@@ -13,6 +13,26 @@ require_once __DIR__ . '/ticketsystemRulesTestTrait.php';
 class ticketsystemRecordingRulesAdmin extends ticketsystemRulesAdmin
 {
     public $audits = array();
+    public $writes = 0;
+    public $failWrites = false;
+    public $breakDefinitions = false;
+    public $breakRoles = false;
+
+    protected function write( array $removals, array $inserts )
+    {
+        $this->writes++;
+        return $this->failWrites ? false : parent::write( $removals, $inserts );
+    }
+
+    protected function definitions()
+    {
+        return $this->breakDefinitions ? false : parent::definitions();
+    }
+
+    protected function fetchRoles()
+    {
+        return $this->breakRoles ? null : parent::fetchRoles();
+    }
 
     protected function audit( array $attributes )
     {
@@ -440,6 +460,7 @@ class ticketsystemRulesAdminTest extends ticketsystemDatabaseTestCase
         $this->assertSame( array( $this->roleId( $a ) . '|billing|*|closed' ), $this->rows() );
         // every queue is a queue of its own and offers every custom field
         $this->makeField( array( 'identifier' => 'scoped', 'categories' => '|billing|' ) );
+        $admin = $this->adminFor( $this->admin() );
         $this->assertArrayHasKey( 'cf_scoped', $admin->fields( '*' )['fields'] );
         $this->assertTrue( $admin->saveFields( $this->roleId( $a ), '*', array( 'cf_scoped' => array( 'open' => 'readonly' ) ) )['ok'] );
     }
@@ -500,9 +521,91 @@ class ticketsystemRulesAdminTest extends ticketsystemDatabaseTestCase
         $r = $admin->handle( array( 'RulesRemoveStale' => '1' ), true );
         $this->assertTrue( $r['ok'], $r['message'] );
         $this->assertSame( array( $id . '|billing|*|cf_kept|readonly', $id . '|billing|open|priority|readonly' ), $this->fieldRows() );
+        $this->assertSame( 1, $admin->writes );
         $this->assertSame( array( $id . '|billing|*|closed' ), $this->rows() );
         $this->assertSame( array(), $admin->stale() );
         $this->assertSame( 'remove-stale', $admin->audits[0]['Action'] );
         $this->assertSame( 4, $admin->audits[0]['Rows before'] );
+    }
+
+    public function testRetiredFieldRulesSurvive()
+    {
+        $field = $this->makeField( array( 'identifier' => 'old', 'categories' => '|billing|' ) );
+        $role = $this->makeRole( 'rt' );
+        $id = $this->roleId( $role );
+        $this->fieldRuleRow( $role, 'billing', '*', 'cf_old', 'hidden' );
+        $this->fieldRuleRow( $role, 'billing', '*', 'priority', 'hidden' );
+        eZDB::instance()->query( 'UPDATE ticketsystem_field SET retired = 1 WHERE id = ' . (int)$field->attribute( 'id' ) );
+        ticketsystemField::forget();
+
+        $admin = $this->adminFor( $this->admin() );
+        $this->assertSame( array(), $admin->stale() );
+        $this->assertArrayNotHasKey( 'cf_old', $admin->fields( 'billing', $id )['fields'] );
+        $r = $admin->saveFields( $id, 'billing', array( 'priority' => array( '*' => 'readonly' ) ) );
+        $this->assertTrue( $r['ok'], $r['message'] );
+        $this->assertSame( array( $id . '|billing|*|cf_old|hidden', $id . '|billing|*|priority|readonly' ), $this->fieldRows() );
+        $this->assertSame( array( 'cf_old' ), array_keys( array_diff_key( array( 'cf_old' => 1 ), $admin->fields( 'billing', $id )['fields'] ) ) );
+        $this->assertTrue( $admin->removeStale()['ok'] );
+        $this->assertCount( 2, $this->fieldRows() );
+        $this->assertCount( 1, $admin->audits );
+        $this->assertSame( 2, $admin->audits[0]['Rows before'] );
+        $this->assertSame( 2, $admin->audits[0]['Rows after'] );
+
+        // brought back, the rule applies again
+        eZDB::instance()->query( 'UPDATE ticketsystem_field SET retired = 0 WHERE id = ' . (int)$field->attribute( 'id' ) );
+        ticketsystemField::forget();
+        $admin = $this->adminFor( $this->admin() );
+        $this->assertSame( array( 'mode' => 'hidden', 'required' => false ),
+            ( new ticketsystemFieldRights( array_map( function ( $r ) { return $r->values(); }, ticketsystemFieldRule::fetchBy( array() ) ) ) )->rule( 'billing', 'open', 'cf_old', array( $id ) ) );
+        $this->assertArrayHasKey( 'cf_old', $admin->fields( 'billing', $id )['fields'] );
+    }
+
+    public function testRemoveStaleIsOneTransactionAndReportsWhatWasRemoved()
+    {
+        $role = $this->makeRole( 'tx' );
+        $this->transitionRow( $role, 'billing', '*', 'gone_status' );
+        $this->fieldRuleRow( $role, 'billing', 'gone_status', 'priority', 'hidden' );
+        $admin = $this->adminFor( $this->admin() );
+        $admin->failWrites = true;
+        $r = $admin->removeStale();
+        $this->assertFalse( $r['ok'] );
+        $this->assertSame( ticketsystemRulesAdmin::WRITE_ERROR, $r['message'] );
+        $this->assertSame( 1, $admin->writes );
+        $this->assertCount( 1, $this->rows() );
+        $this->assertCount( 1, $this->fieldRows() );
+        $this->assertSame( array(), $admin->audits );
+        $admin->failWrites = false;
+        $this->assertTrue( $admin->removeStale()['ok'] );
+        $this->assertSame( 2, $admin->writes );
+        $this->assertSame( 'transitions+fields', $admin->audits[0]['Section'] );
+
+        $this->fieldRuleRow( $role, 'billing', 'gone_status', 'priority', 'hidden' );
+        $this->assertTrue( $admin->removeStale()['ok'] );
+        $this->assertSame( 'fields', $admin->audits[1]['Section'] );
+        $this->transitionRow( $role, 'billing', '*', 'gone_status' );
+        $this->assertTrue( $admin->removeStale()['ok'] );
+        $this->assertSame( 'transitions', $admin->audits[2]['Section'] );
+    }
+
+    public function testUnreadableDefinitionsOrRolesFailClosed()
+    {
+        $role = $this->makeRole( 'fc' );
+        $id = $this->roleId( $role );
+        $this->fieldRuleRow( $role, 'billing', '*', 'cf_whatever', 'hidden' );
+        $this->fieldRuleRow( $role, 'billing', 'gone_status', 'priority', 'hidden' );
+        foreach ( array( 'breakDefinitions', 'breakRoles' ) as $break )
+        {
+            $admin = $this->adminFor( $this->admin() );
+            $admin->$break = true;
+            $this->assertSame( array(), $admin->stale(), $break );
+            foreach ( array( $admin->saveFields( $id, 'billing', array( 'priority' => array( '*' => 'readonly' ) ) ), $admin->removeStale() ) as $r )
+            {
+                $this->assertFalse( $r['ok'], $break );
+                $this->assertSame( ticketsystemRulesAdmin::UNREADABLE, $r['message'], $break );
+            }
+            $this->assertCount( 2, $this->fieldRows(), $break );
+            $this->assertSame( array(), $admin->audits, $break );
+            $this->assertSame( 0, $admin->writes, $break );
+        }
     }
 }
