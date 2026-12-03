@@ -178,5 +178,5 @@ role administration ([permissions.md](permissions.md)).
 - Moving a ticket to another queue is not checked against the target queue's transition table or required fields. Where
   that matters, make the `queue` field read-only for the roles concerned.
 - Merging closes the source ticket as an automatic status change, outside the table.
-- When the rules cannot be read, a mail that would open a ticket is held back (the mail is kept and can be replayed).
+- When the rules cannot be read, a mail that would open a ticket is held back (with `RefusedAction=quarantine` the mail is kept and can be replayed; with `bounce` it is returned).
 - The audit of the rules page records row counts, not which pairs were granted or removed.
