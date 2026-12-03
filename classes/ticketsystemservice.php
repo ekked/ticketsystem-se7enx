@@ -680,6 +680,15 @@ class ticketsystemService
             else
                 $out[$field] = $right['required'] ? 'required' : $right['mode'];
         }
+        foreach ( ticketsystemField::forQueue( (string)$t->attribute( 'category' ), $this->access->isStaff() ) as $def )
+        {
+            $key = 'cf_' . $def->attribute( 'identifier' );
+            $right = $this->rules()->fieldRight( $t, $key );
+            if ( $right === null )
+                $out[$key] = 'readonly';
+            else
+                $out[$key] = $right['required'] ? 'required' : $right['mode'];
+        }
         return $out;
     }
 

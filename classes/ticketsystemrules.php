@@ -73,10 +73,10 @@ class ticketsystemRules
     const FIELD_NAMES = array( 'priority' => 'Priority', 'queue' => 'Queue', 'assignee' => 'Assignee' );
 
     /**
-     * What the person may do with a built-in field of the ticket: the base right (everyone who reads the ticket sees
-     * it, staff change it) narrowed by the rules of the ticket's queue.
+     * What the person may do with a field of the ticket: the base right (everyone who reads the ticket sees a built-in
+     * field, staff change it; a custom field follows its own definition) narrowed by the rules of the ticket's queue.
      *
-     * @param string $field priority, queue or assignee
+     * @param string $field priority, queue, assignee or cf_<identifier>
      * @param string|null $status the status to ask for; null = the ticket's
      * @return array|null array( 'mode' => editable|readonly|hidden, 'required' => bool ); null when the rules could not be read
      */
@@ -84,13 +84,36 @@ class ticketsystemRules
     {
         if ( !$this->access->canRead( $t ) )
             return array( 'mode' => 'hidden', 'required' => false );
+        $baseVisible = true;
+        $baseEditable = $this->access->isStaff();
+        if ( strncmp( (string)$field, 'cf_', 3 ) === 0 )
+        {
+            $def = $this->definition( substr( (string)$field, 3 ) );
+            if ( $def === null )
+                return array( 'mode' => 'hidden', 'required' => false );
+            $baseVisible = !(int)$def->attribute( 'staff_only' ) || $this->access->isStaff();
+            $baseEditable = !(int)$def->attribute( 'retired' )
+                && ticketsystemFieldValue::baseMayChange( $this->access, $this->settings ?: ticketsystemSettings::instance(), $t, $def );
+            // a retired field is not governed
+            if ( (int)$def->attribute( 'retired' ) )
+                return ticketsystemFieldRights::apply( null, $baseVisible, false );
+        }
         $queue = (string)$t->attribute( 'category' );
         $rights = $this->fields( $queue );
         if ( $rights === null )
             return null;
         $status = $status === null ? (string)$t->attribute( 'status' ) : (string)$status;
         $rule = $rights->rule( $queue, $status, (string)$field, $this->roleIds() );
-        return ticketsystemFieldRights::apply( $rule, true, $this->access->isStaff() );
+        return ticketsystemFieldRights::apply( $rule, $baseVisible, $baseEditable );
+    }
+
+    /** @return ticketsystemField|null the definition with this identifier, retired or not */
+    protected function definition( $identifier )
+    {
+        foreach ( ticketsystemField::all( true ) as $f )
+            if ( (string)$f->attribute( 'identifier' ) === (string)$identifier )
+                return $f;
+        return null;
     }
 
     /**
@@ -130,6 +153,23 @@ class ticketsystemRules
                 return null;
             if ( $right['required'] && ticketsystemFieldRights::isEmpty( $value ) )
                 $out[$field] = sprintf( '%s is required in the status %s.', self::FIELD_NAMES[$field], $set->label( $toStatus ) );
+        }
+        $stored = null;
+        foreach ( ticketsystemField::forQueue( (string)$t->attribute( 'category' ), $this->access->isStaff() ) as $def )
+        {
+            $key = 'cf_' . $def->attribute( 'identifier' );
+            $right = $this->fieldRight( $t, $key, $toStatus );
+            if ( $right === null )
+                return null;
+            if ( !$right['required'] )
+                continue;
+            if ( $stored === null )
+                $stored = ticketsystemFieldValue::forTicket( $t->attribute( 'id' ) );
+            $row = isset( $stored[(int)$def->attribute( 'id' )] ) ? $stored[(int)$def->attribute( 'id' )] : null;
+            $blank = !$row || (string)$row->attribute( 'value_text' ) === ''
+                || ( $def->attribute( 'field_type' ) === 'checkbox' && (int)$row->attribute( 'value_int' ) === 0 );
+            if ( $blank )
+                $out[$key] = sprintf( '%s is required in the status %s.', $def->attribute( 'name' ), $set->label( $toStatus ) );
         }
         return $out;
     }
