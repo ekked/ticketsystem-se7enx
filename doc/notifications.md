@@ -36,6 +36,22 @@ posts (author, time, text cut at `DigestMaxChars` with a note) and assignments (
 It is not part of a conversation: it carries no ticket reference, so answering it adds no post to any ticket (the mail
 says so), and it links to the notification page. It goes to the user only, never to a CC address.
 
+When a digest is due: an hourly digest takes what was queued before the start of the current hour; a daily digest
+takes what was queued before the last `DigestHour` (default 7) in `DigestTimezone` (default: the time zone of the
+site). Nothing is sent for an empty queue.
+
+The digest is sent by the cronjob part `ticketsystem`, which the package already schedules (the same run that checks
+the SLA): a server needs only the package update, no change to the crontab. Run that part on one host only; a lock
+file in the cache directory keeps two runs on the same host apart, but not two hosts. Delivery is at least once: if
+a run dies between sending and marking the items, the next run sends them again. Nobody can answer a digest by
+e-mail.
+
+To see what would go out without sending anything or changing any queue:
+
+    php extension/ticketsystem/bin/php/digest.php -s <siteaccess> --dry-run
+
+It prints the number of items due per user id, never an address.
+
 ## CC addresses
 
 To be described with the CC unsubscribe.

@@ -173,6 +173,52 @@ class ticketsystemDigestTest extends ticketsystemDatabaseTestCase
         $this->assertSame( array( 'dropped' ), $this->rows( $b )['results'] );
     }
 
+    /** Runs the cron script and returns what it printed. */
+    private function cronOutput(): array
+    {
+        $cli = new class {
+            public $lines = array();
+            public function output( $text ) { $this->lines[] = $text; }
+        };
+        $isQuiet = false;
+        include __DIR__ . '/../../cronjobs/ticketsystem_digest.php';
+        return $cli->lines;
+    }
+
+    public function testCronScriptReportsLockedRun()
+    {
+        list( $follower ) = $this->hourlyWithTwoItems();
+        $h = fopen( eZSys::cacheDirectory() . '/ticketsystem-digest.lock', 'c' );
+        $this->assertTrue( flock( $h, LOCK_EX | LOCK_NB ) );
+        try
+        {
+            $lines = $this->cronOutput();
+        }
+        finally
+        {
+            flock( $h, LOCK_UN );
+            fclose( $h );
+        }
+        $this->assertSame( array( 'ticketsystem: digest skipped, another run is busy' ), $lines );
+        $this->assertSame( 0, $this->mailsTo( $follower ) );
+    }
+
+    public function testCronScriptReportsCounts()
+    {
+        // rows left by earlier tests would change the global counts
+        foreach ( ticketsystemDigest::fetchBy( array() ) as $old )
+            $old->remove();
+        list( $follower ) = $this->hourlyWithTwoItems();
+        foreach ( $this->rows( $follower )['rows'] as $row )
+        {
+            $row->setAttribute( 'created', time() - 7200 );
+            $row->store();
+        }
+        $lines = $this->cronOutput();
+        $this->assertSame( array( 'ticketsystem: digest sent 1 mail(s) with 2 item(s) to 1 user(s); 0 dropped, 0 failed' ), $lines );
+        $this->assertSame( 1, $this->mailsTo( $follower ) );
+    }
+
     public function testLockedRunDoesNothing()
     {
         list( $follower ) = $this->hourlyWithTwoItems();
