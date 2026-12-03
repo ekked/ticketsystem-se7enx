@@ -34,6 +34,8 @@ Custom fields. Run `bin/php/install.php` after updating: it adds the tables `tic
   `ticketsystem/unsubscribe/<token>` removes the address from that ticket and keeps it from being added again
   ([doc/watchers.md](doc/watchers.md)).
 - Added: A database test base on throwaway databases.
+- Added: Tables `ticketsystem_transition` and `ticketsystem_field_rule` for status changes and field rights per role and
+  queue (run `bin/php/install.php`; empty tables keep today's behaviour).
 - Changed: The administration templates moved from `design/admin` to `design/admin4`; the classic design `admin` is no
   longer served, and the classic left menu is removed. Use admin4 or admin4l.
 - Changed: Every control of the administration is a `<button>`.
