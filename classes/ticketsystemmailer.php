@@ -57,6 +57,28 @@ class ticketsystemMailer
         return $b !== '' ? $b : (string)eZINI::instance()->variable( 'SiteSettings', 'SiteName' );
     }
 
+    /** The page where a user chooses which ticket mails to get. */
+    public function preferencesUrl()
+    {
+        return $this->siteUrl() . '/ticketsystem/notifications';
+    }
+
+    /**
+     * Adds the "choose which mails you get" line to the text and the footer of a mail's content.
+     *
+     * @param array $c a content array (text, footer)
+     * @param string $url the preferences page; empty leaves the content as it is
+     */
+    public static function withPreferences( array $c, $url )
+    {
+        if ( (string)$url === '' )
+            return $c;
+        $line = 'Choose which mails you get: ' . $url;
+        $c['text'] = rtrim( (string)$c['text'], "\n" ) . "\n\n" . $line . "\n";
+        $c['footer'] = rtrim( (string)$c['footer'] ) . ' ' . $line;
+        return $c;
+    }
+
     public function ticketUrl( ticketsystemTicket $t )
     {
         return $this->siteUrl() . '/ticketsystem/view/' . rawurlencode( (string)$t->attribute( 'number' ) );
@@ -85,7 +107,8 @@ class ticketsystemMailer
      *
      * @param array $d number, subject, status, category, priority, author, author_is_staff, is_opening, own_copy,
      *                 paragraphs (string[]), url, brand, created, fields (optional label/value rows of the custom
-     *                 fields, listed after the priority)
+     *                 fields, listed after the priority), prefs_url (optional, the preferences page; added to the text and
+     *                 the footer, never to a CC copy)
      */
     public static function content( array $d )
     {
@@ -147,9 +170,10 @@ class ticketsystemMailer
             }
             $paragraphs[] = $parts;
         }
-        return array( 'subject' => $subject, 'text' => $text, 'title' => $subject, 'intro' => $intro, 'notice' => $notice,
-                      'body' => $paragraphs, 'rows' => $rows, 'fields' => $fields, 'url' => (string)$d['url'], 'footer' => $footer
-                                . ( $reference !== '' ? ' Ticket reference: ' . $reference : '' ), 'rate_url' => $rate );
+        $content = array( 'subject' => $subject, 'text' => $text, 'title' => $subject, 'intro' => $intro, 'notice' => $notice,
+                          'body' => $paragraphs, 'rows' => $rows, 'fields' => $fields, 'url' => (string)$d['url'], 'footer' => $footer
+                                    . ( $reference !== '' ? ' Ticket reference: ' . $reference : '' ), 'rate_url' => $rate );
+        return $cc || empty( $d['prefs_url'] ) ? $content : self::withPreferences( $content, (string)$d['prefs_url'] );
     }
 
     /** The HTML part: design:mail/layout.tpl when the kernel has it, else a plain page. */
@@ -271,7 +295,7 @@ class ticketsystemMailer
                 $rate = $base['url'] . '#ts-rate';
             $fields = $this->isStaffReader( $t, (int)$r['user_id'] ) ? $staffFields : $customerFields;
             $c = self::content( $base + array( 'own_copy' => (int)$r['user_id'] === (int)$posterId, 'reference' => $reference, 'rate_url' => $rate,
-                                               'fields' => $fields ) );
+                                               'fields' => $fields, 'prefs_url' => $r['user_id'] > 0 ? $this->preferencesUrl() : '' ) );
             $html = $this->html( $c );
             // reply by e-mail (doc/mail-in.md): the reader's mail carries the signed reference in its Message-ID too, which
             // every mail program names in In-Reply-To when the reader answers
@@ -506,11 +530,15 @@ class ticketsystemMailer
     {
         $sent = 0;
         $to = array();
+        $ofUsers = array();
         foreach ( array_unique( array_map( 'intval', $userIds ) ) as $id )
         {
             $u = eZUser::fetch( $id );
             if ( $u instanceof eZUser && $u->isEnabled() && ( new ticketsystemAccess( $u ) )->canRead( $t ) )
+            {
                 $to[] = (string)$u->attribute( 'email' );
+                $ofUsers[strtolower( trim( (string)$u->attribute( 'email' ) ) )] = true;
+            }
         }
         foreach ( $addresses as $a )
             if ( eZMail::validate( (string)$a ) )
@@ -522,8 +550,11 @@ class ticketsystemMailer
                     'footer' => 'You get this mail as support staff of this ticket.', 'rate_url' => '' );
         $host = parse_url( $this->siteUrl(), PHP_URL_HOST ) ?: 'ticketsystem.invalid';
         $id = '<ticketsystem.' . strtolower( (string)$t->attribute( 'number' ) ) . '.notice.' . bin2hex( random_bytes( 4 ) ) . '@' . $host . '>';
+        $base = $c;
         foreach ( array_unique( array_map( 'strtolower', $to ) ) as $address )
         {
+            // only a user can change the preferences; a configured address gets no link
+            $c = isset( $ofUsers[trim( $address )] ) ? self::withPreferences( $base, $this->preferencesUrl() ) : $base;
             $html = $this->html( $c );
             if ( $this->captured( $address ) )
             {

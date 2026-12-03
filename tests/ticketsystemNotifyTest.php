@@ -109,4 +109,34 @@ class ticketsystemNotifyTest extends TestCase
                 foreach ( array( 0, 1, 2 ) as $level )
                     $this->assertNotSame( 'digest', ticketsystemNotify::decideStaff( $this->pref( 'all', $d, 'enabled', $sla ), 'sla', $level ) );
     }
+
+    protected function mailData( array $over = array() )
+    {
+        return $over + array( 'number' => '7X-2026-00042', 'subject' => 'Printer', 'status' => 'Open', 'category' => '', 'priority' => '',
+                              'author' => 'Ann', 'author_is_staff' => false, 'is_opening' => false, 'own_copy' => false,
+                              'paragraphs' => array( 'Hello' ), 'url' => 'https://example.com/ticketsystem/view/7X-2026-00042', 'brand' => 'Support' );
+    }
+
+    public function testPostMailFooterLinksToPreferences()
+    {
+        $line = 'Choose which mails you get: https://example.com/ticketsystem/notifications';
+        $c = ticketsystemMailer::content( $this->mailData( array( 'prefs_url' => 'https://example.com/ticketsystem/notifications' ) ) );
+        $this->assertStringContainsString( $line, $c['text'] );
+        $this->assertStringContainsString( $line, $c['footer'] );
+    }
+
+    public function testCcCopyHasNoPreferencesLink()
+    {
+        $c = ticketsystemMailer::content( $this->mailData( array( 'cc' => true, 'prefs_url' => 'https://example.com/ticketsystem/notifications' ) ) );
+        $this->assertStringNotContainsString( 'Choose which mails', $c['text'] );
+        $this->assertStringNotContainsString( 'Choose which mails', $c['footer'] );
+    }
+
+    public function testNoLinkWithoutPrefsUrl()
+    {
+        $c = ticketsystemMailer::content( $this->mailData() );
+        $this->assertStringNotContainsString( 'Choose which mails', $c['text'] );
+        $this->assertStringNotContainsString( 'Choose which mails', $c['footer'] );
+        $this->assertSame( $c, ticketsystemMailer::withPreferences( $c, '' ) );
+    }
 }
