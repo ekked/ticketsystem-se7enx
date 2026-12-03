@@ -20,6 +20,9 @@ class ticketsystemQuery
     /** @var array user id => levels */
     protected static $levels = array();
 
+    /** How many pages of $max + 1 rows matchIds() reads at most without candidates. */
+    const MATCH_SCAN_PAGES = 10;
+
     /** Page sizes offered when [SavedQuerySettings] PageSizes[] is not set. */
     const DEFAULT_PAGE_SIZES = array( 10, 25, 50, 100 );
 
@@ -260,15 +263,24 @@ class ticketsystemQuery
         return $this->whereFor( $n['definition'], (int)$now, $withStatus );
     }
 
-    /** status => number of tickets of a view, every status. */
+    /**
+     * status => number of tickets of a view, every status. Words are matched per status, among the same candidates
+     * a run of the view filtered by that status uses, so a count and that run's total agree.
+     */
     public function statusCounts( array $definition, $now )
     {
-        $where = $this->where( $definition, $now, false );
-        if ( $where === null )
-            return array();
+        $def = self::normalize( $definition, $this->specFor() )['definition'];
         $out = array();
+        $incomplete = false;
         foreach ( array_keys( $this->settings->statusSet()->statuses ) as $s )
-            $out[$s] = ticketsystemTicket::countWhere( $where . ' AND status = ' . call_user_func( ticketsystemDesk::quoter(), $s ) );
+        {
+            $where = $this->whereFor( $def, (int)$now, false, (string)$s );
+            if ( $where === null )
+                return array();
+            $incomplete = $incomplete || $this->incomplete;
+            $out[$s] = ticketsystemTicket::countWhere( $where );
+        }
+        $this->incomplete = $incomplete;
         return $out;
     }
 
@@ -278,8 +290,11 @@ class ticketsystemQuery
         return $this->incomplete;
     }
 
-    /** @param array $def a normalized definition */
-    protected function whereFor( array $def, $now, $withStatus )
+    /**
+     * @param array $def a normalized definition
+     * @param string|null $onlyStatus one status instead of the view's status filter
+     */
+    protected function whereFor( array $def, $now, $withStatus, $onlyStatus = null )
     {
         $this->incomplete = false;
         $this->noteOnly = array();
@@ -292,7 +307,9 @@ class ticketsystemQuery
         $parts = $base === '1=1' ? array() : array( '(' . $base . ')' );
         foreach ( self::conditions( $filter, $quote, $this->access->userId(), $now ) as $c )
             $parts[] = $c;
-        if ( $withStatus )
+        if ( $onlyStatus !== null )
+            $parts[] = 'status = ' . $quote( $onlyStatus );
+        else if ( $withStatus )
         {
             $set = $this->settings->statusSet();
             $sc = ticketsystemDesk::statusCondition( ticketsystemDesk::statusesFor( isset( $filter['status'] ) ? $filter['status'] : '',
@@ -369,9 +386,9 @@ class ticketsystemQuery
     }
 
     /**
-     * The ticket ids of the rows of a side table that meet a condition. Without candidates the newest $max rows by
-     * id are read and $incomplete is set when the limit is reached; with candidates only their rows are read, in
-     * chunks, without a limit.
+     * The ticket ids of the rows of a side table that meet a condition. Without candidates the tickets of the newest
+     * rows are read, at most $max tickets, and $incomplete is set when more match (or the scan cap ends the read);
+     * with candidates only their rows are read, in chunks, without a limit.
      *
      * @param string $table a table with a ticket_id column
      * @param string $condition SQL on that table, every value already quoted or cast by the caller
@@ -386,13 +403,30 @@ class ticketsystemQuery
         $out = array();
         if ( $candidateIds === null )
         {
+            // newest rows first, page by page, until one ticket more than $max is seen or the scan cap is reached
             $max = max( 1, (int)$max );
-            $rows = $db->arrayQuery( 'SELECT ticket_id FROM ' . $table . ' WHERE ' . $condition . ' ORDER BY id DESC', array( 'limit' => $max ) );
-            $rows = is_array( $rows ) ? $rows : array();
-            if ( count( $rows ) >= $max )
+            $batch = $max + 1;
+            $cap = $batch * self::MATCH_SCAN_PAGES;
+            for ( $offset = 0; count( $out ) <= $max; $offset += $batch )
+            {
+                if ( $offset >= $cap )
+                {
+                    $incomplete = true;
+                    break;
+                }
+                $rows = $db->arrayQuery( 'SELECT ticket_id FROM ' . $table . ' WHERE ' . $condition . ' ORDER BY id DESC',
+                                         array( 'offset' => $offset, 'limit' => $batch ) );
+                $rows = is_array( $rows ) ? $rows : array();
+                foreach ( $rows as $r )
+                    $out[(int)$r['ticket_id']] = (int)$r['ticket_id'];
+                if ( count( $rows ) < $batch )
+                    break;
+            }
+            if ( count( $out ) > $max )
+            {
                 $incomplete = true;
-            foreach ( $rows as $r )
-                $out[(int)$r['ticket_id']] = (int)$r['ticket_id'];
+                $out = array_slice( $out, 0, $max, true );
+            }
             return array_values( $out );
         }
         foreach ( array_chunk( array_values( array_unique( array_map( 'intval', $candidateIds ) ) ), ticketsystemReport::IN_CHUNK ) as $chunk )

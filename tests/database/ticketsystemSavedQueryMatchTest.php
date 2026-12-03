@@ -185,4 +185,89 @@ class ticketsystemSavedQueryMatchTest extends ticketsystemDatabaseTestCase
         $this->assertSame( array(), ticketsystemQuery::matchIds( 'ticketsystem_post', $cond, array(), 1, $incomplete ) );
         $this->assertSame( array(), ticketsystemQuery::matchIds( 'ticketsystem_post; DROP', $cond, null, 5, $incomplete ) );
     }
+
+    public function testStatusCountMatchesTheRunWhenCandidatesAreCut()
+    {
+        $this->setIni( 'SavedQuerySettings', 'MaxCandidates', '2' );
+        $w = $this->word();
+        $customer = $this->customer( 'cut' );
+        $first = $this->ticket( $customer, array( 'body' => 'Older ' . $w ), array( 'last_post' => 1000 ) );
+        $status = (string)$first->attribute( 'status' );
+        $other = '';
+        foreach ( array_keys( ticketsystemSettings::instance()->statusSet()->statuses ) as $s )
+            if ( (string)$s !== $status )
+                $other = (string)$s;
+        $this->assertNotSame( '', $other );
+        $this->ticket( $customer, array( 'body' => 'Older ' . $w ), array( 'last_post' => 1001 ) );
+        $this->ticket( $customer, array( 'body' => 'Older ' . $w ), array( 'last_post' => 1002 ) );
+        // the two newest tickets are in another status
+        $this->ticket( $customer, array( 'body' => 'Newer ' . $w ), array( 'last_post' => 2000, 'status' => $other ) );
+        $this->ticket( $customer, array( 'body' => 'Newer ' . $w ), array( 'last_post' => 2001, 'status' => $other ) );
+
+        $view = array( 'filter' => array( 'q' => $w, 'status' => $status ) );
+        $q = $this->query( $customer );
+        $r = $q->run( $view, 0, 25 );
+        $this->assertSame( 2, $r['total'] );
+        $this->assertTrue( $r['incomplete'] );
+        $counts = $q->statusCounts( $view, time() );
+        $this->assertSame( $r['total'], $counts[$status] );
+    }
+
+    public function testBusyTicketDoesNotUseUpTheMatchLimit()
+    {
+        $this->setIni( 'SavedQuerySettings', 'MaxCandidates', '1' );
+        $this->setIni( 'SavedQuerySettings', 'MaxMatches', '3' );
+        $w = $this->word();
+        $staff = $this->staffUser( 'busy' );
+        $quiet = $this->ticket( $staff, array( 'body' => 'Once ' . $w ) );
+        $busy = $this->ticket( $staff, array( 'body' => 'First ' . $w ) );
+        $service = new ticketsystemService( new ticketsystemAccess( $staff ) );
+        for ( $i = 0; $i < 3; $i++ )
+        {
+            $r = $service->reply( $busy, 'Again ' . $w . ' ' . $i );
+            $this->assertTrue( !empty( $r['ok'] ), 'the reply was not saved' );
+        }
+
+        $r = $this->query( $staff )->run( $this->view( $w ), 0, 25 );
+        $found = $this->ids( $r['tickets'] );
+        sort( $found );
+        $this->assertSame( array( (int)$quiet->attribute( 'id' ), (int)$busy->attribute( 'id' ) ), $found );
+        $this->assertFalse( $r['incomplete'] );
+    }
+
+    public function testExactlyMaxMatchesIsNotIncomplete()
+    {
+        $staff = $this->staffUser( 'exact' );
+        $w = $this->word();
+        $made = array();
+        for ( $i = 0; $i < 3; $i++ )
+            $made[] = (int)$this->ticket( $staff, array( 'body' => 'Exact ' . $w ) )->attribute( 'id' );
+        $cond = 'LOWER(body) LIKE ' . call_user_func( ticketsystemDesk::quoter(), '%' . $w . '%' );
+
+        $incomplete = false;
+        $ids = ticketsystemQuery::matchIds( 'ticketsystem_post', $cond, null, 3, $incomplete );
+        sort( $ids );
+        $this->assertSame( $made, $ids );
+        $this->assertFalse( $incomplete );
+
+        $ids = ticketsystemQuery::matchIds( 'ticketsystem_post', $cond, null, 2, $incomplete );
+        $this->assertSame( array( $made[2], $made[1] ), $ids );
+        $this->assertTrue( $incomplete );
+    }
+
+    public function testMatchInTheSecondChunkOfCandidatesIsFound()
+    {
+        $staff = $this->staffUser( 'chunk' );
+        $w = $this->word();
+        $t = (int)$this->ticket( $staff, array( 'body' => 'Late ' . $w ) )->attribute( 'id' );
+        $cond = 'LOWER(body) LIKE ' . call_user_func( ticketsystemDesk::quoter(), '%' . $w . '%' );
+        // 500 candidates without a match fill the first chunk
+        $candidates = range( $t + 100000, $t + 100499 );
+        $candidates[] = $t;
+        $this->assertCount( 501, $candidates );
+
+        $incomplete = false;
+        $this->assertSame( array( $t ), ticketsystemQuery::matchIds( 'ticketsystem_post', $cond, $candidates, 1, $incomplete ) );
+        $this->assertFalse( $incomplete );
+    }
 }
