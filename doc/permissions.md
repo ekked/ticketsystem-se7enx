@@ -55,6 +55,10 @@ A role whose policies differ is completed (missing policies added); nothing else
   ([notes.md](notes.md)); the file of a note is served to staff only.
 - Files (`ticketsystem/file/<id>`) are served only to users who may read the ticket ([attachments.md](attachments.md)).
 - Assigning, claiming, the priority and the queue need `manage` ([assignment.md](assignment.md)).
+- Field rights ([transitions.md](transitions.md)) only narrow: a rule never gives a customer a field the base rights
+  withhold, and a staff-only custom field stays hidden from customers whatever a rule says.
+- A hidden field is absent from the ticket view, its forms, the per-ticket field list and the history; lists, search, reports and
+  exports follow the read scope and the staff-only setting instead.
 
 ## The tab TicketSystem in the administration
 

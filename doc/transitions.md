@@ -84,6 +84,86 @@ The service of a signed-in person exposes the decisions, so a view or another pa
 
 A request for a change that is not among these choices is refused by the service, whatever form it came from.
 
+## Field rights
+
+Field rights narrow what a person may see or change on a ticket, per role, queue and status. They live in the table
+`ticketsystem_field_rule`, one row per rule:
+
+| Column | Meaning |
+|---|---|
+| `role_id` | the role the row is for |
+| `queue` | the queue the row applies to, or `*` for every queue |
+| `status` | the ticket's status the row applies to, or `*` for any status |
+| `field_key` | `priority`, `queue`, `assignee` or `cf_<identifier>` (a custom field of the ticket's queue) |
+| `field_mode` | `editable`, `required`, `readonly` or `hidden` |
+
+A row is unique per role, queue, status and field.
+
+### Modes
+
+- `editable`: the person may change the field.
+- `required`: editable, and the field must have a value (see below).
+- `readonly`: the person sees the value and cannot change it.
+- `hidden`: the person does not see the field and cannot change it.
+
+### Which rows apply
+
+- **Specific beats general, per role.** For one role the most specific matching row counts, in this order: queue and
+  status, queue and `*`, `*` and status, `*` and `*`.
+- **Roles combine.** Over the person's roles that have a matching row, the most permissive visibility and change right
+  wins (`editable` and `required` before `readonly` before `hidden`). The field is required when any of those roles says
+  `required`. A role without a matching row does not take part: it neither lifts nor sets a restriction.
+- **No matching row in any role means no rule**: today's behaviour applies.
+
+### Narrowing only
+
+The effective right is the base right **and** the rule. The base right is what the person has without any rule: staff
+rights and the read scope for the built-in fields, and a custom field's own settings (staff-only, required) for custom
+fields. A rule never widens the base: an `editable` row does not let a customer change the priority, and does not show a
+staff-only custom field to a customer.
+
+### Required
+
+A field is required for a person in a status when a rule says so for that status. Then:
+
+- A chosen change into that status by that person (a status choice, a reply with a chosen status, a canned reply that
+  sets a status) is refused while the field is empty. An empty assignee is `no assignee`; a custom field is empty as its
+  type defines. `priority` and `queue` always have a value, so `required` changes nothing for them.
+- While the ticket is in that status the person cannot empty the field (for example unassign it).
+- When a ticket is opened, the status is the set's `Default` status, and the field must be given.
+- For a reply the check runs only for staff, and only when the chosen status differs from the current one and from the
+  set's `StaffReply` status. `ClaimOnReply` counts as filling a required assignee, because the reply claims the ticket
+  first.
+- Automatic changes are never held up: the status of a new ticket, a customer's post, auto-close, escalation and
+  automatic assignment do not look at required fields.
+- Setting a required assignee through the canned macro `assign_self` is not counted as filling it; assign the ticket
+  first, then change the status.
+
+### Where fields are governed
+
+- `changePriority()`, `changeQueue()`, `assign()` (claim, assign, nobody) and the writes of custom fields check the mode
+  for the ticket's current status.
+- A canned macro `set_priority` or `assign_self` that the person may not use is skipped, and the reply says so.
+  `ClaimOnReply` is skipped when the assignee is not editable for the person.
+- When a ticket is opened (`open()`, `openFor()`), the rules of the set's `Default` status for the chosen queue apply. A
+  priority or queue that is hidden or read-only falls back to its default; required custom fields must be given.
+- Field rights read by `fieldRights( $ticket )` give a view or another package the decision per field, in the same form
+  the ticket view uses.
+- If the rules cannot be read, `ticketsystemService::fieldRights()` reports every field as read-only and writes are
+  refused (fail-closed); elsewhere the field is left out of forms, value lists and history, and opening a ticket reports
+  an error on the field. If the table does not exist, there are no rules.
+
+### What hidden covers
+
+A hidden field is not rendered in the ticket view and its forms (no value, no control), is left out of the per-ticket
+field list and the history the service hands out for that person, and cannot be changed by them. It is not hidden from the lists, the
+desk, the search, reports and CSV exports: those follow the read scope and a custom field's staff-only setting. A list
+shows many tickets in many statuses, so a column that depends on the status would leak through sorting and filtering
+anyway. To keep a field from customers, mark it staff-only.
+
+Merging tickets copies the custom field values the surviving ticket lacks, without looking at field rules; staff who may merge
+may see both tickets.
+
 ## What this feature does not evaluate
 
 Who holds which role is not decided here. The roles come from the kernel as they are, for the signed-in person directly
