@@ -272,4 +272,29 @@ class ticketsystemNotify
             return 'send';
         return $pref['sla'] === 'breaches' ? 'skip' : 'send';
     }
+
+    /**
+     * The staff user ids that get an alert: each one's preference decides (see decideStaff()). Unknown users stay, so
+     * a missing account is left to the mailer.
+     *
+     * @param int[] $userIds
+     * @param string $event assignment or sla
+     * @param int $level SLA level reached
+     * @param bool $manual escalation raised by hand
+     * @return int[]
+     */
+    public static function filterStaff( array $userIds, $event, $level = 0, $manual = false )
+    {
+        if ( $manual || $level >= ticketsystemSla::BREACHED )
+            return array_values( $userIds );
+        $notify = new self();
+        $out = array();
+        foreach ( $userIds as $id )
+        {
+            $user = eZUser::fetch( (int)$id );
+            if ( !$user instanceof eZUser || self::decideStaff( $notify->forUser( $user ), $event, $level, $manual ) === 'send' )
+                $out[] = $id;
+        }
+        return $out;
+    }
 }
