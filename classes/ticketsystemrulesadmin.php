@@ -562,7 +562,11 @@ class ticketsystemRulesAdmin
                 $class = $insert[0];
                 $class::make( $insert[1] + array( 'modified' => $now, 'modified_by' => $this->access->userId() ) )->store();
             }
-            $db->commit();
+            if ( $db->commit() === false )
+            {
+                eZDebug::writeError( 'Could not commit the rules', 'ticketsystem' );
+                return false;
+            }
         }
         catch ( Throwable $e )
         {
