@@ -1,7 +1,7 @@
 {* ticketsystem/list in the administration (design admin4, doc/views.md "The staff desk"). Staff ($desk): the status
    figures, the filter bar (view parameters), the sortable and paged table. Others: their tickets with three tabs.
    Saved views (doc/saved-queries.md): $views (id, name, url, current) as the desk's chooser or the customer's tabs,
-   $may_query, $save_url ("Save as view"); with a view open $query (id, name, may_edit, edit_url, left_out,
+   $may_query, $save_url ("Save as view"); with a view open $query (id, name, may_edit, edit_url, csv_url, left_out,
    incomplete) and $columns replace the filter bar and the table ($query is false otherwise).
    Only shared admin components (.a4-*), no inline CSS. *}
 {def $tsI = 'extension/ticketsystem'}
@@ -22,6 +22,7 @@
 <div class="a4-actions" id="ts-query-head">
     <h2 class="a4-h3" id="ts-query-name"><span class="a4-icon a4-bi-bookmark" aria-hidden="true"></span>{$query.name|wash}</h2>
     {if $query.may_edit}<a class="a4-btn a4-btn-small a4-btn-ghost" href={$query.edit_url|ezurl}><span class="a4-icon a4-bi-pencil" aria-hidden="true"></span>{'Change the view'|i18n( $tsI )}</a>{/if}
+    {if $query.csv_url}<a class="a4-btn a4-btn-small a4-btn-ghost" id="ts-query-csv" href={$query.csv_url|ezurl}><span class="a4-icon a4-bi-download" aria-hidden="true"></span>{'Export CSV'|i18n( $tsI )}</a>{/if}
 </div>
 {if $query.left_out|count}<div class="a4-notice is-warn" role="status" id="ts-query-notes"><p class="a4-notice-title">{'Parts of this view no longer fit and were left out:'|i18n( $tsI )}</p><ul>{foreach $query.left_out as $tsLo}<li>{$tsLo|wash}</li>{/foreach}</ul></div>{/if}
 {if $query.incomplete}<p class="a4-notice is-warn" role="status" id="ts-query-incomplete">{'More tickets match than are shown; narrow the view.'|i18n( $tsI )}</p>{/if}

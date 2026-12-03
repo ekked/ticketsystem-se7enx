@@ -825,6 +825,96 @@ class ticketsystemQuery
         );
     }
 
+    /** The most rows of an export: [ReportSettings] MaxRows, as in the reports. */
+    protected function maxRows()
+    {
+        return max( 100, (int)$this->settings->value( 'ReportSettings', 'MaxRows', 20000 ) );
+    }
+
+    /**
+     * A view as CSV within the reader's scope: a byte order mark, one header line of the column labels and one line per
+     * ticket in the view's sort, at most MaxRows. Only catalog columns are written, never a post or a note. The right
+     * to export is checked by the caller.
+     *
+     * @return string|null null when the view matches more than it can list (an incomplete result is not exported)
+     */
+    public function csv( array $definition, $now = null )
+    {
+        $now = $now === null ? time() : (int)$now;
+        $spec = $this->specFor();
+        $max = $this->maxRows();
+        $page = 500;
+        $out = null;
+        $columns = array();
+        for ( $offset = 0; $offset < $max; $offset += $page )
+        {
+            $r = $this->run( $definition, $offset, min( $page, $max - $offset ), '', '', $now );
+            if ( $r['incomplete'] )
+                return null;
+            if ( $out === null )
+            {
+                $columns = $r['definition']['columns'];
+                $labels = array();
+                foreach ( $columns as $c )
+                    $labels[] = strncmp( $c, 'cf_', 3 ) === 0 ? (string)$spec['columns'][$c]['label']
+                              : ezpI18n::tr( 'extension/ticketsystem', (string)$spec['columns'][$c]['label'] );
+                $out = "\xEF\xBB\xBF" . ticketsystemReport::csvLine( $labels );
+            }
+            foreach ( $this->rows( $r['tickets'], $columns ) as $row )
+                $out .= ticketsystemReport::csvLine( self::csvCells( $row, $columns ) );
+            if ( count( $r['tickets'] ) < $page )
+                break;
+        }
+        return $out;
+    }
+
+    /**
+     * The cells of one row of rows() for the columns of a view (pure): texts, dates as ISO 8601.
+     *
+     * @return string[]
+     */
+    public static function csvCells( array $row, array $columns )
+    {
+        $date = static function ( $t ) {
+            return (int)$t > 0 ? date( 'c', (int)$t ) : '';
+        };
+        $cells = array();
+        foreach ( $columns as $c )
+        {
+            switch ( $c )
+            {
+                case 'number': $v = $row['number']; break;
+                case 'subject': $v = $row['subject']; break;
+                case 'account': $v = $row['account_label']; break;
+                case 'status': $v = $row['status_label']; break;
+                case 'priority': $v = $row['priority_label']; break;
+                case 'queue': $v = $row['category_label']; break;
+                case 'assignee': $v = $row['assignee_id'] ? $row['assignee'] : ''; break;
+                case 'project': $v = $row['project_key']; break;
+                case 'sla':
+                    $words = array();
+                    if ( $row['escalation'] >= 2 )
+                        $words[] = ezpI18n::tr( 'extension/ticketsystem', 'breached' );
+                    else if ( $row['escalation'] >= 1 )
+                        $words[] = ezpI18n::tr( 'extension/ticketsystem', 'escalated' );
+                    if ( !empty( $row['sla_due']['text'] ) )
+                        $words[] = ezpI18n::tr( 'extension/ticketsystem', $row['sla_due']['text'] );
+                    $v = implode( ' ', $words );
+                    break;
+                case 'due': $v = $date( $row['resolve_due'] ); break;
+                case 'posts': $v = (string)(int)$row['post_count']; break;
+                case 'created': $v = $date( $row['created'] ); break;
+                case 'updated': $v = $date( $row['modified'] ); break;
+                case 'last_post': $v = $date( $row['last_post'] ); break;
+                case 'source': $v = $row['source']; break;
+                default:
+                    $v = strncmp( $c, 'cf_', 3 ) === 0 && isset( $row['cf'][substr( $c, 3 )] ) ? $row['cf'][substr( $c, 3 )] : '';
+            }
+            $cells[] = (string)$v;
+        }
+        return $cells;
+    }
+
     /** A positive whole number of [SavedQuerySettings]. */
     protected function setting( $name, $default )
     {

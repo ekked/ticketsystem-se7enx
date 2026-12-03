@@ -9,7 +9,7 @@
  * - (query)/<id>: a saved view the user sees (doc/saved-queries.md), run within the user's own scope; staff get the
  *   desk with the view's columns, customers their list with the view as a tab. (sort), (order) and (offset) apply to
  *   this request only. A view the user does not see answers "not found"; with saved views switched off the
- *   parameter is ignored.
+ *   parameter is ignored. With (format)/csv and the report right the view is sent as a CSV file.
  *
  * @copyright Copyright (C) 2026 7x. All rights reserved.
  * @license GNU General Public License v2.0 (or any later version)
@@ -69,6 +69,25 @@ if ( $open )
             $u .= '/(sort)/' . $s . '/(order)/' . $o;
         return (int)$off > 0 ? $u . '/(offset)/' . (int)$off : $u;
     };
+    if ( isset( $params['format'] ) && $params['format'] === 'csv' )
+    {
+        if ( !$access->may( 'report' ) )
+            return $Module->handleError( eZError::KERNEL_ACCESS_DENIED, 'kernel' );
+        $csv = $query->csv( $def, $now );
+        if ( $csv === null )
+        {
+            ticketsystemView::flash( array(), array( ezpI18n::tr( 'extension/ticketsystem', 'More tickets match than are shown; narrow the view.' ) ) );
+            return $Module->redirectTo( '/' . $base );
+        }
+        while ( ob_get_level() > 0 )
+            ob_end_clean();
+        header( 'Content-Type: text/csv; charset=utf-8' );
+        header( 'Content-Disposition: attachment; filename="view-' . $qid . '.csv"' );
+        header( 'X-Content-Type-Options: nosniff' );
+        header( 'Cache-Control: private, no-store' );
+        echo $csv;
+        eZExecution::cleanExit();
+    }
     $r = $query->run( $def, $offset, $pageSize, $sort, $order, $now );
     $incomplete = $r['incomplete'];
     $rows = $query->rows( $r['tickets'], $def['columns'] );
@@ -84,7 +103,8 @@ if ( $open )
     }
     $vars = array(
         'query' => array( 'id' => $qid, 'name' => (string)$open->attribute( 'name' ), 'may_edit' => $query->mayEdit( $open ),
-                          'edit_url' => 'ticketsystem/queries/(edit)/' . $qid, 'left_out' => $n['left_out'], 'incomplete' => false ),
+                          'edit_url' => 'ticketsystem/queries/(edit)/' . $qid,
+                          'csv_url' => $access->may( 'report' ) ? $base . '/(format)/csv' : '', 'left_out' => $n['left_out'], 'incomplete' => false ),
         'columns' => $columns, 'views' => $views, 'save_url' => '', 'may_query' => $mayQuery,
         'tickets' => $rows, 'total' => $r['total'], 'offset' => $offset, 'limit' => $pageSize, 'sort' => $sort, 'order' => $order, 'filter' => $def['filter'],
         'pager_prev' => $offset > 0 ? $viewUrl( $sort, $order, max( 0, $offset - $pageSize ) ) : '',
