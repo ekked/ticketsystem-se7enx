@@ -387,7 +387,8 @@ class ticketsystemTime
         if ( $f['billed'] !== 'all' )
             $parts[] = $f['billed'] === 'yes' ? 'billed > 0' : 'billed = 0';
         if ( isset( $f['activity'] ) && $f['activity'] !== '' )
-            $parts[] = $f['activity'] === 'none' ? "activity = ''" : "activity = '" . $db->escapeString( $f['activity'] ) . "'";
+            // Oracle stores an empty string as NULL, so "none" matches both.
+            $parts[] = $f['activity'] === 'none' ? "( activity = '' OR activity IS NULL )" : "activity = '" . $db->escapeString( $f['activity'] ) . "'";
         if ( $ticketIds !== null )
             $parts[] = ticketsystemReport::inList( 'ticket_id', $ticketIds );
         return implode( ' AND ', $parts );
