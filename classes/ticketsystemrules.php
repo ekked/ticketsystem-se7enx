@@ -75,6 +75,19 @@ class ticketsystemRules
         return ticketsystemSchema::tryArrayQuery( eZDB::instance(), $sql );
     }
 
+    /** The help desk tables that exist; empty when the catalog cannot be read. Tests override it. @return string[] */
+    protected function existingTables( $db )
+    {
+        try
+        {
+            return (array)ticketsystemSchema::existingTables( $db );
+        }
+        catch ( Throwable $e )
+        {
+            return array();
+        }
+    }
+
     protected function rows( $table, $columns, $queue )
     {
         $key = $table . '|' . $queue;
@@ -84,8 +97,9 @@ class ticketsystemRules
         $rows = $this->query( "SELECT $columns FROM $table WHERE queue IN ( '" . $db->escapeString( $queue ) . "', '*' )" );
         if ( $rows === null )
         {
-            // A table the installer has not created yet means no rules, as before the rules existed.
-            if ( in_array( $table, ticketsystemSchema::existingTables( $db ), true ) )
+            // Only a catalog that answers and lacks the table means "not installed yet", i.e. no rules.
+            $existing = $this->existingTables( $db );
+            if ( !$existing || in_array( $table, $existing, true ) )
             {
                 $this->failed = true;
                 eZDebug::writeError( "Could not read $table", 'ticketsystem' );

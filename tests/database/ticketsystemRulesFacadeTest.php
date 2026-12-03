@@ -12,6 +12,12 @@ class ticketsystemCountingRules extends ticketsystemRules
 {
     public $queries = 0;
     public $fail = false;
+    public $catalog = null;
+
+    protected function existingTables( $db )
+    {
+        return $this->catalog === null ? parent::existingTables( $db ) : $this->catalog;
+    }
 
     protected function query( $sql )
     {
@@ -109,6 +115,24 @@ class ticketsystemRulesFacadeTest extends ticketsystemDatabaseTestCase
         $rules = new ticketsystemCountingRules( new ticketsystemAccess( $this->admin() ) );
         $rules->transitions( 'x' );
         ticketsystemRules::reset();
+        $rules->transitions( 'x' );
+        $this->assertSame( 2, $rules->queries );
+    }
+
+    public function testUnreadableCatalogFailsClosed()
+    {
+        $rules = new ticketsystemCountingRules( new ticketsystemAccess( $this->admin() ) );
+        $rules->fail = true;
+        $rules->catalog = array();
+        $this->assertNull( $rules->transitions( 'x' ) );
+        $this->assertTrue( $rules->failed() );
+    }
+
+    public function testFailureIsNotCached()
+    {
+        $rules = new ticketsystemCountingRules( new ticketsystemAccess( $this->admin() ) );
+        $rules->fail = true;
+        $rules->transitions( 'x' );
         $rules->transitions( 'x' );
         $this->assertSame( 2, $rules->queries );
     }
