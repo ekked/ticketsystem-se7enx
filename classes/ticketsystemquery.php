@@ -208,11 +208,20 @@ class ticketsystemQuery
                 }
             }
         }
-        $sizes = array_filter( (array)$this->settings->value( 'SavedQuerySettings', 'PageSizes', array() ), 'is_numeric' );
         $staff = $isStaff ? ( new ticketsystemService( $this->access, $this->settings ) )->staffMembers() : array();
         return $this->spec = self::spec( array_keys( $set->statuses ), $this->settings->priorities(), $this->settings->categories(), $staff,
-                                         $visible, $isStaff, $sizes ? array_values( $sizes ) : self::DEFAULT_PAGE_SIZES,
+                                         $visible, $isStaff, self::usablePageSizes( (array)$this->settings->value( 'SavedQuerySettings', 'PageSizes', array() ) ),
                                          $isStaff ? self::userGroups() : array(), $this->defaultsFromSettings() );
+    }
+
+    /** The positive whole numbers of a PageSizes[] list; the built-in sizes when none is left. */
+    public static function usablePageSizes( array $sizes )
+    {
+        $out = array();
+        foreach ( $sizes as $s )
+            if ( is_numeric( $s ) && (int)$s > 0 )
+                $out[(int)$s] = (int)$s;
+        return $out ? array_values( $out ) : self::DEFAULT_PAGE_SIZES;
     }
 
     /** The user groups below the Users root: object id => name. */
@@ -702,13 +711,13 @@ class ticketsystemQuery
                 $sizes[(int)$s] = (int)$s;
         $sizes = array_values( $sizes );
         $own = $isStaff ? self::DEFAULT_COLUMNS : self::CUSTOMER_COLUMNS;
-        $set = $defaults[$isStaff ? 'staff_columns' : 'customer_columns'] ?? array();
-        if ( $set )
-            $own = $set;
+        $defaultColumns = array_values( array_intersect( $defaults[$isStaff ? 'staff_columns' : 'customer_columns'] ?? array(), array_keys( $columns ) ) );
+        if ( !$defaultColumns )
+            $defaultColumns = array_values( array_intersect( $own, array_keys( $columns ) ) );
         $size = isset( $defaults['page_size'] ) ? (int)$defaults['page_size'] : self::DEFAULT_PAGE_SIZE;
         return array( 'filters' => $filters, 'fields' => $usable, 'columns' => $columns, 'sorts' => $sorts, 'page_sizes' => $sizes,
                       'groups' => $isStaff ? $groups : array(), 'is_staff' => $isStaff,
-                      'default_columns' => array_values( array_intersect( $own, array_keys( $columns ) ) ),
+                      'default_columns' => $defaultColumns,
                       'default_page_size' => in_array( $size, $sizes, true ) ? $size : ( $sizes ? $sizes[0] : $size ),
                       'default_sort' => $desk['default_sort'], 'default_order' => $desk['default_order'] );
     }

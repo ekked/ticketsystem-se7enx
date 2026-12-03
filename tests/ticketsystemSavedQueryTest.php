@@ -321,9 +321,13 @@ class ticketsystemSavedQueryTest extends TestCase
     public function testEverySettingIsInTheIniAndDocumented()
     {
         $expected = array( 'Enabled', 'MaxPerUser', 'MaxInMenu', 'PageSizes', 'DefaultPageSize', 'DefaultColumns', 'CustomerColumns', 'MaxCandidates', 'MaxMatches' );
-        $code = file_get_contents( __DIR__ . '/../classes/ticketsystemquery.php' );
-        preg_match_all( "/(?:'SavedQuerySettings',|setting\\()\\s*'([A-Za-z]+)'/", $code, $m );
-        $read = array_unique( $m[1] );
+        $read = array();
+        foreach ( glob( __DIR__ . '/../classes/*.php' ) as $file )
+        {
+            preg_match_all( "/(?:'SavedQuerySettings',|setting\\()\\s*'([A-Za-z]+)'/", file_get_contents( $file ), $m );
+            $read = array_merge( $read, $m[1] );
+        }
+        $read = array_unique( $read );
         $this->assertNotEmpty( $read );
         $doc = file_get_contents( __DIR__ . '/../doc/settings.md' );
         $ini = $this->iniKeys();
@@ -365,6 +369,22 @@ class ticketsystemSavedQueryTest extends TestCase
                                            array( 'customer_columns' => array( 'subject', 'updated' ) ) );
         $this->assertSame( array( 'subject', 'updated' ), $custom['default_columns'] );
         $this->assertSame( 10, $custom['default_page_size'] );
+    }
+
+    public function testUnknownDefaultColumnsFallBackToTheBuiltInOnes()
+    {
+        $staff = ticketsystemQuery::spec( array(), array(), array(), array(), array(), true, array( 10 ), array(), array( 'staff_columns' => array( 'bogus' ) ) );
+        $this->assertSame( array_values( array_intersect( ticketsystemQuery::DEFAULT_COLUMNS, array_keys( $staff['columns'] ) ) ), $staff['default_columns'] );
+        $customer = ticketsystemQuery::spec( array(), array(), array(), array(), array(), false, array( 10 ), array(), array( 'customer_columns' => array( 'bogus', 'assignee' ) ) );
+        $this->assertNotEmpty( $customer['default_columns'] );
+        $this->assertNotContains( 'assignee', $customer['default_columns'] );
+        $this->assertSame( array_values( array_intersect( ticketsystemQuery::CUSTOMER_COLUMNS, array_keys( $customer['columns'] ) ) ), $customer['default_columns'] );
+    }
+
+    public function testPageSizesWithoutAPositiveNumberFallBackToTheDefaults()
+    {
+        $this->assertSame( ticketsystemQuery::DEFAULT_PAGE_SIZES, ticketsystemQuery::usablePageSizes( array( '0', '-5', 'x', '' ) ) );
+        $this->assertSame( array( 10, 50 ), ticketsystemQuery::usablePageSizes( array( '10', '0', '50' ) ) );
     }
 
     public function testQueueRemovedSentence()
