@@ -213,4 +213,66 @@ class ticketsystemNotifyTest extends TestCase
         $this->assertSame( 501, ticketsystemDigestRun::cutoff( 'weekly', 500, 7, $tz ) );
         $this->assertSame( $this->at( '2026-06-01 23:00', 'UTC' ), ticketsystemDigestRun::cutoff( 'daily', $this->at( '2026-06-01 23:30', 'UTC' ), 99, $tz ) );
     }
+
+    protected function digestInput( array $over = array() )
+    {
+        return $over + array(
+            'brand' => 'Acme', 'prefs_url' => 'https://example.invalid/ticketsystem/notifications', 'max_chars' => 20,
+            'tickets' => array(
+                array( 'number' => 'T-1', 'subject' => 'First', 'status' => 'Open', 'url' => 'https://example.invalid/ticketsystem/view/T-1', 'items' => array(
+                    array( 'kind' => 'post', 'author' => 'Ann', 'created' => '2026-06-01 10:00', 'text' => 'Short text' ),
+                    array( 'kind' => 'post', 'author' => 'Bob', 'created' => '2026-06-01 11:00', 'text' => str_repeat( 'x', 50 ) ),
+                ) ),
+                array( 'number' => 'T-2', 'subject' => 'Second', 'status' => 'Pending', 'url' => 'https://example.invalid/ticketsystem/view/T-2', 'items' => array(
+                    array( 'kind' => 'assignment', 'author' => '', 'created' => '2026-06-01 12:00', 'text' => '' ),
+                ) ),
+            ),
+        );
+    }
+
+    public function testDigestContentCountsAndShortens()
+    {
+        $c = ticketsystemMailer::digestContent( $this->digestInput() );
+        $this->assertSame( '[Acme] 3 updates on 2 tickets', $c['subject'] );
+        $this->assertStringContainsString( 'T-1', $c['text'] );
+        $this->assertStringContainsString( 'Pending', $c['text'] );
+        $this->assertStringContainsString( 'https://example.invalid/ticketsystem/view/T-2', $c['text'] );
+        $this->assertStringContainsString( str_repeat( 'x', 20 ) . ' (shortened, the whole post is on the ticket page)', $c['text'] );
+        $this->assertStringNotContainsString( str_repeat( 'x', 21 ), $c['text'] );
+        $this->assertStringContainsString( 'Short text', $c['text'] );
+        $one = $this->digestInput( array( 'tickets' => array( array( 'number' => 'T-1', 'subject' => 'S', 'status' => 'Open', 'url' => 'u', 'items' => array(
+            array( 'kind' => 'post', 'author' => 'Ann', 'created' => 'now', 'text' => 'Hi' ) ) ) ) ) );
+        $this->assertSame( '[Acme] 1 update on 1 ticket', ticketsystemMailer::digestContent( $one )['subject'] );
+    }
+
+    public function testDigestContentHasAssignmentLine()
+    {
+        $c = ticketsystemMailer::digestContent( $this->digestInput() );
+        $this->assertStringContainsString( 'Assigned to you', $c['text'] );
+    }
+
+    public function testDigestContentLinksPreferences()
+    {
+        $c = ticketsystemMailer::digestContent( $this->digestInput() );
+        $this->assertStringContainsString( 'Answers to this summary do not reach the tickets; answer on the ticket page. Choose which mails you get: https://example.invalid/ticketsystem/notifications', $c['footer'] );
+        $this->assertStringContainsString( 'Choose which mails you get: https://example.invalid/ticketsystem/notifications', $c['text'] );
+        foreach ( array( 'subject', 'text', 'title', 'intro', 'notice', 'body', 'rows', 'url', 'footer', 'rate_url' ) as $k )
+            $this->assertArrayHasKey( $k, $c );
+    }
+
+    public function testDigestContentLinksEveryTicketInTheHtmlParts()
+    {
+        $in = $this->digestInput();
+        $c = ticketsystemMailer::digestContent( $in );
+        $urls = array();
+        foreach ( $c['body'] as $parts )
+            foreach ( $parts as $part )
+                if ( isset( $part['url'] ) )
+                    $urls[] = $part['url'];
+        foreach ( $in['tickets'] as $t )
+        {
+            $this->assertContains( $t['url'], $urls );
+            $this->assertStringContainsString( $t['url'], $c['text'] );
+        }
+    }
 }

@@ -31,7 +31,10 @@ the built-in default (all tickets, at once, assignment notices on, all SLA alert
 
 ## Digest
 
-To be described with the digest.
+A digest is one mail per user, listing the tickets with their number, subject, status and a link, and under each the
+posts (author, time, text cut at `DigestMaxChars` with a note) and assignments ("Assigned to you") that were waiting.
+It is not part of a conversation: it carries no ticket reference, so answering it adds no post to any ticket (the mail
+says so), and it links to the notification page. It goes to the user only, never to a CC address.
 
 ## CC addresses
 
