@@ -9,6 +9,38 @@
 
 require_once __DIR__ . '/ticketsystemDatabaseTestCase.php';
 
+/** A saved view whose field rules cannot be read. */
+class ticketsystemUnreadableRulesQuery extends ticketsystemQuery
+{
+    protected function rules()
+    {
+        return new class( $this->access ) extends ticketsystemRules
+        {
+            protected function query( $sql )
+            {
+                return null;
+            }
+        };
+    }
+
+    protected function fields()
+    {
+        return new class( $this->access ) extends ticketsystemFields
+        {
+            protected function rules()
+            {
+                return new class( $this->access ) extends ticketsystemRules
+                {
+                    protected function query( $sql )
+                    {
+                        return null;
+                    }
+                };
+            }
+        };
+    }
+}
+
 #[\PHPUnit\Framework\Attributes\Group( 'database' )]
 class ticketsystemSavedQueryFieldsTest extends ticketsystemDatabaseTestCase
 {
@@ -245,6 +277,65 @@ class ticketsystemSavedQueryFieldsTest extends ticketsystemDatabaseTestCase
         $q = $this->query( $customer );
         $this->assertSame( array( $this->id( $open ) ), $this->ids( $q->run( array( 'filter' => array( 'status' => 'all' ), 'fields' => array( 'onsite' => '0' ) ), 0, 25 )['tickets'] ) );
         $this->assertSame( array(), $this->ids( $q->run( array( 'filter' => array( 'status' => 'all' ), 'fields' => array( 'onsite' => '1' ) ), 0, 25 )['tickets'] ) );
+    }
+
+    public function testCheckboxZeroOverCutCandidatesNeverShowsATicketHolding1()
+    {
+        $customer = $this->customer( 'cut' );
+        $onsite = $this->makeField( array( 'identifier' => 'onsite', 'field_type' => 'checkbox', 'searchable' => 1 ) );
+        $older = $this->ticket( $customer, array(), array( 'last_post' => 1000 ) );
+        $newer = $this->ticket( $customer, array(), array( 'last_post' => 2000 ) );
+        $this->fieldValue( $older, $onsite, '1' );
+        $this->setIni( 'SavedQuerySettings', 'MaxCandidates', '1' );
+
+        // only the newest ticket is a candidate; the older one holds 1 and must not count as 0
+        $view = array( 'filter' => array( 'status' => 'all' ), 'fields' => array( 'onsite' => '0' ) );
+        $q = $this->query( $customer );
+        $r = $q->run( $view, 0, 25 );
+        $this->assertNotContains( $this->id( $older ), $this->ids( $r['tickets'] ) );
+        $this->assertSame( array( $this->id( $newer ) ), $this->ids( $r['tickets'] ) );
+        $this->assertSame( 1, $r['total'] );
+        $this->assertTrue( $r['incomplete'] );
+        $this->assertSame( 1, array_sum( $q->statusCounts( $view, time() ) ) );
+    }
+
+    public function testCheckboxZeroOverCutMatchesNeverShowsATicketHolding1()
+    {
+        $staff = $this->staffUser( 'cutm' );
+        $onsite = $this->makeField( array( 'identifier' => 'onsite', 'field_type' => 'checkbox', 'searchable' => 1 ) );
+        $one = $this->ticket( $staff );
+        $two = $this->ticket( $staff );
+        $zero = $this->ticket( $staff );
+        $this->fieldValue( $one, $onsite, '1' );
+        $this->fieldValue( $two, $onsite, '1' );
+        $this->fieldValue( $zero, $onsite, '0' );
+        $this->setIni( 'SavedQuerySettings', 'MaxCandidates', '1' );
+        $this->setIni( 'SavedQuerySettings', 'MaxMatches', '1' );
+
+        $r = $this->query( $staff )->run( array( 'filter' => array( 'status' => 'all' ), 'fields' => array( 'onsite' => '0' ) ), 0, 100 );
+        $found = $this->ids( $r['tickets'] );
+        $this->assertNotContains( $this->id( $one ), $found );
+        $this->assertNotContains( $this->id( $two ), $found );
+        $this->assertContains( $this->id( $zero ), $found );
+        $this->assertTrue( $r['incomplete'] );
+    }
+
+    public function testUnreadableRulesLeaveTheFieldOut()
+    {
+        $staff = $this->staffUser( 'unr' );
+        $f = $this->contract();
+        $gold = $this->ticket( $staff, array( 'category' => 'billing' ) );
+        $this->fieldValue( $gold, $f, 'gold' );
+
+        $q = new ticketsystemUnreadableRulesQuery( new ticketsystemAccess( eZUser::fetch( (int)$staff->attribute( 'contentobject_id' ) ) ) );
+        $view = array( 'filter' => array( 'status' => 'all' ), 'fields' => array( 'contract' => 'gold' ), 'columns' => array( 'number', 'cf_contract' ) );
+        $r = $q->run( $view, 0, 25 );
+        $text = implode( "\n", $r['left_out'] );
+        $this->assertStringContainsString( 'field contract', $text );
+        $this->assertStringContainsString( 'column cf_contract', $text );
+        foreach ( $q->rows( array( $gold ), $view['columns'] ) as $row )
+            $this->assertArrayNotHasKey( 'contract', $row['cf'] );
+        $this->assertSame( array(), $q->fieldValues( array( $gold ), array( 'contract' ) ) );
     }
 
     public function testWordsMatchSearchableFieldTextTheReaderSees()

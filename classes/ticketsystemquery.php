@@ -189,8 +189,8 @@ class ticketsystemQuery
             return $this->spec;
         $isStaff = $this->access->isStaff();
         $set = $this->settings->statusSet();
-        $fields = new ticketsystemFields( $this->access, $this->settings );
-        $rules = new ticketsystemRules( $this->access, $this->settings );
+        $fields = $this->fields();
+        $rules = $this->rules();
         $queues = array_keys( $this->settings->categories() );
         $visible = array();
         foreach ( $fields->definitions() as $f )
@@ -345,6 +345,8 @@ class ticketsystemQuery
         $max = $this->setting( 'MaxMatches', 2000 );
         $incomplete = false;
         $candidates = false;
+        // whether the candidates are only the newest MaxCandidates of $where
+        $truncated = false;
         $out = array();
         if ( $q !== '' && preg_match( ticketsystemDesk::NUMBER_PATTERN, $q ) )
             $out[] = 'number = ' . $quote( strtoupper( $q ) );
@@ -353,7 +355,7 @@ class ticketsystemQuery
             // a project ticket number ("EXP-12") may also be words of a text ("php-8"): either matches
             $or = preg_match( ticketsystemDesk::PROJECT_NUMBER_PATTERN, $q ) ? array( 'number = ' . $quote( strtoupper( $q ) ) ) : array();
             $or[] = 'LOWER(subject) LIKE ' . $quote( $like );
-            $candidates = $this->candidates( $where, $incomplete );
+            $candidates = $this->candidates( $where, $truncated );
             $condition = 'LOWER(body) LIKE ' . $quote( $like );
             $postIds = array_flip( self::matchIds( 'ticketsystem_post', $condition, $candidates, $max, $incomplete ) );
             // internal notes are matched for staff only, never for a customer
@@ -388,13 +390,21 @@ class ticketsystemQuery
                 continue;
             }
             if ( $candidates === false )
-                $candidates = $this->candidates( $where, $incomplete );
+                $candidates = $this->candidates( $where, $truncated );
             $cut = false;
             $ids = self::matchIds( 'ticketsystem_field_value', $condition, $candidates, $max, $cut );
             if ( !self::fieldNegated( $field, $value ) )
                 $out[] = '(' . $scope . ' AND ' . ticketsystemReport::inList( 'id', $ids ) . ')';
             else if ( !$cut )
-                $out[] = $ids ? '(' . $scope . ' AND NOT (' . ticketsystemReport::inList( 'id', $ids ) . '))' : $scope;
+            {
+                // with cut candidates the tickets holding 1 are known only among them: the negation stays there
+                $parts = array( $scope );
+                if ( $truncated )
+                    $parts[] = ticketsystemReport::inList( 'id', $candidates );
+                if ( $ids )
+                    $parts[] = 'NOT (' . ticketsystemReport::inList( 'id', $ids ) . ')';
+                $out[] = '(' . implode( ' AND ', $parts ) . ')';
+            }
             else
             {
                 // the tickets holding 1 were cut by the limit: only stored 0s, so no ticket holding 1 is shown
@@ -403,7 +413,7 @@ class ticketsystemQuery
             }
             $incomplete = $incomplete || $cut;
         }
-        $this->incomplete = $this->incomplete || $incomplete;
+        $this->incomplete = $this->incomplete || $incomplete || $truncated;
         return $out;
     }
 
@@ -438,6 +448,12 @@ class ticketsystemQuery
                          . ( count( $shown ) < count( $statuses ) ? ' AND ' . ticketsystemDesk::statusCondition( $shown, $quote ) : '' ) . ')';
         }
         return $this->fieldScopes[$identifier] = $parts ? '(' . implode( ' OR ', $parts ) . ')' : '0=1';
+    }
+
+    /** The custom fields of the reader. */
+    protected function fields()
+    {
+        return new ticketsystemFields( $this->access, $this->settings );
     }
 
     /** The field rules of the reader (one instance per object). */
@@ -494,7 +510,7 @@ class ticketsystemQuery
         $out = array();
         if ( !$want || !$tickets )
             return $out;
-        foreach ( ( new ticketsystemFields( $this->access, $this->settings ) )->valuesForTickets( $tickets ) as $id => $rows )
+        foreach ( $this->fields()->valuesForTickets( $tickets ) as $id => $rows )
             foreach ( $rows as $r )
                 if ( isset( $want[(string)$r['identifier']] ) )
                     $out[(int)$id][(string)$r['identifier']] = (string)$r['display'];
