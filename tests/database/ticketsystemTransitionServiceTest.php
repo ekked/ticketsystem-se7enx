@@ -246,12 +246,51 @@ class ticketsystemTransitionServiceTest extends ticketsystemDatabaseTestCase
     public function testReadErrorRefusesChosenChange()
     {
         $t = $this->ticketIn( 'technical' );
+        ticketsystemRules::reset();
         $this->actAs( $this->staffUser( 'rd' ) );
         $s = new ticketsystemUnreadableRulesService( new ticketsystemAccess( eZUser::currentUser() ) );
         $r = $s->changeStatus( $t, 'set', 'on_hold' );
         $this->assertFalse( $r['ok'] );
         $this->assertSame( ticketsystemRules::READ_ERROR, $r['message'] );
+        $this->assertSame( ticketsystemRules::READ_ERROR, $r['errors']['status'] );
         $this->assertSame( 'open', $this->statusOf( $t ) );
         $this->assertSame( 0, $this->statusEvents( $t ) );
+    }
+
+    public function testPersonWithTwoRolesGetsTheUnionOfBoth()
+    {
+        $this->rule( $this->first, 'technical', 'open', 'waiting_customer' );
+        $this->rule( $this->lead, 'technical', 'open', 'on_hold' );
+        $user = $this->agent();
+        $this->give( $this->lead, $user );
+        $t = $this->ticketIn( 'technical' );
+        $s = $this->service( $user );
+        $this->assertEqualsCanonicalizing( array( 'waiting_customer', 'on_hold' ), array_column( $s->statusChoices( $t ), 'id' ) );
+        $this->assertTrue( $s->mayChangeStatus( $t, 'set', 'on_hold' ) );
+        $this->assertFalse( $s->mayChangeStatus( $t, 'set', 'closed' ) );
+        $this->assertTrue( $s->changeStatus( $t, 'set', 'on_hold' )['ok'] );
+        $this->assertSame( 'on_hold', $this->statusOf( $t ) );
+    }
+
+    public function testReplyRefusalDoesNotEchoAnUnknownStatus()
+    {
+        $this->rule( $this->first, 'technical', 'open', 'waiting_customer' );
+        $t = $this->ticketIn( 'technical' );
+        $r = $this->service( $this->agent() )->reply( $t, 'Hi.', '<b>x</b>' );
+        $this->assertFalse( $r['ok'] );
+        $this->assertStringNotContainsString( '<b>', $r['message'] );
+        $this->assertSame( $r['message'], $r['errors']['status'] );
+        $this->assertSame( 'open', $this->statusOf( $t ) );
+    }
+
+    public function testNoOpChoiceIsPossibleWithAndWithoutATable()
+    {
+        $s = $this->service( $this->agent() );
+        $t = $this->ticketIn( 'technical' );
+        $this->assertTrue( $s->mayChangeStatus( $t, 'set', 'open' ) );
+        $this->rule( $this->first, 'technical', 'open', 'waiting_customer' );
+        $s = $this->service( $this->agent() );
+        $this->assertTrue( $s->mayChangeStatus( $t, 'set', 'open' ) );
+        $this->assertNotContains( 'open', array_column( $s->statusChoices( $t ), 'id' ) );
     }
 }
