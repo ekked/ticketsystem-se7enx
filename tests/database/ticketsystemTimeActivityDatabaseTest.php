@@ -142,4 +142,17 @@ class ticketsystemTimeActivityDatabaseTest extends ticketsystemDatabaseTestCase
         $this->expectException( InvalidArgumentException::class );
         $time->record( $t, 14, 10, null, 0, 0, '', null, 'support' );
     }
+
+    public function testAutoTextNamesWhatAutomaticMeans()
+    {
+        $t = $this->ticketIn( 'billing' );
+        $time = $this->timeService();
+        $this->assertSame( 'billable', $time->autoText( $t, 'development' ) );
+        $this->assertSame( 'not billable for Meeting', $time->autoText( $t, 'meeting' ) );
+        // a stale or unknown activity falls back to the queue's default
+        $this->assertSame( 'billable', $time->autoText( $t, 'travel' ) );
+        $covered = $this->timeService( array( 'CoveredLevels' => array( 'gold' ) ) );
+        $t->setAttribute( 'sla_level', 'gold' );
+        $this->assertSame( 'not billable: covered by gold', $covered->autoText( $t, 'development' ) );
+    }
 }

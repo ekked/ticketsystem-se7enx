@@ -221,6 +221,45 @@ class ticketsystemTime
     }
 
     /**
+     * What "automatic" means for new time on a ticket and an activity ('' or null = the queue's default): "billable",
+     * "not billable: covered by <level>" or "not billable for <activity>" (mode never).
+     */
+    public function autoText( ticketsystemTicket $t, $activity = null )
+    {
+        list( $error, $activity ) = $this->checkActivity( $activity, (string)$t->attribute( 'category' ) );
+        if ( $error !== '' )
+            $activity = $this->defaultActivity( (string)$t->attribute( 'category' ) );
+        $mode = $this->billableMode( $activity );
+        if ( $mode === 'never' )
+            return $activity !== '' ? sprintf( 'not billable for %s', $this->activityName( $activity ) ) : 'not billable';
+        $covered = $this->coveredBy( (string)$t->attribute( 'account_key' ), (int)$t->attribute( 'subscription_id' ), (string)$t->attribute( 'sla_level' ) );
+        if ( $mode === 'uncovered' && $covered !== '' )
+            return sprintf( 'not billable: covered by %s', $covered );
+        return 'billable';
+    }
+
+    /**
+     * Reads what staff typed with a reply or note (pure apart from the settings). $billable: '1'/1/true = billable,
+     * '0'/0/false = not billable, 'auto', '' or null = by default. The time is checked before the activity.
+     *
+     * @return array error (string, '' = fine), field ('' | 'time' | 'activity'), minutes (int), billable (bool|null), activity (string)
+     */
+    public function readForm( $spent, $billable, $activity, $category )
+    {
+        $choice = null;
+        if ( $billable === true || $billable === 1 || $billable === '1' )
+            $choice = true;
+        else if ( $billable === false || $billable === 0 || $billable === '0' )
+            $choice = false;
+        list( $error, $minutes ) = $this->check( $spent );
+        if ( $error !== '' )
+            return array( 'error' => $error, 'field' => 'time', 'minutes' => 0, 'billable' => $choice, 'activity' => '' );
+        list( $error, $stored ) = $this->checkActivity( $activity, (string)$category );
+        return array( 'error' => $error, 'field' => $error !== '' ? 'activity' : '', 'minutes' => $minutes, 'billable' => $choice,
+                      'activity' => $stored );
+    }
+
+    /**
      * Records time on a ticket (staff only; the caller checked the reader). $billable null = the default of the ticket
      * and activity. $activity null or '' = the default activity of the ticket's queue.
      *

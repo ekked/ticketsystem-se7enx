@@ -91,4 +91,42 @@ class ticketsystemTimeActivityTest extends TestCase
         $this->assertTrue( ticketsystemTime::billableFor( 'uncovered', '' ) );
         $this->assertFalse( ticketsystemTime::billableFor( 'uncovered', 'sla:gold' ) );
     }
+
+    public function testReadFormBillableValues()
+    {
+        $t = $this->time();
+        foreach ( array( array( '1', true ), array( 1, true ), array( true, true ), array( '0', false ), array( 0, false ),
+                         array( 'auto', null ), array( '', null ), array( null, null ) ) as $case )
+            $this->assertSame( $case[1], $t->readForm( '45', $case[0], null, 'billing' )['billable'], var_export( $case[0], true ) );
+    }
+
+    public function testReadFormDefaultsTheActivity()
+    {
+        $r = $this->time()->readForm( '45', 'auto', null, 'technical' );
+        $this->assertSame( 'development', $r['activity'] );
+        $this->assertSame( 45, $r['minutes'] );
+        $this->assertSame( '', $r['error'] );
+        $this->assertSame( '', $r['field'] );
+    }
+
+    public function testReadFormRefusesSwitchedOffActivity()
+    {
+        $r = $this->time()->readForm( '45', '1', 'meeting', 'billing' );
+        $this->assertSame( 'This activity cannot be chosen.', $r['error'] );
+        $this->assertSame( 'activity', $r['field'] );
+        $this->assertSame( 45, $r['minutes'] );
+    }
+
+    public function testReadFormReportsTheTimeFirst()
+    {
+        $r = $this->time()->readForm( 'soon', 'auto', 'meeting', 'billing' );
+        $this->assertSame( 'time', $r['field'] );
+        $this->assertNotSame( '', $r['error'] );
+        $this->assertSame( 0, $r['minutes'] );
+    }
+
+    public function testReadFormKeepsAnExplicitActivity()
+    {
+        $this->assertSame( 'support', $this->time()->readForm( '10', '0', 'support', 'technical' )['activity'] );
+    }
 }
