@@ -1,0 +1,112 @@
+<?php
+/**
+ * DB-less tests of the notification preference model and the decision per mail.
+ *
+ * @copyright Copyright (C) 2026 7x. All rights reserved.
+ * @license GNU General Public License v2.0 (or any later version)
+ */
+
+use PHPUnit\Framework\TestCase;
+
+class ticketsystemNotifyTest extends TestCase
+{
+    protected function pref( $scope = 'all', $delivery = 'immediate', $assignment = 'enabled', $sla = 'all' )
+    {
+        return array( 'scope' => $scope, 'delivery' => $delivery, 'assignment' => $assignment, 'sla' => $sla );
+    }
+
+    protected function facts( array $over = array() )
+    {
+        return $over + array( 'own' => false, 'required' => false, 'involved' => true );
+    }
+
+    public function testCleanReplacesInvalidValues()
+    {
+        $c = ticketsystemNotify::clean( array( 'scope' => 'bogus', 'delivery' => 'daily', 'assignment' => array(), 'extra' => 'x' ) );
+        $this->assertSame( array( 'scope' => 'all', 'delivery' => 'daily', 'assignment' => 'enabled', 'sla' => 'all' ), $c );
+        $this->assertSame( ticketsystemNotify::DEFAULTS, ticketsystemNotify::clean( array() ) );
+    }
+
+    public function testProfileReadsTheBlockAndFallsBack()
+    {
+        $s = new ticketsystemSettings( array( 'NotificationProfile_lead' => array( 'Scope' => 'involved', 'Delivery' => 'weekly', 'Assignment' => 'disabled', 'SLA' => 'breaches' ) ) );
+        $this->assertSame( $this->pref( 'involved', 'immediate', 'disabled', 'breaches' ), ticketsystemNotify::profile( $s, 'lead' ) );
+        $this->assertSame( ticketsystemNotify::DEFAULTS, ticketsystemNotify::profile( $s, 'missing' ) );
+    }
+
+    public function testRoleProfileFirstListedRoleWins()
+    {
+        $map = array( 'Leads' => 'lead', 'Ticket Support' => 'staff' );
+        $this->assertSame( 'lead', ticketsystemNotify::roleProfile( $map, array( 'Ticket Support', 'Leads' ), true, 'staff', 'customer' ) );
+    }
+
+    public function testRoleProfileFallsBackToStaffOrCustomer()
+    {
+        $map = array( 'Leads' => 'lead' );
+        $this->assertSame( 'staff', ticketsystemNotify::roleProfile( $map, array( 'Other' ), true, 'staff', 'customer' ) );
+        $this->assertSame( 'customer', ticketsystemNotify::roleProfile( $map, array(), false, 'staff', 'customer' ) );
+    }
+
+    public function testRequiredPostIsAlwaysSent()
+    {
+        $this->assertSame( 'send', ticketsystemNotify::decidePost( $this->pref( 'none', 'daily' ), $this->facts( array( 'required' => true ) ) ) );
+    }
+
+    public function testScopeNoneSkips()
+    {
+        $this->assertSame( 'skip', ticketsystemNotify::decidePost( $this->pref( 'none' ), $this->facts() ) );
+    }
+
+    public function testInvolvedScopeSkipsUninvolved()
+    {
+        $p = $this->pref( 'involved' );
+        $this->assertSame( 'skip', ticketsystemNotify::decidePost( $p, $this->facts( array( 'involved' => false ) ) ) );
+        $this->assertSame( 'send', ticketsystemNotify::decidePost( $p, $this->facts() ) );
+    }
+
+    public function testOwnCopyOnlyWithImmediate()
+    {
+        $this->assertSame( 'skip', ticketsystemNotify::decidePost( $this->pref( 'all', 'hourly' ), $this->facts( array( 'own' => true ) ) ) );
+        $this->assertSame( 'send', ticketsystemNotify::decidePost( $this->pref( 'all', 'immediate' ), $this->facts( array( 'own' => true ) ) ) );
+    }
+
+    public function testDigestDeliveryQueues()
+    {
+        $this->assertSame( 'digest', ticketsystemNotify::decidePost( $this->pref( 'all', 'hourly' ), $this->facts() ) );
+        $this->assertSame( 'digest', ticketsystemNotify::decidePost( $this->pref( 'all', 'daily' ), $this->facts() ) );
+    }
+
+    public function testStaffOpenerIsNotRequired()
+    {
+        $this->assertSame( 'skip', ticketsystemNotify::decidePost( $this->pref( 'none' ), $this->facts( array( 'required' => false ) ) ) );
+    }
+
+    public function testAssignmentDecisions()
+    {
+        $this->assertSame( 'skip', ticketsystemNotify::decideStaff( $this->pref( 'all', 'immediate', 'disabled' ), 'assignment' ) );
+        $this->assertSame( 'send', ticketsystemNotify::decideStaff( $this->pref( 'all', 'immediate' ), 'assignment' ) );
+        $this->assertSame( 'digest', ticketsystemNotify::decideStaff( $this->pref( 'all', 'daily' ), 'assignment' ) );
+    }
+
+    public function testSlaWarningSkippedForBreachesOnly()
+    {
+        $p = $this->pref( 'all', 'immediate', 'enabled', 'breaches' );
+        $this->assertSame( 'skip', ticketsystemNotify::decideStaff( $p, 'sla', ticketsystemSla::WARNED ) );
+        $this->assertSame( 'send', ticketsystemNotify::decideStaff( $this->pref(), 'sla', ticketsystemSla::WARNED ) );
+    }
+
+    public function testSlaBreachAndManualAlwaysSent()
+    {
+        $p = $this->pref( 'all', 'immediate', 'enabled', 'breaches' );
+        $this->assertSame( 'send', ticketsystemNotify::decideStaff( $p, 'sla', ticketsystemSla::BREACHED ) );
+        $this->assertSame( 'send', ticketsystemNotify::decideStaff( $p, 'sla', ticketsystemSla::WARNED, true ) );
+    }
+
+    public function testSlaNeverDigest()
+    {
+        foreach ( array( 'hourly', 'daily' ) as $d )
+            foreach ( array( 'all', 'breaches' ) as $sla )
+                foreach ( array( 0, 1, 2 ) as $level )
+                    $this->assertNotSame( 'digest', ticketsystemNotify::decideStaff( $this->pref( 'all', $d, 'enabled', $sla ), 'sla', $level ) );
+    }
+}
