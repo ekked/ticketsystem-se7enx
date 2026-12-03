@@ -139,6 +139,23 @@ class ticketsystemFieldRightsCustomTest extends ticketsystemDatabaseTestCase
         return array( $module, $result );
     }
 
+    public function testCannedReplyDoesNotCarryAHiddenCustomField()
+    {
+        $f = $this->contract();
+        $t = $this->ticketIn();
+        $this->seed( $t, $f, 'C-4711' );
+        $c = ticketsystemCannedReply::make( array( 'title' => 'Contract', 'body' => 'Your contract {cf_contract} here', 'category' => '', 'owner_id' => 0,
+            'set_status' => '', 'set_priority' => '', 'assign_self' => 0, 'created_by' => self::ADMIN_ID, 'created' => time() ) );
+        $c->store();
+        $agent = $this->agent();
+        $s = $this->service( $agent );
+        $this->assertSame( 'Your contract C-4711 here', $s->cannedText( $c, $this->reload( $t ) ) );
+        $this->fieldRule( $this->support, 'technical', '*', 'cf_contract', 'hidden' );
+        $this->assertSame( 'Your contract  here', $s->cannedText( $c, $this->reload( $t ) ) );
+        foreach ( $s->cannedChoices( $this->reload( $t ) ) as $choice )
+            $this->assertStringNotContainsString( 'C-4711', $choice['text'] );
+    }
+
     public function testHiddenCustomField()
     {
         $f = $this->contract();

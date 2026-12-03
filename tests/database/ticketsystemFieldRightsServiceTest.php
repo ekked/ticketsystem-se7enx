@@ -295,6 +295,28 @@ class ticketsystemFieldRightsServiceTest extends ticketsystemDatabaseTestCase
         $this->assertTrue( $s->changeQueue( $this->ticketIn( 'billing' ), 'technical' )['ok'] );
     }
 
+    public function testCannedReplyDoesNotCarryAHiddenPriorityOrQueue()
+    {
+        $id = $this->canned( array( 'body' => 'Priority {priority} in {queue}' ) );
+        $c = ticketsystemCannedReply::fetchBy( array( 'id' => $id ) )[0];
+        $t = $this->ticketIn( 'technical' );
+        $s = $this->service( $this->agent() );
+        $this->assertStringNotContainsString( '{', $s->cannedText( $c, $t ) );
+        $this->assertStringContainsString( 'Priority Medium in', $s->cannedText( $c, $t ) );
+        $this->fieldRule( $this->support, '*', '*', 'priority', 'hidden' );
+        $this->assertSame( 'Priority  in ' . $this->queueLabel( 'technical' ), $s->cannedText( $c, $t ) );
+        $this->fieldRule( $this->support, '*', '*', 'queue', 'hidden' );
+        $this->assertSame( 'Priority  in ', $s->cannedText( $c, $t ) );
+        $choices = array_column( $s->cannedChoices( $t ), 'text', 'id' );
+        $this->assertSame( 'Priority  in ', $choices[$id] );
+    }
+
+    private function queueLabel( string $queue ): string
+    {
+        $cats = ticketsystemSettings::instance()->categories();
+        return (string)$cats[$queue];
+    }
+
     public function testHiddenAssigneeCannotBeClaimed()
     {
         $this->fieldRule( $this->support, '*', '*', 'assignee', 'hidden' );

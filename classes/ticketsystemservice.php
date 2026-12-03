@@ -1554,14 +1554,35 @@ class ticketsystemService
         $me = eZContentObject::fetch( $this->access->userId() );
         $cats = $this->settings->categories();
         $prios = $this->settings->priorities();
-        return self::expand( (string)$c->attribute( 'body' ), ticketsystemFields::cannedValues( $t ) + self::cannedValues( array(
+        return self::expand( (string)$c->attribute( 'body' ), $this->withoutHiddenFields( $t, ticketsystemFields::cannedValues( $t ) + self::cannedValues( array(
             'number' => (string)$t->attribute( 'number' ), 'subject' => (string)$t->attribute( 'subject' ),
             'status' => $this->settings->statusSet()->label( $t->attribute( 'status' ) ),
             'queue' => isset( $cats[$t->attribute( 'category' )] ) ? $cats[$t->attribute( 'category' )] : '',
             'priority' => isset( $prios[$t->attribute( 'priority' )] ) ? $prios[$t->attribute( 'priority' )] : '',
             'customer' => $opener ? (string)$opener->attribute( 'name' ) : '', 'customer_first' => self::firstNameOf( $opener ),
             'staff' => $me ? (string)$me->attribute( 'name' ) : '', 'staff_first' => self::firstNameOf( $me ),
-            'site_url' => $this->mailer->siteUrl(), 'site' => $this->mailer->brand() ) ) );
+            'site_url' => $this->mailer->siteUrl(), 'site' => $this->mailer->brand() ) ) ) );
+    }
+
+    /**
+     * Blanks the placeholder values of the fields the rules hide from the reader (cf_<identifier>, queue, priority); a
+     * field whose rules cannot be read counts as hidden. The one place canned texts and their previews pass through.
+     *
+     * @param string[] $values placeholder => value
+     * @return string[]
+     */
+    protected function withoutHiddenFields( ticketsystemTicket $t, array $values )
+    {
+        foreach ( $values as $name => $value )
+        {
+            $field = strncmp( $name, 'cf_', 3 ) === 0 ? $name : ( $name === 'queue' || $name === 'priority' ? $name : null );
+            if ( $field === null )
+                continue;
+            $right = $this->rules()->fieldRight( $t, $field );
+            if ( $right === null || $right['mode'] === 'hidden' )
+                $values[$name] = '';
+        }
+        return $values;
     }
 
     /**

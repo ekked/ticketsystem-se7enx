@@ -159,7 +159,7 @@ A field is required for a person in a status when a rule says so for that status
 ### What hidden covers
 
 A hidden field is not rendered in the ticket view and its forms (no value, no control), is left out of the per-ticket
-field list and the history the service hands out for that person, and cannot be changed by them. It is not hidden from the lists, the
+field list and the history the service hands out for that person, is blanked in canned reply texts, and cannot be changed by them. It is not hidden from the lists, the
 desk, the search, reports and CSV exports: those follow the read scope and a custom field's staff-only setting. A list
 shows many tickets in many statuses, so a column that depends on the status would leak through sorting and filtering
 anyway. To keep a field from customers, mark it staff-only.
