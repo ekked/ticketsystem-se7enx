@@ -29,6 +29,12 @@ class ticketsystemQuery
     protected $settings;
     /** @var array|null the spec of this reader */
     protected $spec;
+    /** @var bool whether the last where clause was cut by a limit */
+    protected $incomplete = false;
+    /** @var array ticket id => true where the words of the last where clause matched a note but no post */
+    protected $noteOnly = array();
+    /** @var string the LIKE pattern of the words of the last where clause */
+    protected $like = '';
 
     public function __construct( ticketsystemAccess $access, ?ticketsystemSettings $settings = null )
     {
@@ -239,6 +245,11 @@ class ticketsystemQuery
         $by[] = 'id ' . $dir;
         $out['total'] = ticketsystemTicket::countWhere( $where );
         $out['tickets'] = ticketsystemTicket::fetchWhere( $where, max( 0, (int)$offset ), max( 1, (int)$limit ), implode( ', ', $by ) );
+        $out['incomplete'] = $this->incomplete;
+        // found "in a note" only when neither the subject nor a post matched
+        foreach ( $out['tickets'] as $t )
+            if ( isset( $this->noteOnly[(int)$t->attribute( 'id' )] ) && !ticketsystemReport::likeMatches( $this->like, (string)$t->attribute( 'subject' ) ) )
+                $out['in_notes'][(int)$t->attribute( 'id' )] = true;
         return $out;
     }
 
@@ -261,9 +272,18 @@ class ticketsystemQuery
         return $out;
     }
 
+    /** Whether the last where() or run() was cut by MaxCandidates or MaxMatches. */
+    public function incomplete()
+    {
+        return $this->incomplete;
+    }
+
     /** @param array $def a normalized definition */
     protected function whereFor( array $def, $now, $withStatus )
     {
+        $this->incomplete = false;
+        $this->noteOnly = array();
+        $this->like = '';
         $base = $this->access->listConditions();
         if ( $base === null )
             return null;
@@ -271,8 +291,6 @@ class ticketsystemQuery
         $filter = $def['filter'];
         $parts = $base === '1=1' ? array() : array( '(' . $base . ')' );
         foreach ( self::conditions( $filter, $quote, $this->access->userId(), $now ) as $c )
-            $parts[] = $c;
-        foreach ( $this->extraConditions( $def, $now ) as $c )
             $parts[] = $c;
         if ( $withStatus )
         {
@@ -282,13 +300,115 @@ class ticketsystemQuery
             if ( $sc !== '' )
                 $parts[] = $sc;
         }
-        return $parts ? implode( ' AND ', $parts ) : '1=1';
+        $where = $parts ? implode( ' AND ', $parts ) : '1=1';
+        // words and side-table conditions are matched among the tickets $where already allows
+        foreach ( $this->extraConditions( $def, $where ) as $c )
+            $where .= ' AND ' . $c;
+        return $where;
     }
 
-    /** Conditions beyond the plain filter (words, custom fields); none yet. */
-    protected function extraConditions( array $def, $now )
+    /**
+     * Conditions beyond the plain filter, matched in other tables among the candidates of $where.
+     *
+     * @param string $where the reader's scope, the status and the ticket-column conditions
+     * @return string[]
+     */
+    protected function extraConditions( array $def, $where )
     {
-        return array();
+        $q = isset( $def['filter']['q'] ) ? trim( (string)$def['filter']['q'] ) : '';
+        if ( $q === '' )
+            return array();
+        $quote = ticketsystemDesk::quoter();
+        if ( preg_match( ticketsystemDesk::NUMBER_PATTERN, $q ) )
+            return array( 'number = ' . $quote( strtoupper( $q ) ) );
+        $like = ticketsystemDesk::likePattern( $q );
+        if ( $like === '' )
+            return array();
+        // a project ticket number ("EXP-12") may also be words of a text ("php-8"): either matches
+        $or = preg_match( ticketsystemDesk::PROJECT_NUMBER_PATTERN, $q ) ? array( 'number = ' . $quote( strtoupper( $q ) ) ) : array();
+        $or[] = 'LOWER(subject) LIKE ' . $quote( $like );
+        $incomplete = false;
+        $candidates = $this->candidates( $where, $incomplete );
+        $max = $this->setting( 'MaxMatches', 2000 );
+        $condition = 'LOWER(body) LIKE ' . $quote( $like );
+        $postIds = array_flip( self::matchIds( 'ticketsystem_post', $condition, $candidates, $max, $incomplete ) );
+        // internal notes are matched for staff only, never for a customer
+        $noteIds = $this->access->isStaff()
+                 ? array_flip( self::matchIds( 'ticketsystem_note', $condition, $candidates, $max, $incomplete ) ) : array();
+        $ids = array_keys( $postIds + $noteIds );
+        if ( $ids )
+            $or[] = ticketsystemReport::inList( 'id', $ids );
+        $this->incomplete = $this->incomplete || $incomplete;
+        $this->like = $like;
+        $this->noteOnly = array_diff_key( $noteIds, $postIds );
+        return array( '(' . implode( ' OR ', $or ) . ')' );
+    }
+
+    /**
+     * The ids of the tickets a side condition is matched among: every ticket of $where up to MaxCandidates; null
+     * when the reader may read every ticket and there are more (the side table is then queried first); else the
+     * newest MaxCandidates by last post, and $incomplete is set.
+     *
+     * @return int[]|null
+     */
+    public function candidates( $where, &$incomplete )
+    {
+        $max = $this->setting( 'MaxCandidates', 20000 );
+        if ( ticketsystemTicket::countWhere( $where ) > $max )
+        {
+            if ( $this->access->listConditions() === '1=1' )
+                return null;
+            $incomplete = true;
+        }
+        $rows = eZDB::instance()->arrayQuery( 'SELECT id FROM ticketsystem_ticket WHERE ' . $where . ' ORDER BY last_post DESC, id DESC',
+                                              array( 'limit' => $max ) );
+        $out = array();
+        foreach ( is_array( $rows ) ? $rows : array() as $r )
+            $out[] = (int)$r['id'];
+        return $out;
+    }
+
+    /**
+     * The ticket ids of the rows of a side table that meet a condition. Without candidates the newest $max rows by
+     * id are read and $incomplete is set when the limit is reached; with candidates only their rows are read, in
+     * chunks, without a limit.
+     *
+     * @param string $table a table with a ticket_id column
+     * @param string $condition SQL on that table, every value already quoted or cast by the caller
+     * @param int[]|null $candidateIds
+     * @return int[]
+     */
+    public static function matchIds( $table, $condition, ?array $candidateIds, $max, &$incomplete )
+    {
+        if ( !preg_match( '/^ticketsystem_[a-z_]{1,40}$/D', (string)$table ) || ( $candidateIds !== null && !$candidateIds ) )
+            return array();
+        $db = eZDB::instance();
+        $out = array();
+        if ( $candidateIds === null )
+        {
+            $max = max( 1, (int)$max );
+            $rows = $db->arrayQuery( 'SELECT ticket_id FROM ' . $table . ' WHERE ' . $condition . ' ORDER BY id DESC', array( 'limit' => $max ) );
+            $rows = is_array( $rows ) ? $rows : array();
+            if ( count( $rows ) >= $max )
+                $incomplete = true;
+            foreach ( $rows as $r )
+                $out[(int)$r['ticket_id']] = (int)$r['ticket_id'];
+            return array_values( $out );
+        }
+        foreach ( array_chunk( array_values( array_unique( array_map( 'intval', $candidateIds ) ) ), ticketsystemReport::IN_CHUNK ) as $chunk )
+        {
+            $rows = $db->arrayQuery( 'SELECT ticket_id FROM ' . $table . ' WHERE ' . $condition . ' AND ticket_id IN (' . implode( ',', $chunk ) . ')' );
+            foreach ( is_array( $rows ) ? $rows : array() as $r )
+                $out[(int)$r['ticket_id']] = (int)$r['ticket_id'];
+        }
+        return array_values( $out );
+    }
+
+    /** A positive whole number of [SavedQuerySettings]. */
+    protected function setting( $name, $default )
+    {
+        $v = $this->settings->value( 'SavedQuerySettings', $name, $default );
+        return is_numeric( $v ) && (int)$v > 0 ? (int)$v : (int)$default;
     }
 
     // ------------------------------------------------------------------------------------------------- pure
