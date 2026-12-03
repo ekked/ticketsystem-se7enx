@@ -79,7 +79,7 @@
 {/if}
 {/if}
 
-{if and( $role, $section|eq( 'fields' ) )}
+{if and( $queue|ne( '' ), $role, $section|eq( 'fields' ) )}
 <section class="a4-card" aria-labelledby="ts-r-fields-h">
     <div class="a4-card-head"><h2 class="a4-card-title a4-h3" id="ts-r-fields-h">{'Field rights of %role in %queue'|i18n( $tsI,, hash( '%role', $roles[$role], '%queue', $queues[$queue] ) )|wash}</h2>
         <p class="a4-meta">{'A rule only narrows what the person may do anyway. "No rule" leaves the field as it is; a rule for "Every status" applies where no rule names the ticket\'s status.'|i18n( $tsI )}</p></div>
@@ -105,6 +105,9 @@
 </section>
 {/if}
 
+{if $queue|eq( '' )}
+<p class="a4-meta" id="ts-r-choose">{'Choose a queue to see its rules.'|i18n( $tsI )}</p>
+{/if}
 {if $stale|count}
 <section class="a4-card" aria-labelledby="ts-r-stale-h">
     <div class="a4-card-head"><h2 class="a4-card-title a4-h3" id="ts-r-stale-h">{'Stale rules'|i18n( $tsI )}</h2>

@@ -634,9 +634,13 @@ class ticketsystemRulesAdminTest extends ticketsystemDatabaseTestCase
         $r = $admin->reset( 'billing', true );
         $this->assertTrue( $r['ok'] );
         $this->assertStringContainsString( '("*") still apply', $r['message'] );
+        $this->transitionRow( $role, 'technical', '*', 'closed' );
         $r = $admin->reset( '*', true );
         $this->assertStringContainsString( 'keep them', $r['message'] );
-        $this->assertSame( array(), $this->rows() );
+        $this->assertSame( array( $this->roleId( $role ) . '|technical|*|closed' ), $this->rows() );
+        $this->assertTrue( $admin->reset( 'technical', true )['ok'] );
+        $this->transitionRow( $role, '*', '*', 'closed' );
+        $this->assertSame( 'The rows for every queue ("*") were removed.', $admin->reset( '*', true )['message'] );
         $this->assertSame( 'The queue follows today\'s rules again.', $admin->reset( 'billing', true )['message'] );
     }
 
@@ -682,5 +686,29 @@ class ticketsystemRulesAdminTest extends ticketsystemDatabaseTestCase
                     $this->assertStringContainsString( 'name="RulesSave"', $html, $design );
                 $this->assertStringContainsString( 'gone_status', $html, "$design: the stale row is listed" );
             }
+    }
+
+    public function testThePageWithoutAQueueRendersNoSaveForm()
+    {
+        $role = $this->makeRole( 'nq' );
+        $this->transitionRow( $role, 'billing', '*', 'closed' );
+        $admin = $this->adminFor( $this->admin() );
+        foreach ( array( 'transitions', 'fields' ) as $section )
+            foreach ( array( 'standard', 'admin4' ) as $design )
+                foreach ( array( 0, $this->roleId( $role ) ) as $roleId )
+                {
+                    $vars = $admin->pageVars( $section, $roleId, '' );
+                    $vars['queue_param'] = '';
+                    $tpl = eZTemplate::factory();
+                    foreach ( $vars + array( 'ts_token' => 'tok', 'ts_token_field' => 'TsToken', 'ts_messages' => array(), 'ts_errors' => array(),
+                                             'ts_view' => 'rules', 'ts_chrome' => 'standard', 'ts_admin' => array( 'may_create' => false, 'is_staff' => true, 'may_report' => false, 'may_rules' => true, 'import' => false ) ) as $k => $v )
+                        $tpl->setVariable( $k, $v );
+                    $html = $tpl->fetch( 'extension/ticketsystem/design/' . $design . '/templates/ticketsystem/rules.tpl' );
+                    $where = "$design $section role $roleId";
+                    foreach ( array( 'RulesSave"', 'RulesSaveFields', 'RulesSeed', 'RulesReset"', 'name="RulesQueue" value=""' ) as $needle )
+                        $this->assertStringNotContainsString( $needle, $html, "$where: $needle" );
+                    $this->assertStringContainsString( 'ts-r-choose', $html, $where );
+                    $this->assertStringNotContainsString( 'Undefined', $html, $where );
+                }
     }
 }

@@ -367,7 +367,7 @@ class ticketsystemRulesAdmin
             return $this->fail( self::WRITE_ERROR );
         $this->audit( $this->auditLine( 'reset', '', $queue, $before, 0 ) );
         if ( $queue === self::ANY )
-            return $this->ok( 'The rows for every queue ("*") were removed. Queues with rules of their own keep them.' );
+            return $this->ok( 'The rows for every queue ("*") were removed.' . ( in_array( true, $this->governed(), true ) ? ' Queues with rules of their own keep them.' : '' ) );
         if ( $this->governed()[$queue] )
             return $this->ok( 'The rows of this queue were removed. The rows for every queue ("*") still apply to it.' );
         return $this->ok( 'The queue follows today\'s rules again.' );
