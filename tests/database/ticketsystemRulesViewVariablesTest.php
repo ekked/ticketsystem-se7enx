@@ -170,4 +170,75 @@ class ticketsystemRulesViewVariablesTest extends ticketsystemDatabaseTestCase
         $this->assertSame( array( 'open' ), $this->ids( $v['staff_choices'] ) );
         $this->assertFalse( $v['may_set_status'] );
     }
+
+    public function testNewFormVariablesEmptyTables()
+    {
+        $settings = ticketsystemSettings::instance();
+        foreach ( array( $this->staffUser( 'nf' ), $this->customer( 'nf' ) ) as $user )
+        {
+            $v = ticketsystemView::newFormVariables( $this->serviceFor( $user ), 'technical', 'high' );
+            $this->assertSame( array( 'priority' => 'editable', 'queue' => 'editable' ), $v['field_rights'] );
+            $this->assertSame( 'technical', $v['category'] );
+            $this->assertSame( 'high', $v['priority'] );
+        }
+        // an unknown queue or priority is the default, as the service takes it
+        $v = ticketsystemView::newFormVariables( $this->serviceFor( $this->customer( 'nf2' ) ), 'nowhere', 'nothing' );
+        $this->assertSame( $settings->defaultCategory(), $v['category'] );
+        $this->assertSame( $settings->defaultPriority(), $v['priority'] );
+    }
+
+    public function testNewFormHidesPriority()
+    {
+        $settings = ticketsystemSettings::instance();
+        $opening = $settings->statusSet()->role( 'Default' );
+        $role = $this->makeRole( 'nfh' );
+        $this->fieldRuleRow( $role, 'technical', $opening, 'priority', 'hidden' );
+        $agent = $this->staffUser( 'nfh' );
+        $this->giveRole( $role, $agent );
+        $v = ticketsystemView::newFormVariables( $this->serviceFor( $agent ), 'technical', 'high' );
+        $this->assertSame( array( 'priority' => 'hidden', 'queue' => 'editable' ), $v['field_rights'] );
+        $this->assertSame( 'technical', $v['category'] );
+        $this->assertSame( $settings->defaultPriority(), $v['priority'] );
+        // another queue is not touched by the rule
+        $v = ticketsystemView::newFormVariables( $this->serviceFor( $agent ), 'general', 'high' );
+        $this->assertSame( 'editable', $v['field_rights']['priority'] );
+        $this->assertSame( 'high', $v['priority'] );
+    }
+
+    public function testNewFormShowsAReadOnlyQueueAsTheDefault()
+    {
+        $settings = ticketsystemSettings::instance();
+        $opening = $settings->statusSet()->role( 'Default' );
+        $role = $this->makeRole( 'nfq' );
+        $this->fieldRuleRow( $role, 'technical', $opening, 'queue', 'readonly' );
+        $agent = $this->staffUser( 'nfq' );
+        $this->giveRole( $role, $agent );
+        $v = ticketsystemView::newFormVariables( $this->serviceFor( $agent ), 'technical', 'high' );
+        $this->assertSame( 'readonly', $v['field_rights']['queue'] );
+        $this->assertSame( $settings->defaultCategory(), $v['category'] );
+    }
+
+    public function testNewFormMarksARuleRequiredCustomField()
+    {
+        $opening = ticketsystemSettings::instance()->statusSet()->role( 'Default' );
+        $this->makeField( array( 'identifier' => 'nfcontract', 'name' => 'Contract' ) );
+        $role = $this->makeRole( 'nfr' );
+        $this->fieldRuleRow( $role, 'technical', $opening, 'cf_nfcontract', 'required' );
+        $agent = $this->staffUser( 'nfr' );
+        $this->giveRole( $role, $agent );
+        $this->actAs( $agent );
+        $rows = ( new ticketsystemFields( new ticketsystemAccess( eZUser::currentUser() ) ) )->formRows( 'technical' );
+        $found = array_values( array_filter( $rows, function ( $r ) { return $r['identifier'] === 'nfcontract'; } ) );
+        $this->assertCount( 1, $found );
+        $this->assertSame( 1, $found[0]['required'] );
+    }
+
+    public function testNewFormWithUnreadableRulesShowsReadOnly()
+    {
+        ticketsystemRules::reset();
+        $this->actAs( $this->staffUser( 'nfu' ) );
+        $service = new ticketsystemViewVariablesUnreadableService( new ticketsystemAccess( eZUser::currentUser() ) );
+        $v = ticketsystemView::newFormVariables( $service, 'technical', 'high' );
+        $this->assertSame( array( 'priority' => 'readonly', 'queue' => 'readonly' ), $v['field_rights'] );
+    }
 }

@@ -190,6 +190,40 @@ class ticketsystemService
     }
 
     /**
+     * What the new-ticket form offers for queue and priority: the same decisions newTicketRights() makes when the form
+     * is sent. A queue the person may not choose is the default queue and the priority is looked up in the queue the
+     * ticket ends up in; a priority the person may not choose is the default. Unreadable rules give read-only fields.
+     *
+     * @param string $category the queue the form was drawn for
+     * @param string $priority the priority the form holds
+     * @return array category, priority, queue and priority modes (editable, required, readonly or hidden)
+     */
+    public function newFormRights( $category, $priority )
+    {
+        $category = (string)$category;
+        $priority = (string)$priority;
+        if ( !isset( $this->settings->categories()[$category] ) )
+            $category = $this->settings->defaultCategory();
+        if ( !isset( $this->settings->priorities()[$priority] ) )
+            $priority = $this->settings->defaultPriority();
+        $status = $this->settings->statusSet()->role( 'Default' );
+        $mode = function ( $right ) {
+            return $right['required'] ? 'required' : $right['mode'];
+        };
+        $queue = $this->rules()->fieldRightIn( $category, $status, 'queue', true );
+        if ( $queue === null )
+            return array( 'category' => $category, 'priority' => $priority, 'queue' => 'readonly', 'priority_mode' => 'readonly' );
+        if ( $queue['mode'] !== 'editable' )
+            $category = $this->settings->defaultCategory();
+        $right = $this->rules()->fieldRightIn( $category, $status, 'priority', true );
+        if ( $right === null )
+            return array( 'category' => $category, 'priority' => $priority, 'queue' => 'readonly', 'priority_mode' => 'readonly' );
+        if ( $right['mode'] !== 'editable' )
+            $priority = $this->settings->defaultPriority();
+        return array( 'category' => $category, 'priority' => $priority, 'queue' => $mode( $queue ), 'priority_mode' => $mode( $right ) );
+    }
+
+    /**
      * The custom fields that are required for the person by the rules of the opening status and were not stored.
      * Only a form that named the fields it showed (fields_sent) is held to this, like validateFields(); a channel
      * without a form is not. After a queue fallback only the fields the form named count: it was drawn for the queue

@@ -112,6 +112,21 @@ class ticketsystemView
         );
     }
 
+    /**
+     * What the new-ticket form needs to leave out or show as text a queue or priority the person may not choose.
+     *
+     * @param string $category the queue the form is drawn for
+     * @param string $priority the priority it holds
+     * @return array category and priority to show, field_rights (priority and queue: editable, required, readonly or
+     *               hidden); empty rule tables give the input back and editable fields
+     */
+    public static function newFormVariables( ticketsystemService $service, $category, $priority )
+    {
+        $r = $service->newFormRights( $category, $priority );
+        return array( 'category' => $r['category'], 'priority' => $r['priority'],
+                      'field_rights' => array( 'priority' => $r['priority_mode'], 'queue' => $r['queue'] ) );
+    }
+
     /** The statuses without repeats: those of the set's staff choices first, in their order, then the others. */
     protected static function inSetOrder( ticketsystemStatusSet $set, array $ids )
     {

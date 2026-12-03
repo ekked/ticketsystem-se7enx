@@ -112,4 +112,26 @@ class ticketsystemRulesTemplateTest extends TestCase
         foreach ( self::DESIGNS as $design )
             $this->assertSame( 0, ticketsystemAdminStylingTest::inlineCssCount( file_get_contents( __DIR__ . '/../design/' . $design . '/templates/ticketsystem/view.tpl' ) ), $design );
     }
+
+    public function testNewFormGuardsQueueAndPriority()
+    {
+        foreach ( self::DESIGNS as $design )
+        {
+            $file = __DIR__ . '/../design/' . $design . '/templates/ticketsystem/new.tpl';
+            $this->assertFileExists( $file );
+            $src = preg_replace( '/\{\*.*?\*\}/s', '', file_get_contents( $file ) );
+            foreach ( array( 'queue' => 'ts-category', 'priority' => 'ts-priority' ) as $field => $id )
+            {
+                $pos = strpos( $src, 'id="' . $id . '"' );
+                $this->assertNotFalse( $pos, "$design $id" );
+                $cond = $this->openConditions( $src, $pos );
+                $this->assertStringContainsString( "\$field_rights.$field", $cond, "$design $id is not inside a check of its field right" );
+                // a read-only value is text, not a control
+                $this->assertStringContainsString( 'id="' . $id . '-readonly"', $src, $design );
+            }
+            foreach ( array( "'hidden'", "'readonly'", "'required'" ) as $mode )
+                $this->assertStringContainsString( $mode, $src, $design );
+            $this->assertSame( 0, ticketsystemAdminStylingTest::inlineCssCount( file_get_contents( $file ) ), $design );
+        }
+    }
 }

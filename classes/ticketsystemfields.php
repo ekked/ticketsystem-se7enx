@@ -220,9 +220,16 @@ class ticketsystemFields
     {
         $stored = $t !== null ? ticketsystemFieldValue::forTicket( $t->attribute( 'id' ) ) : array();
         $rows = array();
+        $opening = $this->settings->statusSet()->role( 'Default' );
         foreach ( $this->editableFields( $category, $t ) as $f )
         {
             $id = $f['identifier'];
+            if ( $t === null )
+            {
+                // a new ticket: the form marks what the rules of the opening status require, as the service will check it
+                $right = $this->rules()->fieldRightIn( (string)$category, $opening, 'cf_' . $id, true );
+                $f['rule_required'] = $right !== null && $right['required'] ? 1 : 0;
+            }
             $multi = $f['field_type'] === 'multichoice';
             if ( array_key_exists( $id, $posted ) )
             {
