@@ -10,7 +10,7 @@ reader's own rights (see below).
 
 | Filter | Values |
 |---|---|
-| `q` | words, at most 100 characters; a whole ticket number opens the view on that number only |
+| `q` | words, at most 100 characters; a whole ticket number in the year form (`7X-2026-00042`) opens the view on that number only; a project number such as `EXP-12` matches that number or the words |
 | `status` | `active` (not resolved), `done` (resolved or closed), `all` (any status), or one status of the set |
 | `category` | a queue identifier |
 | `priority` | a priority identifier |
@@ -28,8 +28,8 @@ the reader has no right to use is never offered.
 ### Relative dates
 
 A date is `YYYY-MM-DD`, `today`, `today-<n>` or `today+<n>`, with `n` up to 3660. The relative forms are worked out
-each time the view is opened, so `opened_from` = `today-7` always means the last week. `today-30` to `today` is the
-last thirty days, inclusive of today.
+each time the view is opened, so `opened_from` = `today-7` always means the last week. `today-29` to `today` is the
+last thirty days, counting today.
 
 ## Words
 
@@ -59,7 +59,8 @@ Every field the reader may see is also a column, named after the field. These co
 
 A field is left out for a reader who may not see it: a staff-only field and a staff member field never appear in a
 customer's view, and a field that the role rules hide in a ticket's status counts only for the tickets where the
-reader sees it. A field that is retired or no longer applies to a queue matches nothing.
+reader sees it. A field that is retired, or that the reader cannot see in any queue (per-role rules, staff-only), is left out with a
+sentence. A field that no longer applies to some queues matches only the tickets of the queues it still applies to.
 
 ## Columns, sort and page size
 
@@ -81,7 +82,8 @@ reader sees it. A field that is retired or no longer applies to a queue matches 
 | `last_post` | the time of the last post | yes | no |
 | `source` | how the ticket was opened | no | yes |
 
-A view needs at least one column. The page size is one of the sizes the help desk offers.
+A view needs at least one column. The page size is one of the sizes in `[SavedQuerySettings]` `PageSizes[]` (default 10, 25, 50, 100); the section is
+read with these defaults when it is not set.
 
 ## Scope
 

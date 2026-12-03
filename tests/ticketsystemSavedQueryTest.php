@@ -447,8 +447,17 @@ class ticketsystemSavedQueryTest extends TestCase
         $file = dirname( __DIR__ ) . '/doc/saved-queries.md';
         $this->assertFileExists( $file );
         $text = (string)file_get_contents( $file );
-        $keys = array_merge( array_keys( $this->spec( true )['filters'] ), array_keys( ticketsystemQuery::columnCatalog() ) );
-        foreach ( $keys as $key )
-            $this->assertStringContainsString( '`' . $key . '`', $text, 'doc/saved-queries.md does not name `' . $key . '`' );
+        $sections = preg_split( '/^## /m', $text );
+        $byTitle = array();
+        foreach ( $sections as $section )
+            $byTitle[strtok( $section, "\n" )] = $section;
+        $filters = isset( $byTitle['Filters'] ) ? $byTitle['Filters'] : '';
+        $columns = isset( $byTitle['Columns, sort and page size'] ) ? $byTitle['Columns, sort and page size'] : '';
+        $this->assertNotSame( '', $filters );
+        $this->assertNotSame( '', $columns );
+        foreach ( array_keys( $this->spec( true )['filters'] ) as $key )
+            $this->assertMatchesRegularExpression( '/^\|[^|\n]*`' . preg_quote( $key, '/' ) . '`/m', $filters, 'filter table lacks `' . $key . '`' );
+        foreach ( array_keys( ticketsystemQuery::columnCatalog() ) as $key )
+            $this->assertMatchesRegularExpression( '/^\| `' . preg_quote( $key, '/' ) . '` \|/m', $columns, 'column table lacks `' . $key . '`' );
     }
 }
