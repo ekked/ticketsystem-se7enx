@@ -46,12 +46,17 @@ then nothing about time changes.
 
 Policy `ticketsystem/report`, within the reader's read scope; in the left menu under Manage, **Time**.
 
-- View parameters, never GET: `(from)`, `(to)` (YYYY-MM-DD, inclusive; default this month), `(account)/<account key>`
-  (e.g. `katalyst:12`), `(user)/<staff user id>`, `(billable)/yes|no`, `(billed)/yes|no`, `(format)/csv`. The filter
-  form posts (`TimeRun`) and is redirected to them.
-- Figures: in all, billable, covered by an SLA or warranty, billed; sums per account and per staff member; the entries.
-- **CSV**: date, ticket, account, staff, minutes, hours, billable, covered_by, billed, billing_ref, remark. Never the
-  text of a post or a note, never a customer's name or address. A remark starting with `= + - @` is prefixed with `'`.
+- View parameters, never GET: `(from)`, `(to)` (YYYY-MM-DD, inclusive; default this month),
+  `(account)/<account key>` (e.g. `katalyst:12`), `(user)/<staff user id>`, `(billable)/yes|no`, `(billed)/yes|no`,
+  `(activity)/<identifier>|none`, `(format)/csv`. `(activity)` takes an activity identifier (lower case, starts with a
+  letter, at most 32 characters; configured, switched off or no longer configured) or `none` for entries without an
+  activity; a malformed value is ignored. The filter form posts (`TimeRun`) and is redirected to them.
+- Figures: in all, billable, covered by an SLA or warranty, billed; sums per account, per staff member and per
+  activity (configured activities in their order, then those no longer configured, entries without an activity
+  last); the entries.
+- **CSV**: date, ticket, account, staff, minutes, hours, billable, covered_by, billed, billing_ref, remark, activity
+  (the identifier), activity_name. Never the text of a post or a note, never a customer's name or address. A remark
+  or activity name starting with a formula character (`= + - @`) is prefixed with `'`.
 
 ## Billing
 

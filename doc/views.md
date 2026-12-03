@@ -7,7 +7,7 @@
 | `ticketsystem/view/<number>` | `read` | One ticket with every post, oldest first, the reply form, the details and the status actions. A ticket the user may not read answers **404**, like a number that does not exist. `ticketsystem/view/<index id>` redirects to the number. |
 | `ticketsystem/import` | `manage` | The WHMCS import ([import-whmcs.md](import-whmcs.md)): the export's counts, a dry run, what was imported; upload an export (`TicketImportUpload`, file `ImportFile`) and run the import (`TicketImportRun`). Counts only. |
 | `ticketsystem/mailin` | `manage` | Reply by e-mail ([mail-in.md](mail-in.md)): the settings in use and the latest inbound mails (time, result, ticket). |
-| `ticketsystem/time` | `report` | Time tracking (1.2, [time-tracking.md](time-tracking.md)): the entries of a period, the sums per account and staff member, `(format)/csv`. |
+| `ticketsystem/time` | `report` | Time tracking (1.2, [time-tracking.md](time-tracking.md)): the entries of a period, the sums per account, staff member and activity, `(activity)/<identifier>` or `(activity)/none` to filter by activity, `(format)/csv`. |
 | `ticketsystem/tickets` | `use` | The original list of ticketsystem 1.x (the folder `[TicketSettings] TicketNodeID`); without that folder it redirects to `ticketsystem/list`. |
 
 ## Forms
