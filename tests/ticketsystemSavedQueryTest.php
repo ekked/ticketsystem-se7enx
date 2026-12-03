@@ -561,4 +561,20 @@ class ticketsystemSavedQueryTest extends TestCase
         foreach ( array_keys( ticketsystemQuery::columnCatalog() ) as $key )
             $this->assertMatchesRegularExpression( '/^\| `' . preg_quote( $key, '/' ) . '` \|/m', $columns, 'column table lacks `' . $key . '`' );
     }
+    public function testViewsDocumentationNamesNewParametersAndButtons()
+    {
+        $file = dirname( __DIR__ ) . '/doc/views.md';
+        $this->assertFileExists( $file );
+        $text = (string)file_get_contents( $file );
+        foreach ( array( 'ticketsystem/queries', '(query)/<id>', '(format)/csv', '(offset)/<n>', 'QuerySave', 'QueryDelete', 'saved_queries', 'Export CSV' ) as $needle )
+            $this->assertStringContainsString( $needle, $text, "doc/views.md does not name $needle" );
+        // every view parameter and POST button the form and the list module read
+        $source = (string)file_get_contents( dirname( __DIR__ ) . '/modules/ticketsystem/queries.php' ) . (string)file_get_contents( dirname( __DIR__ ) . '/modules/ticketsystem/list.php' );
+        $this->assertSame( 1, preg_match_all( '/hasPostVariable\( \'(Query[A-Za-z]+)\' \)/', $source, $m ) > 0 ? 1 : 0 );
+        foreach ( array_unique( $m[1] ) as $button )
+            if ( $button !== 'QueryInMenu' )
+                $this->assertStringContainsString( $button, $text, "doc/views.md does not name the button $button" );
+        foreach ( array( 'QueryName', 'QueryVisibility', 'QueryGroup', 'QueryInMenu', 'QueryFilter', 'QueryField', 'QueryColumns', 'QuerySort', 'QueryOrder', 'QueryLimit' ) as $field )
+            $this->assertStringContainsString( $field, $text, "doc/views.md does not name the form field $field" );
+    }
 }
