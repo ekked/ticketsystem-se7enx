@@ -17,6 +17,144 @@ class ticketsystemNotify
     const SLA = array( 'all', 'breaches' );
     const DEFAULTS = array( 'scope' => 'all', 'delivery' => 'immediate', 'assignment' => 'enabled', 'sla' => 'all' );
 
+    /** Preference key => column of ticketsystem_notify. */
+    const COLUMNS = array( 'scope' => 'post_scope', 'delivery' => 'delivery', 'assignment' => 'assign_notice', 'sla' => 'sla_alerts' );
+
+    /** @var ticketsystemSettings */
+    protected $settings;
+
+    public function __construct( ?ticketsystemSettings $settings = null )
+    {
+        $this->settings = $settings ?: ticketsystemSettings::instance();
+    }
+
+    /**
+     * Whether users can choose; when not, everybody gets the built-in default.
+     *
+     * @return bool
+     */
+    public function enabled()
+    {
+        return $this->settings->value( 'NotificationSettings', 'Preferences', 'enabled' ) === 'enabled';
+    }
+
+    /**
+     * The default of a user: the profile of the first of the user's roles listed in RoleProfiles[], else the
+     * profile for staff or customers.
+     *
+     * @param eZUser $user
+     * @return array
+     */
+    public function defaults( eZUser $user )
+    {
+        $names = array();
+        foreach ( $user->roles() as $role )
+            $names[] = (string)$role->attribute( 'name' );
+        $map = $this->settings->value( 'NotificationSettings', 'RoleProfiles', array() );
+        $name = self::roleProfile( is_array( $map ) ? $map : array(), $names, ( new ticketsystemAccess( $user ) )->isStaff(),
+                                   (string)$this->settings->value( 'NotificationSettings', 'StaffProfile', 'staff' ),
+                                   (string)$this->settings->value( 'NotificationSettings', 'CustomerProfile', 'customer' ) );
+        return self::profile( $this->settings, $name );
+    }
+
+    /**
+     * The preference in force for a user: the stored one (invalid values replaced by the default's), or the default.
+     *
+     * @param eZUser $user
+     * @return array the four keys and custom (true when the user saved a choice)
+     */
+    public function forUser( eZUser $user )
+    {
+        if ( !$this->enabled() )
+            return self::DEFAULTS + array( 'custom' => false );
+        $default = $this->defaults( $user );
+        $row = $this->row( $user );
+        if ( !$row )
+            return $default + array( 'custom' => false );
+        $out = array();
+        foreach ( self::COLUMNS as $key => $column )
+        {
+            $value = (string)$row->attribute( $column );
+            $out[$key] = in_array( $value, self::allowed( $key ), true ) ? $value : $default[$key];
+        }
+        return $out + array( 'custom' => true );
+    }
+
+    /**
+     * Stores the choice of a user. A missing key keeps the default's value; the options for assignment notices and
+     * SLA alerts are only for staff and are ignored for everybody else.
+     *
+     * @param eZUser $user
+     * @param array $input scope, delivery, assignment, sla
+     * @param bool $isStaff
+     * @return array ok, message, errors
+     */
+    public function save( eZUser $user, array $input, $isStaff )
+    {
+        $default = $this->defaults( $user );
+        $new = array();
+        foreach ( self::COLUMNS as $key => $column )
+        {
+            if ( !$isStaff && ( $key === 'assignment' || $key === 'sla' ) )
+                $new[$key] = $default[$key];
+            elseif ( !isset( $input[$key] ) || $input[$key] === '' )
+                $new[$key] = $default[$key];
+            elseif ( is_string( $input[$key] ) && in_array( $input[$key], self::allowed( $key ), true ) )
+                $new[$key] = $input[$key];
+            else
+                return array( 'ok' => false, 'message' => 'Please choose one of the offered options.', 'errors' => array( 'Please choose one of the offered options.' ) );
+        }
+        $row = $this->row( $user ) ?: ticketsystemNotifyPref::make( array( 'user_id' => (int)$user->attribute( 'contentobject_id' ) ) );
+        foreach ( self::COLUMNS as $key => $column )
+            $row->setAttribute( $column, $new[$key] );
+        $row->setAttribute( 'modified', time() );
+        $row->store();
+        return array( 'ok' => true, 'message' => 'Your notification settings are saved.', 'errors' => array() );
+    }
+
+    /**
+     * Removes the stored choice: the user gets the default of the role again.
+     *
+     * @param eZUser $user
+     * @return array ok, message, errors
+     */
+    public function reset( eZUser $user )
+    {
+        foreach ( ticketsystemNotifyPref::fetchBy( array( 'user_id' => (int)$user->attribute( 'contentobject_id' ) ) ) as $row )
+            $row->remove();
+        return array( 'ok' => true, 'message' => 'You get the mails of the default again.', 'errors' => array() );
+    }
+
+    /**
+     * Whether a user has to do with a ticket: opened it, is assigned to it or wrote a post in it.
+     *
+     * @param ticketsystemTicket $t
+     * @param int $userId
+     * @return bool
+     */
+    public function involved( ticketsystemTicket $t, $userId )
+    {
+        $userId = (int)$userId;
+        if ( $userId <= 0 )
+            return false;
+        if ( (int)$t->attribute( 'opener_id' ) === $userId || (int)$t->attribute( 'assignee_id' ) === $userId )
+            return true;
+        return ticketsystemPostIndex::countBy( array( 'ticket_id' => (int)$t->attribute( 'id' ), 'author_id' => $userId ) ) > 0;
+    }
+
+    /** @return ticketsystemNotifyPref|null */
+    protected function row( eZUser $user )
+    {
+        $rows = ticketsystemNotifyPref::fetchBy( array( 'user_id' => (int)$user->attribute( 'contentobject_id' ) ) );
+        return $rows ? $rows[0] : null;
+    }
+
+    protected static function allowed( $key )
+    {
+        $lists = array( 'scope' => self::SCOPES, 'delivery' => self::DELIVERIES, 'assignment' => self::ASSIGNMENT, 'sla' => self::SLA );
+        return $lists[$key];
+    }
+
     /**
      * The four keys, each missing or invalid value replaced by its default.
      *
