@@ -115,6 +115,7 @@ rules again. The page works without JavaScript. The templates are `design/admin4
 | `ticketsystem/reports` | `report` | the figures of a period and queue, `(format)/csv` the export ([reports.md](reports.md)) |
 | `ticketsystem/canned` | `canned` | the canned replies and macros: list, `(edit)/new`, `(edit)/<id>` ([canned-replies.md](canned-replies.md)) |
 | `ticketsystem/notifications` | `read` | the signed-in user's mail preferences; buttons `TicketNotifySave` (`TicketNotifyScope`, `TicketNotifyDelivery`, for staff `TicketNotifyAssignment`, `TicketNotifySla`) and `TicketNotifyReset`; 404 with `[NotificationSettings] Preferences=disabled` ([notifications.md](notifications.md)) |
+| `ticketsystem/queries` | `query` | the saved views the user sees: list, `(edit)/new` (filled from the desk's view parameters `status`, `q`, `priority`, `category`, `reply`, `assignee`, `sla`, `sort`, `order`; a GET stores nothing), `(edit)/<id>`; buttons `QuerySave` and `QueryDelete`; 404 with `[SavedQuerySettings] Enabled=disabled` and for a view the user may not change ([saved-queries.md](saved-queries.md#keeping-views)) |
 | `ticketsystem/fields` | `manage` to look, `fields` to change | the custom fields: list (with `(queue)/<category>`), `(edit)/new`, `(edit)/<id>` ([custom-fields.md](custom-fields.md)) |
 
 Each has a plain template in `design/standard/templates/ticketsystem/` and one for the administration in

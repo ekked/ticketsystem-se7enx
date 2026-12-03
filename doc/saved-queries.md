@@ -120,3 +120,23 @@ A view keeps what it can still run. When a queue, a priority, a status, a custom
 the reader may no longer use it, that part is left out when the view is opened, with a sentence naming it; the rest of
 the view still runs. A view with no column left shows the default columns, and a page size that is no longer offered
 becomes the default one. Nothing is changed in the stored view until someone saves it.
+
+## Keeping views
+
+The page `ticketsystem/queries` (policy `query`) lists the views the user sees, with their owner and who sees them,
+and opens the form of a new or a stored one: name and sharing, filters, custom fields, columns, sort and page size.
+
+- **New view**: the owner is the signed-in user; a form field cannot name another owner. A user keeps at most
+  `[SavedQuerySettings] MaxPerUser` views of their own (default 50).
+- **Sharing**: private (only the owner), with one of the user's own user groups, or with all staff. Only staff
+  (`manage`) share, each level only with the limitation `QueryShare` that allows it; a customer's view is always private.
+- **Changing and deleting**: the owner, or another staff member who sees a shared view and whose `QueryShare`
+  includes its level. Both the stored and the new sharing must be allowed, so a level taken away meanwhile refuses
+  the next save. A view the user may not change answers "not found".
+- **Checked when saved**: every filter, field, column, sort and page size must be one the user may use; anything else
+  refuses the save and names the field. The name is 1 to 100 characters.
+- **Menu**: a view marked for the menu is listed in the left menu, at most `[SavedQuerySettings] MaxInMenu` (default
+  10), by name.
+
+Every form posts with the form token and is answered with a redirect. With `[SavedQuerySettings] Enabled=disabled`
+the page answers "not found".

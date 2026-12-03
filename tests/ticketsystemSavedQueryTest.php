@@ -322,7 +322,7 @@ class ticketsystemSavedQueryTest extends TestCase
     {
         $expected = array( 'Enabled', 'MaxPerUser', 'MaxInMenu', 'PageSizes', 'DefaultPageSize', 'DefaultColumns', 'CustomerColumns', 'MaxCandidates', 'MaxMatches' );
         $read = array();
-        foreach ( glob( __DIR__ . '/../classes/*.php' ) as $file )
+        foreach ( array_merge( glob( __DIR__ . '/../classes/*.php' ), glob( __DIR__ . '/../modules/ticketsystem/*.php' ) ) as $file )
         {
             preg_match_all( "/(?:'SavedQuerySettings',|setting\\()\\s*'([A-Za-z]+)'/", file_get_contents( $file ), $m );
             $read = array_merge( $read, $m[1] );

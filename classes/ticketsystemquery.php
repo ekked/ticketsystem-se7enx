@@ -297,6 +297,214 @@ class ticketsystemQuery
         return $out;
     }
 
+    // ------------------------------------------------------------------------------------------- keeping views
+
+    /** Whether saved views are switched on ([SavedQuerySettings] Enabled). */
+    public function enabled()
+    {
+        return $this->settings->enabled( 'SavedQuerySettings', 'Enabled', 'enabled' );
+    }
+
+    /** The reader's user group object ids (groups above included). */
+    public function groupIds()
+    {
+        return $this->access->isSignedIn() ? self::ids( (array)$this->access->user()->groups() ) : array();
+    }
+
+    /**
+     * The views this reader sees, by name: their own while holding ticketsystem/query, and as staff the views shared
+     * with them. With $menuOnly the views marked for the menu, at most MaxInMenu. Empty when the feature is off.
+     *
+     * @return ticketsystemSavedQuery[]
+     */
+    public function visible( $menuOnly = false )
+    {
+        $condition = $this->visibleSql();
+        if ( $condition === null )
+            return array();
+        if ( $menuOnly )
+            $condition .= ' AND in_menu = 1';
+        $rows = eZDB::instance()->arrayQuery( 'SELECT * FROM ticketsystem_query WHERE ' . $condition . ' ORDER BY name ASC, id ASC',
+                                              $menuOnly ? array( 'limit' => $this->setting( 'MaxInMenu', 10 ) ) : array() );
+        $out = array();
+        foreach ( is_array( $rows ) ? $rows : array() as $row )
+        {
+            $q = new ticketsystemSavedQuery( $row );
+            if ( $this->maySeeRow( $q ) )
+                $out[] = $q;
+        }
+        return $out;
+    }
+
+    /** One view this reader sees, or null (unknown, not visible, feature off). */
+    public function fetchVisible( $id )
+    {
+        if ( (int)$id <= 0 || $this->visibleSql() === null )
+            return null;
+        $q = ticketsystemSavedQuery::fetchByID( (int)$id );
+        return $q instanceof ticketsystemSavedQuery && $this->maySeeRow( $q ) ? $q : null;
+    }
+
+    /** One view this reader may change or delete, or null. */
+    public function fetchEditable( $id )
+    {
+        $q = $this->fetchVisible( $id );
+        return $q && $this->mayEdit( $q ) ? $q : null;
+    }
+
+    /** Whether this reader may change or delete a view as it is stored. */
+    public function mayEdit( ticketsystemSavedQuery $q )
+    {
+        return $this->enabled() && self::mayKeep( self::levels( $this->access ), $this->access->isStaff(), $this->access->userId(),
+                                                  $this->groupIds(), $q->values() );
+    }
+
+    /**
+     * Stores a new view ($id 0) or changes one. The owner of a new view is the reader; the owner of a changed one
+     * stays. The stored view and the view after the change must both be the reader's to keep, and the visibility
+     * may only move between levels the reader holds.
+     *
+     * @param array $input name, visibility, group_id, in_menu, filter, fields, columns, sort, order, limit
+     * @return array ok, message, errors, id, found (false when $id is not a view this reader may change)
+     */
+    public function save( $id, array $input )
+    {
+        $id = (int)$id;
+        $levels = self::levels( $this->access );
+        $isStaff = $this->access->isStaff();
+        $uid = $this->access->userId();
+        $groups = $this->groupIds();
+        $existing = null;
+        if ( $id > 0 )
+        {
+            $existing = $this->fetchEditable( $id );
+            if ( !$existing )
+                return self::refused( 'This view cannot be found.', array(), false );
+        }
+        else if ( !$this->enabled() || !self::any( $levels ) )
+            return self::refused( 'You may not keep views.' );
+
+        if ( isset( $input['name'] ) && is_scalar( $input['name'] ) )
+            $input['name'] = trim( preg_replace( '/\s+/u', ' ', ticketsystemText::clean( (string)$input['name'] ) ) );
+        $spec = $this->specFor();
+        $v = self::validate( $input, $spec, time() );
+        $errors = $v['errors'];
+        $to = isset( $input['visibility'] ) && is_scalar( $input['visibility'] ) && in_array( (string)$input['visibility'], self::VISIBILITIES, true )
+            ? (string)$input['visibility'] : $v['visibility'];
+        $from = $existing ? (string)$existing->attribute( 'visibility' ) : 'private';
+        $after = array( 'owner_id' => $existing ? (int)$existing->attribute( 'owner_id' ) : $uid, 'visibility' => $to,
+                        'group_id' => $to === 'group' ? $v['group_id'] : 0 );
+        if ( $to === 'group' && $v['group_id'] > 0 && !in_array( $v['group_id'], $groups, true ) )
+            $errors['group_id'] = 'Share the view with one of your own groups.';
+        if ( !self::mayChangeVisibility( $levels, $isStaff, $from, $to )
+             || ( !isset( $errors['group_id'] ) && !self::mayKeep( $levels, $isStaff, $uid, $groups, $after ) ) )
+        {
+            $errors['visibility'] = 'You may not share views this way.';
+            return self::refused( 'You may not share views this way.', $errors );
+        }
+        if ( $errors )
+            return self::refused( 'Please check the form.', $errors );
+        if ( !$existing )
+        {
+            $max = $this->setting( 'MaxPerUser', 50 );
+            if ( ticketsystemSavedQuery::countBy( array( 'owner_id' => $uid ) ) >= $max )
+                return self::refused( sprintf( 'You can keep at most %d views.', $max ) );
+        }
+        $now = time();
+        $q = $existing ?: ticketsystemSavedQuery::make( array( 'owner_id' => $uid, 'created' => $now ) );
+        $q->setAttribute( 'name', $v['name'] );
+        $q->setAttribute( 'visibility', $to );
+        $q->setAttribute( 'group_id', $after['group_id'] );
+        $q->setAttribute( 'in_menu', $v['in_menu'] ? 1 : 0 );
+        $q->setAttribute( 'definition', json_encode( self::normalize( $v['definition'], $spec )['definition'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES ) );
+        $q->setAttribute( 'modified', $now );
+        $q->setAttribute( 'modified_by', $uid );
+        $q->store();
+        return array( 'ok' => true, 'message' => 'The view was saved.', 'errors' => array(), 'id' => (int)$q->attribute( 'id' ), 'found' => true );
+    }
+
+    /**
+     * Deletes a view this reader may change.
+     *
+     * @return array ok, message, found (false when $id is not a view this reader may change)
+     */
+    public function delete( $id )
+    {
+        $q = $this->fetchEditable( (int)$id );
+        if ( !$q )
+            return array( 'ok' => false, 'message' => 'This view cannot be found.', 'found' => false );
+        $q->remove();
+        return array( 'ok' => true, 'message' => 'The view was deleted.', 'found' => true );
+    }
+
+    /**
+     * The form values of a view: a stored one, or a new one filled from the desk's view parameters (status, q,
+     * priority, category, reply, assignee, sla, sort, order); what the reader may not use is left out.
+     *
+     * @return array id, name, visibility, group_id, in_menu, filter, fields, columns, sort, order, limit
+     */
+    public function formValues( ?ticketsystemSavedQuery $q = null, array $params = array() )
+    {
+        $spec = $this->specFor();
+        if ( $q )
+        {
+            $def = self::normalize( $q->decoded(), $spec )['definition'];
+            return array( 'id' => (int)$q->attribute( 'id' ), 'name' => (string)$q->attribute( 'name' ), 'visibility' => (string)$q->attribute( 'visibility' ),
+                          'group_id' => (int)$q->attribute( 'group_id' ), 'in_menu' => (int)$q->attribute( 'in_menu' ) ) + $def;
+        }
+        $def = self::normalize( self::prefill( $params ), $spec )['definition'];
+        return array( 'id' => 0, 'name' => '', 'visibility' => 'private', 'group_id' => 0, 'in_menu' => 0 ) + $def;
+    }
+
+    /**
+     * A definition from the desk's view parameters (pure): the filter keys of the desk, the sort and the order;
+     * nothing else. Values are checked later by normalize().
+     */
+    public static function prefill( array $params )
+    {
+        $filter = array();
+        foreach ( array( 'status', 'q', 'priority', 'category', 'reply', 'assignee', 'sla' ) as $k )
+            if ( isset( $params[$k] ) && is_scalar( $params[$k] ) && trim( rawurldecode( (string)$params[$k] ) ) !== '' )
+                $filter[$k] = trim( rawurldecode( (string)$params[$k] ) );
+        $def = array( 'filter' => $filter );
+        foreach ( array( 'sort', 'order' ) as $k )
+            if ( isset( $params[$k] ) && is_scalar( $params[$k] ) && (string)$params[$k] !== '' )
+                $def[$k] = (string)$params[$k];
+        return $def;
+    }
+
+    /** The SQL condition of the views this reader sees; null when none (feature off, not signed in, no right). */
+    protected function visibleSql()
+    {
+        if ( !$this->enabled() || !$this->access->isSignedIn() )
+            return null;
+        $isStaff = $this->access->isStaff();
+        if ( self::any( self::levels( $this->access ) ) )
+            return self::visibleCondition( $isStaff, $this->access->userId(), $this->groupIds() );
+        if ( !$isStaff )
+            return null;
+        // staff without ticketsystem/query still see the views shared with them
+        $parts = array( "visibility = 'staff'" );
+        if ( $groups = $this->groupIds() )
+            $parts[] = "(visibility = 'group' AND " . ticketsystemReport::inList( 'group_id', $groups ) . ')';
+        return '(' . implode( ' OR ', $parts ) . ')';
+    }
+
+    /** The same rule as visibleSql(), on one row. */
+    protected function maySeeRow( ticketsystemSavedQuery $q )
+    {
+        $row = $q->values();
+        $isStaff = $this->access->isStaff();
+        if ( !self::maySee( $isStaff, $this->access->userId(), $this->groupIds(), $row ) )
+            return false;
+        return self::any( self::levels( $this->access ) ) || ( $isStaff && $row['visibility'] !== 'private' );
+    }
+
+    protected static function refused( $message, array $errors = array(), $found = true )
+    {
+        return array( 'ok' => false, 'message' => $message, 'errors' => $errors, 'id' => 0, 'found' => $found );
+    }
+
     /** Whether the last where() or run() was cut by MaxCandidates or MaxMatches. */
     public function incomplete()
     {
