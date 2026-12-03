@@ -140,6 +140,432 @@ class ticketsystemQuery
         return '(' . implode( ' OR ', $parts ) . ')';
     }
 
+    // ------------------------------------------------------------------------------- definition, spec, validation
+
+    const VERSION = 1;
+    const DATE_KEYS = array( 'opened' => 'created', 'updated' => 'modified', 'due' => 'resolve_due' );
+    const NAME_MAX = 100;
+    const DEFAULT_PAGE_SIZE = 25;
+    const DEFAULT_COLUMNS = array( 'number', 'subject', 'status', 'priority', 'queue', 'assignee', 'last_post' );
+    const CUSTOMER_COLUMNS = array( 'number', 'subject', 'status', 'priority', 'queue', 'last_post' );
+    const VISIBILITIES = array( 'private', 'group', 'staff' );
+
+    /** The columns of a view: key => label, staff only, and the sort key a click on the header uses ('' for none). */
+    public static function columnCatalog()
+    {
+        return array(
+            'number' => array( 'label' => 'Number', 'staff' => false, 'sort' => 'number' ),
+            'subject' => array( 'label' => 'Subject', 'staff' => false, 'sort' => 'subject' ),
+            'account' => array( 'label' => 'Account', 'staff' => true, 'sort' => '' ),
+            'status' => array( 'label' => 'Status', 'staff' => false, 'sort' => 'status' ),
+            'priority' => array( 'label' => 'Priority', 'staff' => false, 'sort' => 'priority' ),
+            'queue' => array( 'label' => 'Queue', 'staff' => false, 'sort' => 'category' ),
+            'assignee' => array( 'label' => 'Assigned to', 'staff' => true, 'sort' => 'assignee' ),
+            'project' => array( 'label' => 'Project', 'staff' => false, 'sort' => '' ),
+            'sla' => array( 'label' => 'SLA', 'staff' => true, 'sort' => 'due' ),
+            'due' => array( 'label' => 'Due', 'staff' => true, 'sort' => 'due' ),
+            'posts' => array( 'label' => 'Posts', 'staff' => false, 'sort' => 'posts' ),
+            'created' => array( 'label' => 'Opened', 'staff' => false, 'sort' => 'created' ),
+            'updated' => array( 'label' => 'Last update', 'staff' => false, 'sort' => 'updated' ),
+            'last_post' => array( 'label' => 'Last post', 'staff' => false, 'sort' => 'last_post' ),
+            'source' => array( 'label' => 'Source', 'staff' => true, 'sort' => '' ),
+        );
+    }
+
+    /** The sort keys of a view: the desk's and the last update; each key lists the columns it sorts by. */
+    public static function sorts()
+    {
+        $spec = ticketsystemDesk::listSpec( array(), array(), array() );
+        return $spec['sorts'] + array( 'updated' => array( 'modified' ) );
+    }
+
+    /**
+     * What a reader may put in a view (pure): every filter with its allowed values, the custom fields, the columns,
+     * the sorts, the page sizes and groups. A customer has no assignee, last post, SLA or due filter, no staff
+     * column and no staff-only field; custom fields are filters only when searchable, columns whatever the reader sees.
+     *
+     * @param array $staff user id => name
+     * @param array $fields custom field rows (id, identifier, name, field_type, options, staff_only, searchable)
+     * @param int[] $pageSizes
+     * @param array $groups user group id => name
+     */
+    public static function spec( array $statuses, array $priorities, array $categories, array $staff, array $fields, $isStaff, array $pageSizes, array $groups )
+    {
+        $isStaff = (bool)$isStaff;
+        $desk = ticketsystemDesk::listSpec( $statuses, $priorities, $categories );
+        $filters = array();
+        foreach ( array( 'status', 'category', 'priority', 'reply', 'assignee', 'sla', 'q' ) as $k )
+            $filters[$k] = $desk['filters'][$k];
+        $filters['sla']['values'] += array( 'on_track' => 'On track', 'none' => 'No target' );
+        $filters['assignee']['values'] = array();
+        foreach ( $staff as $id => $name )
+            if ( (int)$id > 0 )
+                $filters['assignee']['values'][(string)(int)$id] = (string)$name;
+        $filters['project'] = array( 'label' => 'Project', 'type' => 'project' );
+        foreach ( self::DATE_KEYS as $name => $column )
+            foreach ( array( 'from', 'to' ) as $end )
+                $filters[$name . '_' . $end] = array( 'label' => ucfirst( $name ) . ' ' . $end, 'type' => 'date' );
+        if ( !$isStaff )
+            foreach ( array( 'assignee', 'reply', 'sla', 'due_from', 'due_to' ) as $k )
+                unset( $filters[$k] );
+
+        $usable = array();
+        $columns = array();
+        foreach ( self::columnCatalog() as $key => $def )
+            if ( $isStaff || !$def['staff'] )
+                $columns[$key] = $def;
+        foreach ( $fields as $f )
+        {
+            if ( !is_array( $f ) || !ticketsystemDesk::isIdentifier( isset( $f['identifier'] ) ? $f['identifier'] : '' )
+                 || ( !$isStaff && ( !empty( $f['staff_only'] ) || ( isset( $f['field_type'] ) && $f['field_type'] === 'user' ) ) ) )
+                continue;
+            $id = (string)$f['identifier'];
+            $columns['cf_' . $id] = array( 'label' => isset( $f['name'] ) ? (string)$f['name'] : $id, 'staff' => !empty( $f['staff_only'] ), 'sort' => '' );
+            if ( !empty( $f['searchable'] ) )
+                $usable[$id] = array( 'id' => (int)$f['id'], 'identifier' => $id, 'name' => $columns['cf_' . $id]['label'], 'field_type' => (string)$f['field_type'],
+                                      'type' => (string)$f['field_type'], 'options' => isset( $f['options'] ) ? $f['options'] : array(),
+                                      'staff_only' => !empty( $f['staff_only'] ), 'searchable' => true );
+        }
+
+        $sorts = self::sorts();
+        if ( !$isStaff )
+            foreach ( array( 'assignee', 'due' ) as $k )
+                unset( $sorts[$k] );
+        $sizes = array();
+        foreach ( $pageSizes as $s )
+            if ( is_numeric( $s ) && (int)$s > 0 )
+                $sizes[(int)$s] = (int)$s;
+        $sizes = array_values( $sizes );
+        $own = $isStaff ? self::DEFAULT_COLUMNS : self::CUSTOMER_COLUMNS;
+        return array( 'filters' => $filters, 'fields' => $usable, 'columns' => $columns, 'sorts' => $sorts, 'page_sizes' => $sizes,
+                      'groups' => $isStaff ? $groups : array(), 'is_staff' => $isStaff,
+                      'default_columns' => array_values( array_intersect( $own, array_keys( $columns ) ) ),
+                      'default_page_size' => in_array( self::DEFAULT_PAGE_SIZE, $sizes, true ) ? self::DEFAULT_PAGE_SIZE : ( $sizes ? $sizes[0] : self::DEFAULT_PAGE_SIZE ),
+                      'default_sort' => $desk['default_sort'], 'default_order' => $desk['default_order'] );
+    }
+
+    /**
+     * The start of a day (pure): YYYY-MM-DD, "today", "today-<n>" or "today+<n>" with n up to 3660, against $now.
+     *
+     * @return int a timestamp, 0 when the text is not a date
+     */
+    public static function resolveDate( $text, $now )
+    {
+        $text = strtolower( trim( (string)$text ) );
+        if ( preg_match( '/^today(?:([+-])([0-9]{1,4}))?$/D', $text, $m ) )
+        {
+            $days = isset( $m[2] ) ? (int)$m[2] : 0;
+            if ( $days > 3660 )
+                return 0;
+            if ( isset( $m[1] ) && $m[1] === '-' )
+                $days = -$days;
+            return self::addDays( ticketsystemReport::parseDate( date( 'Y-m-d', (int)$now ) ), $days );
+        }
+        return ticketsystemReport::parseDate( $text );
+    }
+
+    /** The start of the day $days after (before for a negative number) the start of the day $dayStart. */
+    protected static function addDays( $dayStart, $days )
+    {
+        return (int)mktime( 0, 0, 0, (int)date( 'n', $dayStart ), (int)date( 'j', $dayStart ) + (int)$days, (int)date( 'Y', $dayStart ) );
+    }
+
+    /**
+     * Checks what a user sent for saving a view (pure, strict): any error refuses the save.
+     *
+     * @param array $input name, visibility, group_id, in_menu, filter, fields, columns, sort, order, limit
+     * @return array definition (the stored JSON as an array), name, visibility, group_id, in_menu, errors (key => message)
+     */
+    public static function validate( array $input, array $spec, $now )
+    {
+        $errors = array();
+        $notAllowed = 'This value is not allowed.';
+        $name = isset( $input['name'] ) && is_scalar( $input['name'] ) ? trim( (string)$input['name'] ) : '';
+        if ( $name === '' || mb_strlen( $name ) > self::NAME_MAX )
+            $errors['name'] = 'Enter a name of 1 to 100 characters.';
+
+        $visibility = isset( $input['visibility'] ) && is_scalar( $input['visibility'] ) ? (string)$input['visibility'] : 'private';
+        if ( !in_array( $visibility, self::VISIBILITIES, true ) )
+        {
+            $errors['visibility'] = $notAllowed;
+            $visibility = 'private';
+        }
+        $groupId = 0;
+        if ( $visibility === 'group' )
+        {
+            $g = isset( $input['group_id'] ) && is_scalar( $input['group_id'] ) ? (string)$input['group_id'] : '';
+            if ( ctype_digit( $g ) && isset( $spec['groups'][(int)$g] ) )
+                $groupId = (int)$g;
+            else
+                $errors['group_id'] = $notAllowed;
+        }
+
+        $filter = array();
+        $raw = isset( $input['filter'] ) && is_array( $input['filter'] ) ? $input['filter'] : array();
+        foreach ( $raw as $key => $value )
+        {
+            $key = (string)$key;
+            if ( is_scalar( $value ) && trim( (string)$value ) === '' )
+                continue;
+            if ( !isset( $spec['filters'][$key] ) )
+            {
+                $errors['filter.' . $key] = $notAllowed;
+                continue;
+            }
+            $clean = self::cleanFilterValue( $spec['filters'][$key], $value );
+            if ( $clean !== null )
+                $filter[$key] = $clean;
+            else
+                $errors['filter.' . $key] = $spec['filters'][$key]['type'] === 'date' ? 'Enter a date as YYYY-MM-DD, today, today-7 or today+2.' : $notAllowed;
+        }
+        $filter = self::inSpecOrder( $filter, array_keys( $spec['filters'] ) );
+
+        $fields = array();
+        $rawFields = isset( $input['fields'] ) && is_array( $input['fields'] ) ? $input['fields'] : array();
+        foreach ( $rawFields as $identifier => $value )
+        {
+            $identifier = (string)$identifier;
+            if ( self::emptyFieldValue( $value ) )
+                continue;
+            if ( !isset( $spec['fields'][$identifier] ) )
+                $errors['fields.' . $identifier] = 'This field does not exist.';
+            else if ( ( $clean = self::cleanFieldValue( $spec['fields'][$identifier], $value ) ) === null )
+                $errors['fields.' . $identifier] = $notAllowed;
+            else
+                $fields[$identifier] = $clean;
+        }
+
+        $columns = array();
+        $rawColumns = isset( $input['columns'] ) && is_array( $input['columns'] ) ? $input['columns'] : array();
+        foreach ( $rawColumns as $c )
+        {
+            if ( is_scalar( $c ) && isset( $spec['columns'][(string)$c] ) )
+                $columns[(string)$c] = true;
+            else
+                $errors['columns'] = $notAllowed;
+        }
+        $columns = array_values( array_intersect( array_keys( $spec['columns'] ), array_keys( $columns ) ) );
+        if ( !$columns && !isset( $errors['columns'] ) )
+            $errors['columns'] = 'Choose at least one column.';
+
+        $sort = isset( $input['sort'] ) && is_scalar( $input['sort'] ) && (string)$input['sort'] !== '' ? (string)$input['sort'] : $spec['default_sort'];
+        if ( !isset( $spec['sorts'][$sort] ) )
+        {
+            $errors['sort'] = $notAllowed;
+            $sort = $spec['default_sort'];
+        }
+        $order = isset( $input['order'] ) && is_scalar( $input['order'] ) && (string)$input['order'] !== '' ? (string)$input['order'] : $spec['default_order'];
+        if ( !in_array( $order, array( 'asc', 'desc' ), true ) )
+        {
+            $errors['order'] = $notAllowed;
+            $order = $spec['default_order'];
+        }
+
+        $limit = $spec['default_page_size'];
+        if ( isset( $input['limit'] ) && is_scalar( $input['limit'] ) && trim( (string)$input['limit'] ) !== '' )
+        {
+            $l = trim( (string)$input['limit'] );
+            if ( ctype_digit( $l ) && in_array( (int)$l, $spec['page_sizes'], true ) )
+                $limit = (int)$l;
+            else
+                $errors['limit'] = 'Choose a page size of the list.';
+        }
+
+        return array( 'definition' => array( 'v' => self::VERSION, 'filter' => $filter, 'fields' => $fields, 'sort' => $sort, 'order' => $order,
+                                             'columns' => $columns, 'limit' => $limit ),
+                      'name' => $name, 'visibility' => $visibility, 'group_id' => $groupId,
+                      'in_menu' => !empty( $input['in_menu'] ) && (string)$input['in_menu'] !== '0', 'errors' => $errors );
+    }
+
+    /**
+     * The definition a view still has under today's spec (pure, lenient): what is no longer allowed is dropped, each
+     * with a sentence for the page; no columns left means the default columns, a page size not offered the default one.
+     *
+     * @param array $definition the stored JSON as an array
+     * @return array definition, left_out (sentences)
+     */
+    public static function normalize( array $definition, array $spec )
+    {
+        $left = array();
+        $filter = array();
+        $raw = isset( $definition['filter'] ) && is_array( $definition['filter'] ) ? $definition['filter'] : array();
+        foreach ( $raw as $key => $value )
+        {
+            $key = (string)$key;
+            if ( is_scalar( $value ) && trim( (string)$value ) === '' )
+                continue;
+            if ( !isset( $spec['filters'][$key] ) )
+            {
+                $left[] = self::leftOut( 'filter', $key );
+                continue;
+            }
+            $clean = self::cleanFilterValue( $spec['filters'][$key], $value );
+            if ( $clean !== null )
+                $filter[$key] = $clean;
+            else if ( $key === 'category' )
+                $left[] = 'The queue ' . self::show( $value ) . ' no longer exists; this filter was left out.';
+            else
+                $left[] = self::leftOut( strtolower( (string)$spec['filters'][$key]['label'] ), self::show( $value ) );
+        }
+        $filter = self::inSpecOrder( $filter, array_keys( $spec['filters'] ) );
+
+        $fields = array();
+        $rawFields = isset( $definition['fields'] ) && is_array( $definition['fields'] ) ? $definition['fields'] : array();
+        foreach ( $rawFields as $identifier => $value )
+        {
+            $identifier = (string)$identifier;
+            if ( self::emptyFieldValue( $value ) )
+                continue;
+            if ( isset( $spec['fields'][$identifier] ) && ( $clean = self::cleanFieldValue( $spec['fields'][$identifier], $value ) ) !== null )
+                $fields[$identifier] = $clean;
+            else
+                $left[] = self::leftOut( 'field', $identifier );
+        }
+
+        $columns = array();
+        $rawColumns = isset( $definition['columns'] ) && is_array( $definition['columns'] ) ? $definition['columns'] : array();
+        foreach ( $rawColumns as $c )
+        {
+            if ( is_scalar( $c ) && isset( $spec['columns'][(string)$c] ) )
+                $columns[(string)$c] = true;
+            else
+                $left[] = self::leftOut( 'column', self::show( $c ) );
+        }
+        $columns = array_values( array_intersect( array_keys( $spec['columns'] ), array_keys( $columns ) ) );
+        if ( !$columns )
+            $columns = $spec['default_columns'];
+
+        $sort = isset( $definition['sort'] ) && is_scalar( $definition['sort'] ) ? (string)$definition['sort'] : $spec['default_sort'];
+        if ( !isset( $spec['sorts'][$sort] ) )
+        {
+            $left[] = self::leftOut( 'sort', $sort );
+            $sort = $spec['default_sort'];
+        }
+        $order = isset( $definition['order'] ) && in_array( $definition['order'], array( 'asc', 'desc' ), true ) ? $definition['order'] : $spec['default_order'];
+
+        $limit = $spec['default_page_size'];
+        if ( isset( $definition['limit'] ) && is_scalar( $definition['limit'] ) )
+        {
+            if ( ctype_digit( (string)$definition['limit'] ) && in_array( (int)$definition['limit'], $spec['page_sizes'], true ) )
+                $limit = (int)$definition['limit'];
+            else
+                $left[] = self::leftOut( 'page size', self::show( $definition['limit'] ) );
+        }
+        return array( 'definition' => array( 'v' => self::VERSION, 'filter' => $filter, 'fields' => $fields, 'sort' => $sort, 'order' => $order,
+                                             'columns' => $columns, 'limit' => $limit ),
+                      'left_out' => $left );
+    }
+
+    /**
+     * The conditions on ticketsystem_ticket of a view's filter (pure; without the reader's scope, the status and the
+     * words, which the run adds). Dates are resolved against $now; every text goes through $quote, every number is cast.
+     *
+     * @param int $me the reader's user id
+     * @return string[]
+     */
+    public static function conditions( array $filter, $quote, $me, $now )
+    {
+        $desk = array();
+        foreach ( array( 'priority', 'category', 'reply', 'assignee' ) as $k )
+            if ( isset( $filter[$k] ) )
+                $desk[$k] = $filter[$k];
+        $sla = isset( $filter['sla'] ) ? (string)$filter['sla'] : '';
+        if ( $sla === 'escalated' || $sla === 'breached' )
+            $desk['sla'] = $sla;
+        $parts = ticketsystemDesk::conditions( $desk, $quote, (int)$me );
+        if ( $sla === 'on_track' )
+            $parts[] = 'escalation = 0 AND (response_due > 0 OR resolve_due > 0)';
+        else if ( $sla === 'none' )
+            $parts[] = 'response_due = 0 AND resolve_due = 0';
+        if ( isset( $filter['project'] ) )
+        {
+            $key = (string)$filter['project'] === 'none' ? '' : ticketsystemProject::cleanKey( $filter['project'] );
+            if ( $key !== '' || (string)$filter['project'] === 'none' )
+                $parts[] = 'project_key = ' . call_user_func( $quote, $key );
+        }
+        foreach ( self::DATE_KEYS as $name => $column )
+        {
+            $from = isset( $filter[$name . '_from'] ) ? self::resolveDate( $filter[$name . '_from'], $now ) : 0;
+            $to = isset( $filter[$name . '_to'] ) ? self::resolveDate( $filter[$name . '_to'], $now ) : 0;
+            if ( $name === 'due' && ( $from || $to ) )
+                $parts[] = 'resolve_due > 0';
+            if ( $from )
+                $parts[] = $column . ' >= ' . $from;
+            if ( $to )
+                $parts[] = $column . ' < ' . self::addDays( $to, 1 );
+        }
+        return $parts;
+    }
+
+    /** The clean form of one filter value by its spec, or null when it is not allowed (pure). */
+    protected static function cleanFilterValue( array $def, $value )
+    {
+        if ( !is_scalar( $value ) )
+            return null;
+        $v = trim( (string)$value );
+        switch ( $def['type'] )
+        {
+            case 'text':
+                $v = mb_substr( $v, 0, (int)$def['max'] );
+                return $v === '' ? null : $v;
+            case 'enum':
+            case 'assignee':
+                if ( $def['type'] === 'assignee' && ( $v === 'me' || $v === 'none' ) )
+                    return $v;
+                return isset( $def['values'][$v] ) ? $v : null;
+            case 'project':
+                return $v === 'none' ? 'none' : ( ticketsystemProject::cleanKey( $v ) !== '' ? ticketsystemProject::cleanKey( $v ) : null );
+            case 'date':
+                // any fixed day does for the check: only the form of the text matters here
+                return self::resolveDate( $v, 1800000000 ) > 0 ? strtolower( $v ) : null;
+        }
+        return null;
+    }
+
+    /** The clean form of one custom field filter by the field, or null (pure): text, a choice key, or a range as "from..to". */
+    protected static function cleanFieldValue( array $field, $value )
+    {
+        if ( is_array( $value ) )
+        {
+            if ( !in_array( $field['field_type'], array( 'number', 'date' ), true ) )
+                return null;
+            $from = isset( $value['from'] ) && is_scalar( $value['from'] ) ? trim( (string)$value['from'] ) : '';
+            $to = isset( $value['to'] ) && is_scalar( $value['to'] ) ? trim( (string)$value['to'] ) : '';
+            if ( ticketsystemFieldType::parseFilter( $field, $from . '..' . $to ) === null )
+                return null;
+            return array( 'from' => $from, 'to' => $to );
+        }
+        $v = is_scalar( $value ) ? trim( (string)$value ) : '';
+        return ticketsystemFieldType::parseFilter( $field, $v ) === null ? null : $v;
+    }
+
+    protected static function emptyFieldValue( $value )
+    {
+        if ( is_array( $value ) )
+            return ( !isset( $value['from'] ) || trim( (string)$value['from'] ) === '' ) && ( !isset( $value['to'] ) || trim( (string)$value['to'] ) === '' );
+        return !is_scalar( $value ) ? false : trim( (string)$value ) === '';
+    }
+
+    protected static function inSpecOrder( array $filter, array $order )
+    {
+        $out = array();
+        foreach ( $order as $k )
+            if ( isset( $filter[$k] ) )
+                $out[$k] = $filter[$k];
+        return $out;
+    }
+
+    protected static function leftOut( $what, $value )
+    {
+        return 'The ' . $what . ' ' . $value . ' is no longer available; it was left out.';
+    }
+
+    /** A stored value as a short printable text for a sentence (control characters and long text cut). */
+    protected static function show( $value )
+    {
+        return is_scalar( $value ) ? mb_substr( preg_replace( '/[\x00-\x1f\x7f]+/u', ' ', (string)$value ), 0, 60 ) : '?';
+    }
+
     protected static function any( array $levels )
     {
         return !empty( $levels['private'] ) || !empty( $levels['group'] ) || !empty( $levels['staff'] );

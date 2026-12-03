@@ -155,4 +155,196 @@ class ticketsystemSavedQueryTest extends TestCase
         // nobody signed in: nothing
         $this->assertSame( '0=1', ticketsystemQuery::visibleCondition( true, 0, array( 3 ) ) );
     }
+
+    // ----------------------------------------------------------------------- spec, validation, dates, conditions
+
+    private function field( $id, $identifier, $type, $extra = array() )
+    {
+        return $extra + array( 'id' => $id, 'identifier' => $identifier, 'name' => ucfirst( $identifier ), 'field_type' => $type,
+                               'options' => array( 'choices' => array( array( 'key' => 'gold', 'label' => 'Gold' ) ) ), 'staff_only' => 0, 'searchable' => 1 );
+    }
+
+    private function spec( $isStaff = true, array $pageSizes = array( 10, 25, 50, 100 ) )
+    {
+        return ticketsystemQuery::spec(
+            array( 'open' => 'Open', 'closed' => 'Closed' ),
+            array( 'normal' => 'Normal', 'urgent' => 'Urgent' ),
+            array( 'support' => 'Support' ),
+            array( 7 => 'Anna' ),
+            array( $this->field( 1, 'contract', 'choice' ), $this->field( 2, 'secret', 'text', array( 'staff_only' => 1 ) ),
+                   $this->field( 3, 'notes', 'text', array( 'searchable' => 0 ) ) ),
+            $isStaff, $pageSizes, array( 5 => 'Second level' ) );
+    }
+
+    private function now()
+    {
+        return mktime( 12, 0, 0, 12, 2, 2026 );
+    }
+
+    public function testRelativeDatesResolveAgainstNow()
+    {
+        $now = $this->now();
+        $this->assertSame( mktime( 0, 0, 0, 11, 25, 2026 ), ticketsystemQuery::resolveDate( 'today-7', $now ) );
+        $this->assertSame( mktime( 0, 0, 0, 12, 4, 2026 ), ticketsystemQuery::resolveDate( 'today+2', $now ) );
+        $this->assertSame( mktime( 0, 0, 0, 12, 2, 2026 ), ticketsystemQuery::resolveDate( 'today', $now ) );
+        $this->assertSame( mktime( 0, 0, 0, 3, 1, 2026 ), ticketsystemQuery::resolveDate( '2026-03-01', $now ) );
+        $this->assertSame( 0, ticketsystemQuery::resolveDate( 'today-3661', $now ) );
+        $this->assertSame( 0, ticketsystemQuery::resolveDate( '2026-02-30', $now ) );
+        $this->assertSame( 0, ticketsystemQuery::resolveDate( 'tomorrow', $now ) );
+        // the same view opened a day later resolves a day later
+        $this->assertSame( mktime( 0, 0, 0, 11, 26, 2026 ), ticketsystemQuery::resolveDate( 'today-7', $now + 86400 ) );
+    }
+
+    public function testDueRangeExcludesTicketsWithoutTarget()
+    {
+        $c = ticketsystemQuery::conditions( array( 'due_from' => 'today', 'due_to' => 'today+2' ), function ( $v ) { return "'" . $v . "'"; }, 0, $this->now() );
+        $this->assertContains( 'resolve_due > 0', $c );
+        $this->assertContains( 'resolve_due >= ' . mktime( 0, 0, 0, 12, 2, 2026 ), $c );
+        $this->assertContains( 'resolve_due < ' . mktime( 0, 0, 0, 12, 5, 2026 ), $c );
+    }
+
+    public function testOpenedRangeUsesCreated()
+    {
+        $c = ticketsystemQuery::conditions( array( 'opened_from' => 'today-7' ), function ( $v ) { return "'" . $v . "'"; }, 0, $this->now() );
+        $this->assertSame( array( 'created >= ' . mktime( 0, 0, 0, 11, 25, 2026 ) ), $c );
+    }
+
+    public function testCustomerSpecHasNoStaffFiltersColumnsOrFields()
+    {
+        $spec = $this->spec( false );
+        foreach ( array( 'assignee', 'reply', 'sla', 'due_from', 'due_to' ) as $k )
+            $this->assertArrayNotHasKey( $k, $spec['filters'] );
+        foreach ( array( 'status', 'category', 'priority', 'project', 'q', 'opened_from', 'updated_to' ) as $k )
+            $this->assertArrayHasKey( $k, $spec['filters'] );
+        foreach ( array( 'account', 'assignee', 'sla', 'due', 'source', 'cf_secret' ) as $k )
+            $this->assertArrayNotHasKey( $k, $spec['columns'] );
+        $this->assertArrayHasKey( 'cf_contract', $spec['columns'] );
+        $this->assertArrayHasKey( 'contract', $spec['fields'] );
+        $this->assertArrayNotHasKey( 'secret', $spec['fields'] );
+        $this->assertArrayNotHasKey( 'notes', $spec['fields'] );
+        $staff = $this->spec( true );
+        $this->assertArrayHasKey( 'assignee', $staff['filters'] );
+        $this->assertArrayHasKey( 'cf_secret', $staff['columns'] );
+        $this->assertArrayHasKey( 'cf_notes', $staff['columns'] );
+        $this->assertArrayNotHasKey( 'notes', $staff['fields'] );
+    }
+
+    public function testValidateNamesEveryWrongField()
+    {
+        $r = ticketsystemQuery::validate( array( 'name' => 'Mine', 'visibility' => 'private',
+            'filter' => array( 'priority' => 'nope', 'opened_from' => 'tomorrow', 'category' => 'support' ),
+            'fields' => array( 'ghost' => 'x', 'contract' => 'gold' ), 'columns' => array( 'number' ), 'sort' => 'last_post', 'order' => 'asc', 'limit' => 7 ),
+            $this->spec(), $this->now() );
+        $this->assertSame( array( 'filter.priority', 'filter.opened_from', 'fields.ghost', 'limit' ), array_keys( $r['errors'] ) );
+        $this->assertSame( 'This value is not allowed.', $r['errors']['filter.priority'] );
+        $this->assertSame( 'Enter a date as YYYY-MM-DD, today, today-7 or today+2.', $r['errors']['filter.opened_from'] );
+        $this->assertSame( 'This field does not exist.', $r['errors']['fields.ghost'] );
+        $this->assertSame( 'Choose a page size of the list.', $r['errors']['limit'] );
+    }
+
+    public function testValidateKeepsAGoodDefinition()
+    {
+        $r = ticketsystemQuery::validate( array( 'name' => ' Urgent ', 'visibility' => 'private', 'in_menu' => '1',
+            'filter' => array( 'priority' => 'urgent', 'reply' => 'customer', 'opened_from' => 'today-7', 'q' => '  invoice address ', 'status' => '' ),
+            'fields' => array( 'contract' => 'gold' ), 'columns' => array( 'subject', 'number', 'cf_contract' ), 'sort' => 'updated', 'order' => 'asc', 'limit' => '50' ),
+            $this->spec(), $this->now() );
+        $this->assertSame( array(), $r['errors'] );
+        $this->assertSame( 'Urgent', $r['name'] );
+        $this->assertSame( array( 'v' => 1, 'filter' => array( 'priority' => 'urgent', 'reply' => 'customer', 'q' => 'invoice address', 'opened_from' => 'today-7' ),
+                                  'fields' => array( 'contract' => 'gold' ), 'sort' => 'updated', 'order' => 'asc',
+                                  'columns' => array( 'number', 'subject', 'cf_contract' ), 'limit' => 50 ), $r['definition'] );
+    }
+
+    public function testValidateRefusesEmptyAndLongNames()
+    {
+        $base = array( 'visibility' => 'private', 'columns' => array( 'number' ), 'limit' => 25 );
+        foreach ( array( '', '   ', str_repeat( 'x', 101 ) ) as $name )
+        {
+            $r = ticketsystemQuery::validate( array( 'name' => $name ) + $base, $this->spec(), $this->now() );
+            $this->assertSame( 'Enter a name of 1 to 100 characters.', $r['errors']['name'] );
+        }
+        $r = ticketsystemQuery::validate( array( 'name' => str_repeat( 'x', 100 ) ) + $base, $this->spec(), $this->now() );
+        $this->assertArrayNotHasKey( 'name', $r['errors'] );
+        $r = ticketsystemQuery::validate( array( 'name' => 'a', 'columns' => array() ) + $base, $this->spec(), $this->now() );
+        $this->assertSame( 'Choose at least one column.', $r['errors']['columns'] );
+    }
+
+    public function testValidateRefusesFieldsAndColumnsACustomerMayNotUse()
+    {
+        $r = ticketsystemQuery::validate( array( 'name' => 'a', 'visibility' => 'private', 'fields' => array( 'secret' => 'x' ),
+            'filter' => array( 'assignee' => 'me' ), 'columns' => array( 'cf_secret', 'body' ), 'limit' => 25 ), $this->spec( false ), $this->now() );
+        $this->assertArrayHasKey( 'fields.secret', $r['errors'] );
+        $this->assertArrayHasKey( 'filter.assignee', $r['errors'] );
+        $this->assertArrayHasKey( 'columns', $r['errors'] );
+    }
+
+    public function testNormalizeDropsUnknownAndForbiddenParts()
+    {
+        $def = array( 'v' => 1, 'filter' => array( 'category' => 'billing', 'priority' => 'urgent', 'assignee' => 'me' ),
+                      'fields' => array( 'secret' => 'x', 'contract' => 'gold' ), 'sort' => 'last_post', 'order' => 'desc',
+                      'columns' => array( 'number', 'body', 'cf_secret' ), 'limit' => 100000, 'extra' => 'x' );
+        $r = ticketsystemQuery::normalize( $def, $this->spec( false ) );
+        $this->assertSame( array( 'priority' => 'urgent' ), $r['definition']['filter'] );
+        $this->assertSame( array( 'contract' => 'gold' ), $r['definition']['fields'] );
+        $this->assertSame( array( 'number' ), $r['definition']['columns'] );
+        $this->assertSame( 25, $r['definition']['limit'] );
+        $this->assertArrayNotHasKey( 'extra', $r['definition'] );
+        $this->assertCount( 6, $r['left_out'] );
+        foreach ( $r['left_out'] as $sentence )
+            $this->assertStringEndsWith( 'left out.', $sentence );
+    }
+
+    public function testNormalizeFallsBackToDefaultColumns()
+    {
+        $r = ticketsystemQuery::normalize( array( 'columns' => array( 'body' ) ), $this->spec( false ) );
+        $this->assertNotEmpty( $r['definition']['columns'] );
+        $this->assertSame( array_values( array_intersect( array_keys( $this->spec( false )['columns'] ), $r['definition']['columns'] ) ), $r['definition']['columns'] );
+        $this->assertNotContains( 'assignee', $r['definition']['columns'] );
+    }
+
+    public function testQueueRemovedSentence()
+    {
+        $r = ticketsystemQuery::normalize( array( 'filter' => array( 'category' => 'billing' ), 'columns' => array( 'number' ), 'limit' => 25 ), $this->spec() );
+        $this->assertSame( array( 'The queue billing no longer exists; this filter was left out.' ), $r['left_out'] );
+        $this->assertArrayNotHasKey( 'category', $r['definition']['filter'] );
+    }
+
+    public function testConditionsQuoteAndCast()
+    {
+        $quote = function ( $v ) { return "'" . str_replace( "'", "''", $v ) . "'"; };
+        $now = $this->now();
+        $this->assertSame( array( 'assignee_id = 9' ), ticketsystemQuery::conditions( array( 'assignee' => 'me' ), $quote, 9, $now ) );
+        $this->assertSame( array(), ticketsystemQuery::conditions( array( 'project' => "x'; DROP" ), $quote, 9, $now ) );
+        $this->assertSame( array( "project_key = 'exp'" ), ticketsystemQuery::conditions( array( 'project' => 'EXP' ), $quote, 9, $now ) );
+        $this->assertSame( array( "project_key = ''" ), ticketsystemQuery::conditions( array( 'project' => 'none' ), $quote, 9, $now ) );
+        $this->assertSame( array( 'escalation = 0 AND (response_due > 0 OR resolve_due > 0)' ), ticketsystemQuery::conditions( array( 'sla' => 'on_track' ), $quote, 9, $now ) );
+        $this->assertSame( array( 'response_due = 0 AND resolve_due = 0' ), ticketsystemQuery::conditions( array( 'sla' => 'none' ), $quote, 9, $now ) );
+        $this->assertSame( array( 'escalation >= 2' ), ticketsystemQuery::conditions( array( 'sla' => 'breached' ), $quote, 9, $now ) );
+        // words are matched by the run, not here
+        $this->assertSame( array(), ticketsystemQuery::conditions( array( 'q' => 'invoice', 'status' => 'all' ), $quote, 9, $now ) );
+    }
+
+    public function testSortsIncludeUpdated()
+    {
+        $sorts = ticketsystemQuery::sorts();
+        $this->assertSame( array( 'modified' ), $sorts['updated'] );
+        $this->assertArrayHasKey( 'last_post', $sorts );
+        $this->assertSame( $sorts, $this->spec()['sorts'] );
+    }
+
+    public function testColumnCatalogMarksSortsAndStaffColumns()
+    {
+        $cat = ticketsystemQuery::columnCatalog();
+        $this->assertSame( 'category', $cat['queue']['sort'] );
+        $this->assertSame( '', $cat['project']['sort'] );
+        $this->assertTrue( $cat['account']['staff'] );
+        $this->assertFalse( $cat['subject']['staff'] );
+        $this->assertSame( 'updated', $cat['updated']['sort'] );
+    }
+
+    public function testPageSizeNotOfferedIsRefused()
+    {
+        $r = ticketsystemQuery::validate( array( 'name' => 'a', 'visibility' => 'private', 'columns' => array( 'number' ), 'limit' => 30 ), $this->spec(), $this->now() );
+        $this->assertSame( array( 'limit' => 'Choose a page size of the list.' ), $r['errors'] );
+    }
 }
