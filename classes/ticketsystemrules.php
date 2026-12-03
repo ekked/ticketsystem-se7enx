@@ -69,6 +69,52 @@ class ticketsystemRules
         return $rows === null ? null : new ticketsystemFieldRights( $rows );
     }
 
+    /** The names of the built-in fields in messages. */
+    const FIELD_NAMES = array( 'priority' => 'Priority', 'queue' => 'Queue', 'assignee' => 'Assignee' );
+
+    /**
+     * What the person may do with a built-in field of the ticket: the base right (everyone who reads the ticket sees
+     * it, staff change it) narrowed by the rules of the ticket's queue.
+     *
+     * @param string $field priority, queue or assignee
+     * @param string|null $status the status to ask for; null = the ticket's
+     * @return array|null array( 'mode' => editable|readonly|hidden, 'required' => bool ); null when the rules could not be read
+     */
+    public function fieldRight( ticketsystemTicket $t, $field, $status = null )
+    {
+        if ( !$this->access->canRead( $t ) )
+            return array( 'mode' => 'hidden', 'required' => false );
+        $queue = (string)$t->attribute( 'category' );
+        $rights = $this->fields( $queue );
+        if ( $rights === null )
+            return null;
+        $status = $status === null ? (string)$t->attribute( 'status' ) : (string)$status;
+        $rule = $rights->rule( $queue, $status, (string)$field, $this->roleIds() );
+        return ticketsystemFieldRights::apply( $rule, true, $this->access->isStaff() );
+    }
+
+    /**
+     * The fields that are required for the person in a status and empty on the ticket.
+     *
+     * @return array|null field => message; null when the rules could not be read
+     */
+    public function missingRequired( ticketsystemTicket $t, $toStatus )
+    {
+        $set = ( $this->settings ?: ticketsystemSettings::instance() )->statusSet();
+        $values = array( 'priority' => (string)$t->attribute( 'priority' ), 'queue' => (string)$t->attribute( 'category' ),
+                         'assignee' => (int)$t->attribute( 'assignee_id' ) );
+        $out = array();
+        foreach ( $values as $field => $value )
+        {
+            $right = $this->fieldRight( $t, $field, $toStatus );
+            if ( $right === null )
+                return null;
+            if ( $right['required'] && ticketsystemFieldRights::isEmpty( $value ) )
+                $out[$field] = sprintf( '%s is required in the status %s.', self::FIELD_NAMES[$field], $set->label( $toStatus ) );
+        }
+        return $out;
+    }
+
     /** Runs the query; tests override it to count or to fail. @return array|null */
     protected function query( $sql )
     {
