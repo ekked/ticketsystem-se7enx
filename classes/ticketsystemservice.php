@@ -528,9 +528,107 @@ class ticketsystemService
             || in_array( (string)$t->attribute( 'account_key' ), $this->access->keys(), true );
     }
 
+    /** @var ticketsystemRules|null */
+    protected $rules;
+
+    /** The rules of the signed-in person (one instance per service). */
+    protected function rules(): ticketsystemRules
+    {
+        if ( $this->rules === null )
+            $this->rules = new ticketsystemRules( $this->access, $this->settings );
+        return $this->rules;
+    }
+
+    /**
+     * Works out the status a chosen change leads to and whether it is allowed.
+     *
+     * @return array the new status or null, the refusal message or null, the error key
+     */
+    protected function statusTarget( ticketsystemTicket $t, $action, $status )
+    {
+        $set = $this->settings->statusSet();
+        $current = (string)$t->attribute( 'status' );
+        $queue = (string)$t->attribute( 'category' );
+        $table = $this->rules()->transitions( $queue );
+        if ( $table === null )
+            return array( null, ticketsystemRules::READ_ERROR, 'status' );
+        if ( !$table->governs( $queue ) )
+        {
+            if ( $action === 'resolve' && $this->access->canReply( $t ) && $set->customerMayResolve( $current ) )
+                return array( $set->role( 'Resolved' ), null, '' );
+            if ( $action === 'reopen' && $this->access->canReply( $t ) && $set->customerMayReopen( $current ) )
+                return array( $set->role( 'Reopen' ), null, '' );
+            if ( $action === 'set' && $this->access->isStaff() && in_array( (string)$status, $set->staffChoices, true ) )
+                return array( (string)$status, null, '' );
+            return array( null, 'This change is not possible now.', '' );
+        }
+        // In a governed queue the usual gates stay and the table decides which pairs are allowed.
+        $mayReply = $this->access->canReply( $t );
+        if ( $action === 'resolve' && $mayReply )
+            $next = $set->role( 'Resolved' );
+        else if ( $action === 'reopen' && $mayReply )
+            $next = $set->role( 'Reopen' );
+        else if ( $action === 'set' && ( $mayReply || $this->access->isStaff() ) && $set->has( (string)$status ) )
+            $next = (string)$status;
+        else
+            return array( null, 'This change is not possible now.', '' );
+        if ( $next !== $current && !$table->allows( $queue, $current, $next, $this->rules()->roleIds() ) )
+            return array( null, sprintf( 'You cannot change the status from %s to %s.', $set->label( $current ), $set->label( $next ) ), 'status' );
+        return array( $next, null, '' );
+    }
+
+    /** Whether the person may make this chosen status change now (the check changeStatus() makes). */
+    public function mayChangeStatus( ticketsystemTicket $t, $action, $status = '' )
+    {
+        if ( !$this->access->canRead( $t ) )
+            return false;
+        list( $next ) = $this->statusTarget( $t, $action, $status );
+        return $next !== null;
+    }
+
+    /**
+     * The status changes the person may choose on the ticket now.
+     *
+     * @return array of array( id, label, action ) with action "set", "resolve" or "reopen"
+     */
+    public function statusChoices( ticketsystemTicket $t )
+    {
+        if ( !$this->access->canRead( $t ) )
+            return array();
+        $set = $this->settings->statusSet();
+        $current = (string)$t->attribute( 'status' );
+        $queue = (string)$t->attribute( 'category' );
+        $table = $this->rules()->transitions( $queue );
+        if ( $table === null )
+            return array();
+        $isStaff = $this->access->isStaff();
+        $mayReply = $this->access->canReply( $t );
+        $out = array();
+        if ( !$table->governs( $queue ) )
+        {
+            foreach ( ticketsystemTransitionTable::todayTargets( $set, $current, $isStaff, $mayReply ) as $action => $statuses )
+                foreach ( $statuses as $status )
+                    $out[] = array( 'id' => $status, 'label' => $set->label( $status ), 'action' => $action );
+            return $out;
+        }
+        foreach ( $table->targets( $queue, $current, $this->rules()->roleIds() ) as $status )
+        {
+            if ( !$isStaff && $status === $set->role( 'Resolved' ) )
+                $action = 'resolve';
+            else if ( !$isStaff && $status === $set->role( 'Reopen' ) && $set->isDone( $current ) )
+                $action = 'reopen';
+            else
+                $action = 'set';
+            if ( $this->mayChangeStatus( $t, $action, $status ) )
+                $out[] = array( 'id' => $status, 'label' => $set->label( $status ), 'action' => $action );
+        }
+        return $out;
+    }
+
     /**
      * Changes the status: the customer can mark a ticket solved ("resolve") or open a solved one again ("reopen");
-     * staff (manage) can set any status of StaffChoices.
+     * staff (manage) can set any status of StaffChoices. A queue with a transition table allows only what the table
+     * gives the person's roles.
      */
     public function changeStatus( ticketsystemTicket $t, $action, $status = '' )
     {
@@ -538,14 +636,9 @@ class ticketsystemService
             return self::fail( 'You cannot change this ticket.' );
         $set = $this->settings->statusSet();
         $current = (string)$t->attribute( 'status' );
-        if ( $action === 'resolve' && $this->access->canReply( $t ) && $set->customerMayResolve( $current ) )
-            $next = $set->role( 'Resolved' );
-        else if ( $action === 'reopen' && $this->access->canReply( $t ) && $set->customerMayReopen( $current ) )
-            $next = $set->role( 'Reopen' );
-        else if ( $action === 'set' && $this->access->isStaff() && in_array( (string)$status, $set->staffChoices, true ) )
-            $next = (string)$status;
-        else
-            return self::fail( 'This change is not possible now.' );
+        list( $next, $message, $key ) = $this->statusTarget( $t, $action, $status );
+        if ( $next === null )
+            return self::fail( $message, $key !== '' ? array( $key => $message ) : array() );
         if ( $next === $current )
             return array( 'ok' => true, 'message' => 'Nothing changed.', 'errors' => array() );
         $now = time();
