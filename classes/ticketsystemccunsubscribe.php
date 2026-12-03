@@ -33,6 +33,12 @@ class ticketsystemCcUnsubscribe
         return hash_equals( self::signature( $ccId, $email, $secret ), $parsed['signature'] );
     }
 
+    /** The unsubscribe link of a CC row: <site url>/ticketsystem/unsubscribe/<token> (the site url without a trailing slash). */
+    public static function url( ticketsystemCC $row, $secret, $siteUrl )
+    {
+        return rtrim( (string)$siteUrl, '/' ) . '/ticketsystem/unsubscribe/' . self::token( (int)$row->attribute( 'id' ), (string)$row->attribute( 'email' ), $secret );
+    }
+
     private static function signature( $ccId, $email, $secret )
     {
         return substr( hash_hmac( 'sha256', 'ccunsub|' . (int)$ccId . '|' . strtolower( trim( (string)$email ) ), (string)$secret ), 0, 32 );

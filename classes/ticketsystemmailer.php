@@ -108,7 +108,8 @@ class ticketsystemMailer
      * @param array $d number, subject, status, category, priority, author, author_is_staff, is_opening, own_copy,
      *                 paragraphs (string[]), url, brand, created, fields (optional label/value rows of the custom
      *                 fields, listed after the priority), prefs_url (optional, the preferences page; added to the text and
-     *                 the footer, never to a CC copy)
+     *                 the footer, never to a CC copy), unsubscribe_url (optional, CC copies only: the link that removes the
+     *                 CC address; replaces the hint to ask the person who added it)
      */
     public static function content( array $d )
     {
@@ -139,7 +140,12 @@ class ticketsystemMailer
         $footer = sprintf( 'You get this mail because you follow ticket %s. To answer, open the ticket: %s', $number, (string)$d['url'] );
         $reference = isset( $d['reference'] ) && !$cc ? (string)$d['reference'] : '';
         if ( $cc )
-            $footer = sprintf( 'You get this copy as a CC of ticket %s. To stop the copies, ask the person who added you, or the support team.', $number );
+        {
+            $stop = isset( $d['unsubscribe_url'] ) ? (string)$d['unsubscribe_url'] : '';
+            $footer = $stop !== ''
+                ? sprintf( 'You get this copy as a CC of ticket %s. To stop the copies of this ticket: %s', $number, $stop )
+                : sprintf( 'You get this copy as a CC of ticket %s. To stop the copies, ask the person who added you, or the support team.', $number );
+        }
         else if ( $reference !== '' )
             $footer = sprintf( 'You get this mail because you follow ticket %s. Answer this mail, or open the ticket: %s', $number, (string)$d['url'] );
         $rate = isset( $d['rate_url'] ) ? (string)$d['rate_url'] : '';
@@ -350,11 +356,14 @@ class ticketsystemMailer
             }
             $seen[$address] = true;
             // a CC address is never staff: it gets the customer's fields
-            $c = self::content( $base + array( 'own_copy' => false, 'reference' => '', 'rate_url' => '', 'cc' => true, 'fields' => $customerFields ) );
+            $unsubscribe = $this->unsubscribeUrl( $ccRow );
+            $c = self::content( $base + array( 'own_copy' => false, 'reference' => '', 'rate_url' => '', 'cc' => true, 'fields' => $customerFields,
+                                               'unsubscribe_url' => $unsubscribe ) );
             $html = $this->html( $c );
+            $listHeaders = $unsubscribe !== '' ? array( 'List-Unsubscribe' => '<' . $unsubscribe . '>', 'List-Unsubscribe-Post' => 'List-Unsubscribe=One-Click' ) : array();
             if ( $this->captured( $address ) )
             {
-                $this->capture( $address, $c, $html, $messageId, $root );
+                $this->capture( $address, $c, $html, $messageId, $root, '', $listHeaders );
                 $result['captured']++;
                 $result['cc']++;
                 continue;
@@ -373,6 +382,8 @@ class ticketsystemMailer
                 $mail->addExtraHeader( 'In-Reply-To', $root );
             }
             $mail->addExtraHeader( 'X-Ticket-Number', $base['number'] );
+            foreach ( $listHeaders as $name => $value )
+                $mail->addExtraHeader( $name, $value );
             if ( class_exists( 'expMailTemplateBody' ) )
                 expMailTemplateBody::setAlternative( $mail, $c['text'], $html );
             else
@@ -433,10 +444,17 @@ class ticketsystemMailer
         return $out;
     }
 
-    protected function capture( $address, array $c, $html, $messageId, $root, $replyTo = '' )
+    /** The link that removes a CC address from its ticket, empty without a secret to sign it with or without a site URL. */
+    protected function unsubscribeUrl( ticketsystemCC $row )
+    {
+        return class_exists( 'ticketsystemCcUnsubscribe' ) && $this->secret() !== '' && $this->siteUrl() !== '' ? ticketsystemCcUnsubscribe::url( $row, $this->secret(), $this->siteUrl() ) : '';
+    }
+
+    /** @param array $headers extra header name => value, kept with the captured mail (key "headers") */
+    protected function capture( $address, array $c, $html, $messageId, $root, $replyTo = '', array $headers = array() )
     {
         $mail = array( 'to' => $address, 'from' => $this->sender(), 'subject' => $c['subject'], 'text' => $c['text'], 'html' => $html,
-                       'message_id' => $messageId, 'references' => $root, 'reply_to' => $replyTo );
+                       'message_id' => $messageId, 'references' => $root, 'reply_to' => $replyTo, 'headers' => $headers );
         if ( self::$capture !== null )
         {
             self::$capture[] = $mail;
@@ -452,6 +470,7 @@ class ticketsystemMailer
         $boundary = 'ts-' . bin2hex( random_bytes( 8 ) );
         $eml = "From: {$mail['from']}\nTo: $address\nSubject: {$c['subject']}\nMessage-ID: $messageId\nReferences: $root\n"
              . ( $replyTo !== '' ? "Reply-To: $replyTo\n" : '' )
+             . implode( '', array_map( static function ( $n, $v ) { return "$n: $v\n"; }, array_keys( $headers ), $headers ) )
              . "MIME-Version: 1.0\nContent-Type: multipart/alternative; boundary=\"$boundary\"\n\n"
              . "--$boundary\nContent-Type: text/plain; charset=utf-8\n\n{$c['text']}\n--$boundary\nContent-Type: text/html; charset=utf-8\n\n$html\n--$boundary--\n";
         file_put_contents( rtrim( $dir, '/' ) . '/' . date( 'Ymd-His' ) . '-' . preg_replace( '/[^A-Za-z0-9-]/', '', $c['subject'] === '' ? 'mail' : substr( md5( $messageId . $address ), 0, 10 ) ) . '.eml', $eml );

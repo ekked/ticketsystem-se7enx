@@ -132,6 +132,30 @@ class ticketsystemNotifyTest extends TestCase
         $this->assertStringNotContainsString( 'Choose which mails', $c['footer'] );
     }
 
+    public function testCcFooterHasUnsubscribeLink()
+    {
+        $url = 'https://example.com/ticketsystem/unsubscribe/5.' . str_repeat( 'a', 32 );
+        $c = ticketsystemMailer::content( $this->mailData( array( 'cc' => true, 'unsubscribe_url' => $url ) ) );
+        $line = 'To stop the copies of this ticket: ' . $url;
+        $this->assertStringContainsString( $line, $c['text'] );
+        $this->assertStringContainsString( $line, $c['footer'] );
+        $this->assertStringNotContainsString( 'ask the person who added you', $c['text'] );
+    }
+
+    public function testCcFooterWithoutLinkKeepsTheHint()
+    {
+        $c = ticketsystemMailer::content( $this->mailData( array( 'cc' => true ) ) );
+        $this->assertStringContainsString( 'ask the person who added you', $c['footer'] );
+    }
+
+    public function testUnsubscribeUrlIsBuiltFromRowAndSecret()
+    {
+        $row = ticketsystemCC::make( array( 'ticket_id' => 3, 'email' => 'Anna@Example.com', 'added_by' => 1, 'created' => 1 ) );
+        $row->setAttribute( 'id', 42 );
+        $url = ticketsystemCcUnsubscribe::url( $row, 'secret', 'https://example.com/' );
+        $this->assertSame( 'https://example.com/ticketsystem/unsubscribe/' . ticketsystemCcUnsubscribe::token( 42, 'anna@example.com', 'secret' ), $url );
+    }
+
     public function testNoLinkWithoutPrefsUrl()
     {
         $c = ticketsystemMailer::content( $this->mailData() );
