@@ -97,6 +97,18 @@ class ticketsystemSavedQueryTest extends TestCase
         $this->assertTrue( ticketsystemQuery::mayKeep( array( 'private' => false, 'group' => false, 'staff' => true ), true, 5, array(), $this->row( 5, 'private' ) ) );
     }
 
+    public function testOwnerWithoutStaffRoleKeepsOwnSharedView()
+    {
+        // a former staff member still owns a shared view: delete and take-back-to-private are theirs, whatever the level
+        foreach ( array( 'staff', 'group' ) as $v )
+        {
+            $this->assertTrue( ticketsystemQuery::mayKeep( self::PRIVATE_ONLY, false, 5, array(), $this->row( 5, $v, 12 ) ), $v );
+            // another customer gets nothing, not even for a view they could see
+            $this->assertFalse( ticketsystemQuery::mayKeep( self::PRIVATE_ONLY, false, 7, array( 12 ), $this->row( 5, $v, 12 ) ), $v );
+        }
+        $this->assertFalse( ticketsystemQuery::mayKeep( self::NONE, false, 5, array(), $this->row( 5, 'staff' ) ) );
+    }
+
     public function testStaffWithoutTheRightToShareCannotShare()
     {
         $this->assertTrue( ticketsystemQuery::mayChangeVisibility( self::PRIVATE_ONLY, true, 'private', 'private' ) );
@@ -135,8 +147,9 @@ class ticketsystemSavedQueryTest extends TestCase
     public function testCustomerKeepsPrivateOnly()
     {
         $this->assertTrue( ticketsystemQuery::mayKeep( self::ALL, false, 9, array(), $this->row( 9, 'private' ) ) );
-        $this->assertFalse( ticketsystemQuery::mayKeep( self::ALL, false, 9, array(), $this->row( 9, 'staff' ) ) );
-        $this->assertFalse( ticketsystemQuery::mayKeep( self::ALL, false, 9, array( 12 ), $this->row( 9, 'group', 12 ) ) );
+        // a shared view of a former staff member stays theirs to delete; sharing is refused by mayChangeVisibility() below
+        $this->assertTrue( ticketsystemQuery::mayKeep( self::ALL, false, 9, array(), $this->row( 9, 'staff' ) ) );
+        $this->assertTrue( ticketsystemQuery::mayKeep( self::ALL, false, 9, array( 12 ), $this->row( 9, 'group', 12 ) ) );
         $this->assertFalse( ticketsystemQuery::mayKeep( self::NONE, false, 9, array(), $this->row( 9, 'private' ) ) );
         $this->assertTrue( ticketsystemQuery::mayChangeVisibility( self::ALL, false, 'private', 'private' ) );
         $this->assertFalse( ticketsystemQuery::mayChangeVisibility( self::ALL, false, 'private', 'staff' ) );

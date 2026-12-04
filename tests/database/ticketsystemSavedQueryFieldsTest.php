@@ -261,6 +261,40 @@ class ticketsystemSavedQueryFieldsTest extends ticketsystemDatabaseTestCase
         $this->assertSame( array( $this->id( $open ), $this->id( $waiting ) ), $this->ids( $this->query( $staff )->run( $view, 0, 25 )['tickets'] ) );
     }
 
+    public function testFieldIsOfferedWhereverTheReaderSeesIt()
+    {
+        $customer = $this->customer( 'offer' );
+        $staff = $this->staffUser( 'offers' );
+        $this->contract();
+        $this->makeField( array( 'identifier' => 'secret', 'name' => 'Secret', 'field_type' => 'text', 'categories' => '|billing|', 'staff_only' => 1, 'searchable' => 1 ) );
+        $statuses = array_keys( ticketsystemSettings::instance()->statusSet()->statuses );
+        $default = ticketsystemSettings::instance()->statusSet()->role( 'Default' );
+        $other = null;
+        foreach ( $statuses as $s )
+            if ( $s !== $default )
+                $other = $s;
+        $this->assertNotNull( $other );
+        $offered = function () use ( $customer ) { return array_keys( $this->query( $customer )->specFor()['fields'] ); };
+        $this->assertSame( array( 'contract' ), $offered() );
+
+        // hidden in the default status only: still seen in the other statuses, so offered (and fieldScope() agrees)
+        $this->hide( ticketsystemInstaller::CUSTOMER_ROLE, 'billing', $default, 'cf_contract' );
+        $this->assertSame( array( 'contract' ), $offered() );
+
+        // seen in one status only
+        foreach ( $statuses as $s )
+            if ( $s !== $other && $s !== $default )
+                $this->hide( ticketsystemInstaller::CUSTOMER_ROLE, 'billing', $s, 'cf_contract' );
+        $this->assertSame( array( 'contract' ), $offered() );
+
+        // hidden everywhere: not offered, and a stored view naming it is left out
+        $this->hide( ticketsystemInstaller::CUSTOMER_ROLE, 'billing', $other, 'cf_contract' );
+        $this->assertSame( array(), $offered() );
+
+        // staff-only fields never reach the customer, the staff member sees both
+        $this->assertSame( array( 'contract', 'secret' ), array_keys( $this->query( $staff )->specFor()['fields'] ) );
+    }
+
     public function testCheckboxZeroDoesNotRevealAHiddenValue()
     {
         $customer = $this->customer( 'cb' );

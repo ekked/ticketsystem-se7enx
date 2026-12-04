@@ -114,8 +114,8 @@ class ticketsystemQuery
     }
 
     /**
-     * Whether a user may store, change or delete a view as it is (pure). The owner may with any level, a customer
-     * only a private view; another staff member only a shared view they see, when their levels include its visibility.
+     * Whether a user may store, change or delete a view as it is (pure). The owner may with any level and whatever
+     * the visibility, even after losing the staff role; another staff member only a shared view they see, when their levels include its visibility.
      *
      * @param array $levels shareLevelsOf()
      * @param array $row owner_id, visibility, group_id
@@ -127,7 +127,7 @@ class ticketsystemQuery
         if ( $userId <= 0 || !self::any( $levels ) || !in_array( $visibility, array_values( self::LEVELS ), true ) )
             return false;
         if ( (int)self::value( $row, 'owner_id' ) === $userId )
-            return $isStaff || $visibility === 'private';
+            return true;
         return $isStaff && $visibility !== 'private' && !empty( $levels[$visibility] )
             && self::maySee( $isStaff, $userId, $groupIds, $row );
     }
@@ -193,24 +193,11 @@ class ticketsystemQuery
         $isStaff = $this->access->isStaff();
         $set = $this->settings->statusSet();
         $fields = $this->fields();
-        $rules = $this->rules();
-        $queues = array_keys( $this->settings->categories() );
         $visible = array();
+        // a field is offered when the reader sees it in at least one queue and status, as fieldScope() decides
         foreach ( $fields->definitions() as $f )
-        {
-            // a field is offered when the rules show it in at least one queue it applies to
-            foreach ( $queues as $queue )
-            {
-                if ( !ticketsystemFieldType::appliesTo( isset( $f['categories'] ) ? $f['categories'] : '', $queue ) )
-                    continue;
-                $right = $rules->fieldRightIn( $queue, $set->role( 'Default' ), 'cf_' . $f['identifier'], true );
-                if ( $right !== null && $right['mode'] !== 'hidden' )
-                {
-                    $visible[] = $f;
-                    break;
-                }
-            }
-        }
+            if ( $this->fieldScope( $f ) !== '0=1' )
+                $visible[] = $f;
         $staff = $isStaff ? ( new ticketsystemService( $this->access, $this->settings ) )->staffMembers() : array();
         return $this->spec = self::spec( array_keys( $set->statuses ), $this->settings->priorities(), $this->settings->categories(), $staff,
                                          $visible, $isStaff, self::usablePageSizes( (array)$this->settings->value( 'SavedQuerySettings', 'PageSizes', array() ) ),
@@ -256,20 +243,26 @@ class ticketsystemQuery
         $where = $this->whereFor( $def, $now, true );
         if ( $where === null )
             return $out;
-        $sort = isset( $spec['sorts'][(string)$sort] ) ? (string)$sort : $def['sort'];
-        $dir = ( in_array( $order, array( 'asc', 'desc' ), true ) ? $order : $def['order'] ) === 'asc' ? 'ASC' : 'DESC';
-        $by = array();
-        foreach ( $spec['sorts'][$sort] as $column )
-            $by[] = $column . ' ' . $dir;
-        $by[] = 'id ' . $dir;
         $out['total'] = ticketsystemTicket::countWhere( $where );
-        $out['tickets'] = ticketsystemTicket::fetchWhere( $where, max( 0, (int)$offset ), max( 1, (int)$limit ), implode( ', ', $by ) );
+        $out['tickets'] = ticketsystemTicket::fetchWhere( $where, max( 0, (int)$offset ), max( 1, (int)$limit ), $this->orderBy( $spec, $def, $sort, $order ) );
         $out['incomplete'] = $this->incomplete;
         // found "in a note" only when neither the subject nor a post matched
         foreach ( $out['tickets'] as $t )
             if ( isset( $this->noteOnly[(int)$t->attribute( 'id' )] ) && !ticketsystemReport::likeMatches( $this->like, (string)$t->attribute( 'subject' ) ) )
                 $out['in_notes'][(int)$t->attribute( 'id' )] = true;
         return $out;
+    }
+
+    /** The ORDER BY of a request: the requested sort when the spec offers it, else the view's, ties broken by id. */
+    protected function orderBy( array $spec, array $def, $sort, $order )
+    {
+        $sort = isset( $spec['sorts'][(string)$sort] ) ? (string)$sort : $def['sort'];
+        $dir = ( in_array( $order, array( 'asc', 'desc' ), true ) ? $order : $def['order'] ) === 'asc' ? 'ASC' : 'DESC';
+        $by = array();
+        foreach ( $spec['sorts'][$sort] as $column )
+            $by[] = $column . ' ' . $dir;
+        $by[] = 'id ' . $dir;
+        return implode( ', ', $by );
     }
 
     /** The WHERE clause of a view within the reader's scope; null when the reader may read no ticket. */
@@ -412,7 +405,7 @@ class ticketsystemQuery
         {
             $max = $this->setting( 'MaxPerUser', 50 );
             if ( ticketsystemSavedQuery::countBy( array( 'owner_id' => $uid ) ) >= $max )
-                return self::refused( sprintf( 'You can keep at most %d views.', $max ) );
+                return self::refused( ezpI18n::tr( 'extension/ticketsystem', 'You can keep at most %1 views.', null, array( '%1' => (string)$max ) ) );
         }
         $now = time();
         $q = $existing ?: ticketsystemSavedQuery::make( array( 'owner_id' => $uid, 'created' => $now ) );
@@ -831,6 +824,12 @@ class ticketsystemQuery
         return (bool)$isStaff && (bool)$mayReport;
     }
 
+    /** The tickets read and written per round of an export. */
+    protected function csvPageSize()
+    {
+        return 500;
+    }
+
     /** The most rows of an export: [ReportSettings] MaxRows, as in the reports. */
     protected function maxRows()
     {
@@ -849,26 +848,27 @@ class ticketsystemQuery
         $now = $now === null ? time() : (int)$now;
         $spec = $this->specFor();
         $max = $this->maxRows();
-        $page = 500;
-        $out = null;
-        $columns = array();
+        $page = $this->csvPageSize();
+        $def = self::normalize( $definition, $spec )['definition'];
+        // the words and fields are evaluated once; every page reads the same condition
+        $where = $this->whereFor( $def, $now, true );
+        if ( $this->incomplete )
+            return null;
+        $columns = $def['columns'];
+        $labels = array();
+        foreach ( $columns as $c )
+            $labels[] = strncmp( $c, 'cf_', 3 ) === 0 ? (string)$spec['columns'][$c]['label']
+                      : ezpI18n::tr( 'extension/ticketsystem', (string)$spec['columns'][$c]['label'] );
+        $out = "\xEF\xBB\xBF" . ticketsystemReport::csvLine( $labels );
+        if ( $where === null )
+            return $out;
+        $by = $this->orderBy( $spec, $def, '', '' );
         for ( $offset = 0; $offset < $max; $offset += $page )
         {
-            $r = $this->run( $definition, $offset, min( $page, $max - $offset ), '', '', $now );
-            if ( $r['incomplete'] )
-                return null;
-            if ( $out === null )
-            {
-                $columns = $r['definition']['columns'];
-                $labels = array();
-                foreach ( $columns as $c )
-                    $labels[] = strncmp( $c, 'cf_', 3 ) === 0 ? (string)$spec['columns'][$c]['label']
-                              : ezpI18n::tr( 'extension/ticketsystem', (string)$spec['columns'][$c]['label'] );
-                $out = "\xEF\xBB\xBF" . ticketsystemReport::csvLine( $labels );
-            }
-            foreach ( $this->rows( $r['tickets'], $columns ) as $row )
+            $tickets = ticketsystemTicket::fetchWhere( $where, $offset, min( $page, $max - $offset ), $by );
+            foreach ( $this->rows( $tickets, $columns ) as $row )
                 $out .= ticketsystemReport::csvLine( self::csvCells( $row, $columns ) );
-            if ( count( $r['tickets'] ) < $page )
+            if ( count( $tickets ) < $page )
                 break;
         }
         return $out;
@@ -1189,7 +1189,7 @@ class ticketsystemQuery
             if ( $clean !== null )
                 $filter[$key] = $clean;
             else if ( $key === 'category' )
-                $left[] = 'The queue ' . self::show( $value ) . ' no longer exists; this filter was left out.';
+                $left[] = ezpI18n::tr( 'extension/ticketsystem', 'The queue %1 no longer exists; this filter was left out.', null, array( '%1' => self::show( $value ) ) );
             else
                 $left[] = self::leftOut( strtolower( (string)$spec['filters'][$key]['label'] ), self::show( $value ) );
         }
@@ -1378,7 +1378,7 @@ class ticketsystemQuery
 
     protected static function leftOut( $what, $value )
     {
-        return 'The ' . $what . ' ' . $value . ' is no longer available; it was left out.';
+        return ezpI18n::tr( 'extension/ticketsystem', 'The %1 %2 is no longer available; it was left out.', null, array( '%1' => (string)$what, '%2' => (string)$value ) );
     }
 
     /** A stored value as a short printable text for a sentence (control characters and long text cut). */

@@ -247,6 +247,39 @@ class ticketsystemSavedQueryViewTest extends ticketsystemDatabaseTestCase
         $this->assertNull( $this->query( $colleague )->fetchVisible( $id ) );
     }
 
+    public function testOwnerWithoutStaffRoleDeletesOrPrivatizesOwnSharedView()
+    {
+        // a view still shared at staff level, owned by someone who is now a customer holding only the private level
+        $owner = $this->userWithPolicies( 'former', array( 'query' => array( 'QueryShare' => array( '1' ) ) ) );
+        $other = $this->userWithPolicies( 'stranger', array( 'query' => array( 'QueryShare' => array( '1' ) ) ) );
+        $this->assertFalse( ( new ticketsystemAccess( $owner ) )->isStaff() );
+        $make = function () use ( $owner ): int {
+            $row = ticketsystemSavedQuery::make( array( 'owner_id' => (int)$owner->attribute( 'contentobject_id' ), 'name' => 'Old team view',
+                'visibility' => 'staff', 'group_id' => 0, 'in_menu' => 0, 'definition' => '{}', 'created' => time(), 'modified' => time(), 'modified_by' => 0 ) );
+            $row->store();
+            return (int)$row->attribute( 'id' );
+        };
+        $id = $make();
+
+        // a stranger gets nothing
+        $this->actAs( $other );
+        $this->assertNull( $this->query( $other )->fetchEditable( $id ) );
+        $this->assertFalse( $this->query( $other )->delete( $id )['ok'] );
+        $this->assertNotNull( $this->row( $id ) );
+
+        // the owner takes it back to private
+        $this->actAs( $owner );
+        $r = $this->query( $owner )->save( $id, $this->input( array( 'name' => 'Mine now', 'visibility' => 'private' ) ) );
+        $this->assertTrue( $r['ok'], $r['message'] . ' ' . json_encode( $r['errors'] ) );
+        $this->assertSame( 'private', $this->row( $id )->attribute( 'visibility' ) );
+        $this->assertNull( $this->query( $other )->fetchVisible( $id ) );
+
+        // and deletes a second shared view of theirs
+        $sid = $make();
+        $this->assertTrue( $this->query( $owner )->delete( $sid )['ok'] );
+        $this->assertNull( $this->row( $sid ) );
+    }
+
     public function testEditOfAnotherUsersPrivateViewIsNotFound()
     {
         $owner = $this->staffUser( 'priv' );

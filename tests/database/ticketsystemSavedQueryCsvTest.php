@@ -18,6 +18,23 @@ class ticketsystemTinyLimitQuery extends ticketsystemQuery
     }
 }
 
+/** A query that exports two tickets per page and counts how often the condition of a view is evaluated. */
+class ticketsystemPagedCountingQuery extends ticketsystemQuery
+{
+    public $evaluations = 0;
+
+    protected function csvPageSize()
+    {
+        return 2;
+    }
+
+    protected function whereFor( array $def, $now, $withStatus, $onlyStatus = null )
+    {
+        $this->evaluations++;
+        return parent::whereFor( $def, $now, $withStatus, $onlyStatus );
+    }
+}
+
 #[\PHPUnit\Framework\Attributes\Group( 'database' )]
 class ticketsystemSavedQueryCsvTest extends ticketsystemDatabaseTestCase
 {
@@ -173,6 +190,27 @@ class ticketsystemSavedQueryCsvTest extends ticketsystemDatabaseTestCase
         $found = $this->query( $user )->csv( array( 'filter' => array( 'q' => 'zebrapostword' ), 'columns' => array( 'subject' ) ) );
         $this->assertStringContainsString( 'Plain', (string)$found );
         $this->assertStringNotContainsString( 'zebrapostword', (string)$found );
+    }
+
+    public function testPagesShareOneEvaluationOfTheViewAndMatchTheRun()
+    {
+        $user = $this->staffUser( 'pages' );
+        $subjects = array();
+        for ( $i = 1; $i <= 5; $i++ )
+        {
+            $subjects[] = 'Page ' . $i;
+            $this->openTicket( $user, array( 'subject' => 'Page ' . $i, 'body' => 'The pagingword is here' ) );
+        }
+        $this->openTicket( $user, array( 'subject' => 'Other', 'body' => 'Nothing' ) );
+        $view = array( 'filter' => array( 'q' => 'pagingword' ), 'columns' => array( 'subject' ), 'sort' => 'subject', 'order' => 'asc' );
+        $q = $this->query( $user, 'ticketsystemPagedCountingQuery' );
+        $lines = $this->lines( $q->csv( $view ) );
+        $this->assertSame( 1, $q->evaluations, 'three pages, one evaluation of the words' );
+        $this->assertSame( array_merge( array( 'Subject' ), $subjects ), $lines );
+
+        // the same tickets in the same order as one run of the view
+        $run = $this->query( $user )->run( $view, 0, 100 );
+        $this->assertSame( $subjects, array_map( function ( $t ) { return (string)$t->attribute( 'subject' ); }, $run['tickets'] ) );
     }
 
     public function testExportRespectsMaxRows()
