@@ -44,7 +44,8 @@ A ticket found only through an internal note is marked as such in the list.
 
 ## Custom fields
 
-A view can filter by the searchable custom fields the reader may see. The filter depends on the type of the field:
+A view can filter by the searchable custom fields the reader may see: a field is offered when the reader sees it in at
+least one queue and status, and a filter counts only where the reader sees it. The filter depends on the type of the field:
 
 | Type | Filter |
 |---|---|
@@ -130,7 +131,8 @@ and opens the form of a new or a stored one: name and sharing, filters, custom f
   `[SavedQuerySettings] MaxPerUser` views of their own (default 50).
 - **Sharing**: private (only the owner), with one of the user's own user groups, or with all staff. Only staff
   (`manage`) share, each level only with the limitation `QueryShare` that allows it; a customer's view is always private.
-- **Changing and deleting**: the owner, or another staff member who sees a shared view and whose `QueryShare`
+- **Changing and deleting**: the owner (also after losing the staff role: they may always delete a view of theirs or
+  take it back to private), or another staff member who sees a shared view and whose `QueryShare`
   includes its level. Both the stored and the new sharing must be allowed, so a level taken away meanwhile refuses
   the next save. A view the user may not change answers "not found".
 - **Owner without the level**: an owner whose `QueryShare` no longer includes the level a view of theirs is shared at

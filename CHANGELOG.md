@@ -52,6 +52,12 @@ Custom fields. Run `bin/php/install.php` after updating: it adds the tables `tic
   the left menu group "Saved views" and the fetch function `saved_queries`, with `[SavedQuerySettings]` (`Enabled`,
   `MaxPerUser`, `MaxInMenu`, `PageSizes[]`, `DefaultPageSize`, columns, `MaxCandidates`, `MaxMatches`).
 - Added: A view's CSV export for staff with the report right.
+- Fixed: The CSV cells of reports and view exports lose control characters (other than tab and line breaks) before the
+  formula check, so they cannot hide a formula trigger; bytes that are not valid UTF-8 are not rejected, only their ASCII
+  triggers are checked byte by byte.
+- Fixed: A view's CSV export evaluates the view's words and custom fields once instead of once per page.
+- Fixed: A custom field is offered in a view when the reader sees it in any status, not only in the default one.
+- Fixed: The owner of a view may delete it or make it private even when they are no longer staff.
 - Added: Views match words within the reader's scope first: the candidates are the reader's own tickets, so a shared view
   never shows a ticket the reader may not read, and internal notes are searched for staff only.
 - Changed: The administration templates moved from `design/admin` to `design/admin4`; the classic design `admin` is no
