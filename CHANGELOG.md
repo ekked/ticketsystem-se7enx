@@ -44,6 +44,16 @@ Custom fields. Run `bin/php/install.php` after updating: it adds the tables `tic
   the new ticket form follows the same rules.
 - Added: The rules page `ticketsystem/rules` (policy function `rules`, not granted by the installer) to edit the transition
   table and the field rights per role and queue, with a link in the settings ([doc/views.md](doc/views.md)).
+- Added: Saved views ([doc/saved-queries.md](doc/saved-queries.md), [doc/views.md](doc/views.md)): a table `ticketsystem_query`
+  (run `bin/php/install.php`: it adds the table and the policy `ticketsystem/query` to the role Ticket Support; with
+  `--skip-roles`, grant the policy by hand). A view keeps the filters, columns, sort and page size of a list, including custom field filters and columns;
+  it is private, shared with one user group, or shared with all staff (policy limitation `QueryShare`; customers keep
+  private views only). The page `ticketsystem/queries`, the list `ticketsystem/list/(query)/<id>`, a tab for customers,
+  the left menu group "Saved views" and the fetch function `saved_queries`, with `[SavedQuerySettings]` (`Enabled`,
+  `MaxPerUser`, `MaxInMenu`, `PageSizes[]`, `DefaultPageSize`, columns, `MaxCandidates`, `MaxMatches`).
+- Added: A view's CSV export for staff with the report right.
+- Added: Views match words within the reader's scope first: the candidates are the reader's own tickets, so a shared view
+  never shows a ticket the reader may not read, and internal notes are searched for staff only.
 - Changed: The administration templates moved from `design/admin` to `design/admin4`; the classic design `admin` is no
   longer served, and the classic left menu is removed. Use admin4 or admin4l.
 - Changed: Every control of the administration is a `<button>`.
