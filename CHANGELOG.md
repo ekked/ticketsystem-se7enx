@@ -31,6 +31,10 @@
   reads `post_count` and `attachment_count` again inside its transaction (`SELECT ... FOR UPDATE`; SQLite holds the
   database for the transaction, MongoDB has no row locks) instead of writing back the count it read before; before,
   both posts became the same "(#5)". Test: `tests/ticketsystemCounterLockTest.php`.
+- Fixed: Closing resolved tickets after the waiting time goes through the status logic: the same rule as every
+  status change (`ticketsystemService::statusChanges()`: SLA pause, resolved and closed times), a status event for
+  the history and the reports, and a transaction per ticket. Before, it set the status and the time by hand, so the
+  history and the reports missed it. Test: `tests/ticketsystemAutoCloseTest.php`.
 
 ## 1.3.4 (2026-12-05)
 
