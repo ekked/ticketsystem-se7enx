@@ -59,7 +59,7 @@ All in `settings/ticketsystem.ini`, each with a comment there. Override them in
 | | AllowedExtensions[] | pdf, png, jpg, ... eml | the extensions accepted; the content must match |
 | | ScanCommand, RequireScan | empty, disabled | the virus scanner (`%file`; exit 0 = clean); refuse every file without one |
 | | ScanCommand exit codes | | 0 clean, 1 virus found, anything else scanner error; ClamAV set-up in [attachments.md](attachments.md) |
-| WatchSettings | MaxCC, CCDomains[], RefusedCC[] | 5, none, none | CC addresses ([watchers.md](watchers.md)) |
+| WatchSettings | MaxCC, CCDomains[], RefusedCC[], CCOwnDomain | 5, none, none, enabled | CC addresses ([watchers.md](watchers.md)) |
 | NotificationSettings | Preferences | enabled | disabled: every user gets the built-in default ([notifications.md](notifications.md)) |
 | | RoleProfiles[] | none | `<role name>=<profile>`: the first listed role a user has decides the default profile |
 | | StaffProfile, CustomerProfile | staff, customer | the profile of staff and of everybody else without a listed role |

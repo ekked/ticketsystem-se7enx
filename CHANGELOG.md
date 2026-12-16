@@ -18,6 +18,10 @@
   (the posts of one project became readable for the members of the other), and tickets of different openers only
   when both openers read the account's or the project's tickets (else one read the other's posts and the other
   lost access to their own). Test: `tests/ticketsystemExtrasTest.php`.
+- Fixed: A customer can no longer have the help desk mail every post to any address: with `[WatchSettings]
+  CCOwnDomain=enabled` (new, the default) a customer adds only CC addresses of the domain of their own e-mail address
+  and its subdomains; staff are not bound by it. Behaviour change for customers who copied outside addresses. Test:
+  `tests/ticketsystemExtrasTest.php`.
 
 ## 1.3.4 (2026-12-05)
 

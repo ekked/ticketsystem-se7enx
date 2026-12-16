@@ -93,6 +93,19 @@ class ticketsystemExtrasTest extends TestCase
         $this->assertSame( 'Please give one valid e-mail address.', $ok( 'a@b', array(), 5, array(), array(), array( hash( 'sha256', 'a@b' ) ) ), 'format first' );
     }
 
+    /**
+     * A customer copies only addresses of their own mail domain (or its subdomains): the help desk sends every post to
+     * a CC address under its own sender, so any address would make it a relay. Staff are not bound by this.
+     */
+    public function testCcOfTheOwnDomain()
+    {
+        $this->assertSame( '', ticketsystemWatch::ownDomainRefusal( 'colleague@example.com', 'jane@example.com' ) );
+        $this->assertSame( '', ticketsystemWatch::ownDomainRefusal( 'it@mail.example.com', 'Jane@Example.com' ), 'a subdomain' );
+        $this->assertSame( 'Only addresses of your own e-mail domain can be added.', ticketsystemWatch::ownDomainRefusal( 'someone@other.example', 'jane@example.com' ) );
+        $this->assertNotSame( '', ticketsystemWatch::ownDomainRefusal( 'a@badexample.com', 'jane@example.com' ), 'no suffix match without a dot' );
+        $this->assertNotSame( '', ticketsystemWatch::ownDomainRefusal( 'a@example.com', '' ), 'an adder without an address adds nothing' );
+    }
+
     public function testMergeable()
     {
         $t = function ( $id, $account, $status = 'open', $merged = 0 ) {

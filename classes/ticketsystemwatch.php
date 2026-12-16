@@ -183,6 +183,20 @@ class ticketsystemWatch
         return '';
     }
 
+    /**
+     * Checks a CC address against the adder's own mail domain (pure): '' when it is that domain or a subdomain of it,
+     * else the reason. Every post goes to a CC address under the help desk's sender, so a customer must not be able
+     * to send them to any address ([WatchSettings] CCOwnDomain).
+     */
+    public static function ownDomainRefusal( $email, $adderEmail )
+    {
+        $domain = strtolower( (string)substr( (string)strrchr( (string)$email, '@' ), 1 ) );
+        $own = strtolower( (string)substr( (string)strrchr( trim( (string)$adderEmail ), '@' ), 1 ) );
+        if ( $own !== '' && $domain !== '' && ( $domain === $own || substr( $domain, -strlen( $own ) - 1 ) === '.' . $own ) )
+            return '';
+        return 'Only addresses of your own e-mail domain can be added.';
+    }
+
     /** The CC rows of a ticket (ticketsystemCC), oldest first. */
     public static function ccRows( ticketsystemTicket $t )
     {
@@ -230,6 +244,11 @@ class ticketsystemWatch
         foreach ( self::ccRows( $t ) as $c )
             $existing[] = strtolower( (string)$c->attribute( 'email' ) );
         $why = self::checkCc( $email, $existing, $this->maxCc(), (array)$this->settings->value( 'WatchSettings', 'CCDomains', array() ), $this->refused(), $this->unsubscribedHashes( $t ) );
+        if ( $why === '' && !$this->access->isStaff() && $this->settings->enabled( 'WatchSettings', 'CCOwnDomain' ) )
+        {
+            $me = eZUser::fetch( $this->access->userId() );
+            $why = self::ownDomainRefusal( $email, $me instanceof eZUser ? (string)$me->attribute( 'email' ) : '' );
+        }
         if ( $why !== '' )
             return self::fail( $why );
         $c = ticketsystemCC::make( array( 'ticket_id' => (int)$t->attribute( 'id' ), 'email' => strtolower( trim( (string)$email ) ),
