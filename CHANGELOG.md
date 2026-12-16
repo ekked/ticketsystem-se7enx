@@ -10,6 +10,9 @@
   `CustomerReply` status, so a chosen status was silently ignored; the form now says so instead
   (`reply_as_customer`, `ticketsystemService::repliesAsCustomer()`). Setting a status with the status control is
   unchanged. Tests: `tests/database/ticketsystemRulesViewVariablesTest.php`, `tests/ticketsystemRulesTemplateTest.php`.
+- Fixed: In dark mode the headings of the customer views (`.ts-h1`, `.ts-h2`, `.ts-h3`) and the icons of the card
+  heads were nearly invisible inside a site frame with a light heading colour (Bootstrap's `--bs-heading-color`):
+  they take the package's `--ts-ink` now. Test: `tests/ticketsystemAdmin4TemplatesTest.php`.
 
 ## 1.3.4 (2026-12-05)
 

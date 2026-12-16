@@ -251,6 +251,20 @@ class ticketsystemAdmin4TemplatesTest extends TestCase
             $this->assertArrayHasKey( $name, $used, "ts-bi-$name is shipped but no template uses it" );
     }
 
+    /**
+     * The headings take the package's ink: inside a site frame whose own heading colour is light-only (Bootstrap's
+     * --bs-heading-color), they would stay dark on the dark card, and the card-head icons (currentColor) with them.
+     */
+    public function testHeadingsTakeTheInkOfThePackage()
+    {
+        $css = file_get_contents( __DIR__ . '/../design/standard/stylesheets/ticketsystem.css' );
+        foreach ( array( 'ts-h1', 'ts-h2', 'ts-h3' ) as $class )
+        {
+            $this->assertSame( 1, preg_match( '/\.ts-app \.' . $class . ' \{([^}]*)\}/', $css, $m ), $class );
+            $this->assertStringContainsString( 'color: var(--ts-ink);', $m[1], $class );
+        }
+    }
+
     public function testNoFontAwesomeInCustomerTemplates()
     {
         $files = glob( __DIR__ . '/../design/standard/{templates,override/templates}/{,*/,*/*/,*/*/*/}*.tpl', GLOB_BRACE );
