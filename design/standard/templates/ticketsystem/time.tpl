@@ -34,11 +34,11 @@
 <section class="ktl-card ts-card card card-body mb-3" aria-labelledby="ts-time-rows-h">
     <div class="ktl-card-head ts-card-head d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3"><h2 class="ktl-h2 ts-h2 h5 mb-0" id="ts-time-rows-h">{'Entries'|i18n( $tsI )}</h2></div>
     {if $rows|count}
-    <table class="ktl-table ts-table table table-hover align-middle" id="ts-time-rows">
+    <div class="table-responsive"><table class="ktl-table ts-table table table-hover align-middle" id="ts-time-rows">
         <thead><tr><th scope="col">{'Date'|i18n( $tsI )}</th><th scope="col">{'Ticket'|i18n( $tsI )}</th><th scope="col">{'Staff'|i18n( $tsI )}</th><th scope="col">{'Time'|i18n( $tsI )}</th><th scope="col">{'Billable'|i18n( $tsI )}</th></tr></thead>
         <tbody>{foreach $rows as $r}<tr><td>{$r.work_date|l10n( 'shortdate' )}</td><td><a href={concat( 'ticketsystem/view/', $r.number )|ezurl}>{$r.number|wash}</a> &middot; {$r.account_label|wash}</td>
             <td>{$r.user|wash}</td><td>{$r.label|wash}</td><td>{if $r.billable}{'billable'|i18n( $tsI )}{else}{'no'|i18n( $tsI )}{/if}{if $r.billed} &middot; {'billed'|i18n( $tsI )}{/if}</td></tr>{/foreach}</tbody>
-    </table>
+    </table></div>
     {else}<p class="ts-muted text-body-secondary">{'No time in this period.'|i18n( $tsI )}</p>{/if}
 </section>
 {include uri='design:ticketsystem/parts/close.tpl'}

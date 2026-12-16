@@ -55,6 +55,19 @@ class ticketsystemBootstrap5StylesheetTest extends TestCase
         $this->assertMatchesRegularExpression( '/\.ts-bs \.ts-icon\s*\{[^}]*mask:\s*none/', self::css( 'ticketsystem-bootstrap5.css' ) );
     }
 
+    /**
+     * What a template requires (ezcss_require) reaches the page also on a view that sets its own persistent values
+     * (the list sets the menu address): render() hands the template's persistent_variable on in content_info.
+     */
+    public function testRenderHandsOnTheTemplatesPersistentValues()
+    {
+        $src = file_get_contents( __DIR__ . '/../classes/ticketsystemview.php' );
+        $this->assertStringContainsString( "\$tpl->setVariable( 'persistent_variable', array() );", $src );
+        $this->assertStringContainsString( "\$result['content_info'] = array( 'persistent_variable' => \$persistent );", $src );
+        $list = file_get_contents( __DIR__ . '/../modules/ticketsystem/list.php' );
+        $this->assertSame( 0, preg_match( "/\\['content_info'\\]\\['persistent_variable'\\]\\s*=\\s*array/", $list ), 'the list adds to the values, it does not replace them' );
+    }
+
     public function testOpenRequiresTheStylesheetInTheBootstrap5BranchOnly()
     {
         $open = preg_replace( '/\{\*.*?\*\}/s', '', file_get_contents( __DIR__ . '/../design/standard/templates/ticketsystem/parts/open.tpl' ) );

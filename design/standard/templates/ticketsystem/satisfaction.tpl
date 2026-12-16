@@ -22,10 +22,10 @@
         <dt>{'Ratings'|i18n( $tsI )}</dt><dd id="ts-csat-count">{$summary.count}</dd>
         <dt>{'Asked by mail'|i18n( $tsI )}</dt><dd id="ts-csat-asked">{$summary.asked}{if $summary.asked} ({'%pct % answered'|i18n( $tsI,, hash( '%pct', $summary.response_rate ) )|wash}){/if}</dd>
     </dl>
-    <table class="ktl-table ts-table ts-csat-dist table table-hover align-middle" id="ts-csat-dist">
+    <div class="table-responsive"><table class="ktl-table ts-table ts-csat-dist table table-hover align-middle" id="ts-csat-dist">
         <thead><tr><th scope="col">{'Rating'|i18n( $tsI )}</th><th scope="col" class="ktl-num">{'Count'|i18n( $tsI )}</th><th scope="col" class="ktl-num">{'Share'|i18n( $tsI )}</th></tr></thead>
         <tbody>{foreach $dist as $tsR}<tr><td data-label="{'Rating'|i18n( $tsI )|wash}">{$tsR.score} &middot; {$tsR.label|i18n( $tsI )|wash}</td><td data-label="{'Count'|i18n( $tsI )|wash}" class="ktl-num">{$tsR.count}</td><td data-label="{'Share'|i18n( $tsI )|wash}" class="ktl-num">{$tsR.pct} %</td></tr>{/foreach}</tbody>
-    </table>
+    </table></div>
 </section>
 <section class="ktl-card ts-card card card-body mb-3" aria-labelledby="ts-csat-by-h">
     <div class="ktl-card-head ts-card-head d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3"><h2 class="ktl-h2 ts-h2 h5 mb-0" id="ts-csat-by-h">{'By queue and assignee'|i18n( $tsI )}</h2></div>

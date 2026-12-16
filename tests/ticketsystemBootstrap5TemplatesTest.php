@@ -110,6 +110,14 @@ class ticketsystemBootstrap5TemplatesTest extends TestCase
         }
     }
 
+    /** Every table of the frame scrolls inside its own box (table-responsive), so the page never scrolls sideways. */
+    #[\PHPUnit\Framework\Attributes\DataProvider( 'templates' )]
+    public function testEveryTableScrollsInItsBox( $file )
+    {
+        $src = ticketsystemFrameScan::source( $file );
+        $this->assertSame( preg_match_all( '/<table\b/', $src ), preg_match_all( '/<div class="[^"]*\btable-responsive\b[^"]*">\s*<table\b/', $src ) );
+    }
+
     #[\PHPUnit\Framework\Attributes\DataProvider( 'templates' )]
     public function testNoBootstrapComponentStandsAlone( $file )
     {

@@ -35,22 +35,22 @@
 {if $result|count}
 <section class="ktl-card ts-card card card-body mb-3" aria-labelledby="ts-import-result-h" id="ts-import-result">
     <div class="ktl-card-head ts-card-head d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3"><h2 class="ktl-h2 ts-h2 h5 mb-0" id="ts-import-result-h">{'This run'|i18n( $tsI )}</h2></div>
-    <table class="ktl-table ts-table table table-hover align-middle">
+    <div class="table-responsive"><table class="ktl-table ts-table table table-hover align-middle">
         <tbody>
         {foreach $labels as $k => $label}<tr><th scope="row">{$label|i18n( $tsI )|wash}</th><td data-count="{$k|wash}">{$result[$k]|wash}</td></tr>{/foreach}
         </tbody>
-    </table>
+    </table></div>
 </section>
 {/if}
 
 {if $dry|count}
 <section class="ktl-card ts-card card card-body mb-3" aria-labelledby="ts-import-dry-h" id="ts-import-dry">
     <div class="ktl-card-head ts-card-head d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3"><h2 class="ktl-h2 ts-h2 h5 mb-0" id="ts-import-dry-h">{'Dry run: what an import would do now'|i18n( $tsI )}</h2></div>
-    <table class="ktl-table ts-table table table-hover align-middle">
+    <div class="table-responsive"><table class="ktl-table ts-table table table-hover align-middle">
         <tbody>
         {foreach $labels as $k => $label}<tr><th scope="row">{$label|i18n( $tsI )|wash}</th><td data-count="{$k|wash}">{$dry[$k]|wash}</td></tr>{/foreach}
         </tbody>
-    </table>
+    </table></div>
     <form class="ktl-form ts-form" method="post" action={'ticketsystem/import'|ezurl} id="ts-import-run">
         <input type="hidden" name="{$ts_token_field|wash}" value="{$ts_token|wash}" />
         <p class="ktl-actions ts-actions d-flex flex-wrap align-items-center gap-2">

@@ -56,9 +56,9 @@
         <dt>{'Satisfaction'|i18n( $tsI )}</dt><dd data-ts-figure="csat" data-ts-source="{$csat_source|wash}">{if $tsF.csat.count}{'%avg of 5 from %count ratings'|i18n( $tsI,, hash( '%avg', $tsF.csat.avg, '%count', $tsF.csat.count ) )|wash}{if $tsF.csat.satisfied_pct|is_null|not}, {'%pct % satisfied'|i18n( $tsI,, hash( '%pct', $tsF.csat.satisfied_pct ) )|wash}{/if}{if $tsF.csat.response_rate|is_null|not}, {'%pct % of the rating mails answered'|i18n( $tsI,, hash( '%pct', $tsF.csat.response_rate ) )|wash}{/if}{elseif $csat_source|eq( 'off' )}{'Ratings are off.'|i18n( $tsI )}{else}{'No ratings in this period.'|i18n( $tsI )}{/if}</dd>
     </dl>
     {if $tsF.csat.count}
-    <table class="ktl-table ts-table table table-hover align-middle" id="ts-report-csat"><tbody>
+    <div class="table-responsive"><table class="ktl-table ts-table table table-hover align-middle" id="ts-report-csat"><tbody>
     {foreach $csat_dist|reverse as $tsR}<tr><th scope="row">{$tsR.label} / 5</th><td><meter min="0" max="100" value="{$tsR.pct}"></meter></td><td class="ktl-num">{$tsR.count}</td></tr>{/foreach}
-    </tbody></table>
+    </tbody></table></div>
     {/if}
 </section>
 
@@ -72,9 +72,9 @@
     <div class="ktl-card-head ts-card-head d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3"><h2 class="ktl-h2 ts-h2 h5 mb-0" id="{$tsB.id}-h">{$tsB.title|i18n( $tsI )|wash}</h2>
         {if $tsB.id|eq( 'ts-report-backlog' )}<span class="ktl-muted ts-muted text-body-secondary">{'%count tickets not solved now'|i18n( $tsI,, hash( '%count', $backlog.total ) )|wash}{if $oldest}, {'the oldest open for %age'|i18n( $tsI,, hash( '%age', $oldest ) )|wash}{/if}</span>{/if}</div>
     {if $tsB.rows|count}
-    <table class="ktl-table ts-table table table-hover align-middle"><tbody>
+    <div class="table-responsive"><table class="ktl-table ts-table table table-hover align-middle"><tbody>
     {foreach $tsB.rows as $tsR}<tr><th scope="row">{$tsR.label|i18n( $tsI )|wash}</th><td><meter min="0" max="100" value="{$tsR.pct}"></meter></td><td class="ktl-num">{$tsR.count}</td></tr>{/foreach}
-    </tbody></table>
+    </tbody></table></div>
     {else}<p class="ktl-empty-line ts-empty text-body-secondary">{'No tickets.'|i18n( $tsI )}</p>{/if}
 </section>
 {/foreach}
