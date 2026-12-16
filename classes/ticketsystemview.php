@@ -171,8 +171,15 @@ class ticketsystemView
         $vars['ts_token_field'] = ticketsystemFormToken::FIELD;
         foreach ( $vars as $k => $v )
             $tpl->setVariable( $k, $v );
-        return array( 'content' => $tpl->fetch( 'design:ticketsystem/' . $template . '.tpl' ), 'path' => $path,
-                      'navigation_part' => 'ezticketsystemnavigationpart' );
+        // what the templates require for the page (ezcss_require(), ezscript_require()) travels in the result, so a
+        // view that adds its own persistent values keeps them
+        $tpl->setVariable( 'persistent_variable', array() );
+        $content = $tpl->fetch( 'design:ticketsystem/' . $template . '.tpl' );
+        $result = array( 'content' => $content, 'path' => $path, 'navigation_part' => 'ezticketsystemnavigationpart' );
+        $persistent = $tpl->variable( 'persistent_variable' );
+        if ( is_array( $persistent ) && $persistent )
+            $result['content_info'] = array( 'persistent_variable' => $persistent );
+        return $result;
     }
 
     /**

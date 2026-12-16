@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+- Added: A third frame for the customer views and the staff views of a site, `bootstrap5`: on a siteaccess with the
+  Bootstrap 5 design (`SiteDesign` or `AdditionalSiteDesignList` in `[ChromeSettings] Bootstrap5Designs[]`, default
+  `bootstrap5`) the views use Bootstrap's components (card, table, badge, btn, form-control, form-select, alert,
+  nav-tabs) and Bootstrap Icons, so they follow the site's theme and its colour mode. `Chrome=auto` picks it there (a
+  Katalyst customer keeps the console), `Chrome=bootstrap5` forces it, `Chrome=standard` keeps today's look. The
+  Bootstrap classes are a third class set in the same `class` attributes; the page wrapper is `.ts-bs`, so
+  `ticketsystem.css` (still loaded) does not apply there, and `ticketsystem-bootstrap5.css` (Bootstrap variables only)
+  draws the post thread, the grids, the status tones and 44 px controls. Behaviour change: a site with the
+  Bootstrap 5 design and `Chrome=auto` sees the new frame without a setting. Tests: `tests/ticketsystemChromeTest.php`,
+  `tests/ticketsystemBootstrap5TemplatesTest.php` (every element against the table in doc/design.md, and the frame
+  classes of before, `tests/fixtures/frame-classes.json`, all still there), `tests/ticketsystemBootstrap5StylesheetTest.php`.
 - Fixed: "Save as view" keeps the custom field filters of the desk list (`cf_<identifier>`): the form opens with
   them set, a range of a number or date field as from and to. Before, only the status and the other built-in filters
   came along. Test: `tests/ticketsystemSavedQueryTest.php`.

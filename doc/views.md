@@ -11,6 +11,11 @@
 | `ticketsystem/time` | `report` | Time tracking (1.2, [time-tracking.md](time-tracking.md)): the entries of a period, the sums per account, staff member and activity, `(activity)/<identifier>` or `(activity)/none` to filter by activity, `(format)/csv`. |
 | `ticketsystem/tickets` | `use` | The original list of ticketsystem 1.x (the folder `[TicketSettings] TicketNodeID`); without that folder it redirects to `ticketsystem/list`. |
 
+The customer views and the staff views of a site are drawn in the frame `[ChromeSettings] Chrome` chooses
+([design.md](design.md)): the extension's own (`ticketsystem.css`, always loaded), the site's Bootstrap 5 design
+(Bootstrap's CSS of the site and `ticketsystem-bootstrap5.css`, required by `parts/open.tpl` in that frame only) or
+the Katalyst console (`katalyst.css`).
+
 ## Forms
 
 Every form carries the session's form token (`TicketsystemToken`) and works without JavaScript. After a POST the view
