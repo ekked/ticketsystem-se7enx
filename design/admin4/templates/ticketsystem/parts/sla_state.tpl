@@ -6,4 +6,4 @@
 {case match='warn'}<span class="a4-badge is-warn">{'due soon'|i18n( 'extension/ticketsystem' )}</span> <span class="a4-meta">{$target.text|i18n( 'extension/ticketsystem' )|wash}</span>{/case}
 {case match='paused'}<span class="a4-badge">{'paused'|i18n( 'extension/ticketsystem' )}</span> <span class="a4-meta">{$target.text|i18n( 'extension/ticketsystem' )|wash}</span>{/case}
 {case}<span class="a4-badge is-info">{'on track'|i18n( 'extension/ticketsystem' )}</span> <span class="a4-meta">{$target.text|i18n( 'extension/ticketsystem' )|wash}</span>{/case}
-{/switch}{if $target.due} <time class="a4-meta" datetime="{$target.due|datetime( 'custom', '%Y-%m-%dT%H:%i:%s' )}">{$target.due|l10n( 'shortdatetime' )}</time>{/if}
+{/switch}{if $target.due} <time class="a4-meta" datetime="{$target.due|datetime( 'custom', '%Y-%m-%dT%H:%i:%s' )|wash}">{$target.due|l10n( 'shortdatetime' )}</time>{/if}

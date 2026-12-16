@@ -47,15 +47,15 @@
 					    {section var=Nodes loop=$attachments sequence=array( bglight, bgdark )}
 					    {let child_name=$Nodes.item.name|wash 
 					    	 node_name=$node.name}
-				        <tr class="{$Nodes.sequence}">     
+				        <tr class="{$Nodes.sequence|wash}">     
 				        	<td> {attribute_view_gui attribute=$Nodes.object.data_map.name}									 </td>
 							<td> {attribute_view_gui attribute=$Nodes.object.data_map.file}							 	  	 </td>		
 							<td> {$Nodes.object.published|l10n( 'shortdatetime' )}													 </td>	
 							<td> 
 								    <form enctype="multipart/form-data" method="post" action={"content/action/"|ezurl}>
-										<input type="hidden" name="TopLevelNode" value="{$node.main_node_id}" />
-										<input type="hidden" name="ContentNodeID" value="{$Nodes.main_node_id}" />
-										<input type="hidden" name="ContentObjectID" value="{$Nodes.contentobject_id}" />																																
+										<input type="hidden" name="TopLevelNode" value="{$node.main_node_id|wash}" />
+										<input type="hidden" name="ContentNodeID" value="{$Nodes.main_node_id|wash}" />
+										<input type="hidden" name="ContentObjectID" value="{$Nodes.contentobject_id|wash}" />																																
 
 											{if $Nodes.can_remove}
 										        	<input class="button ts-legacy-button" type="submit" name="ActionRemove" value="Remove"/>

@@ -93,6 +93,19 @@ class ticketsystemExtrasTest extends TestCase
         $this->assertSame( 'Please give one valid e-mail address.', $ok( 'a@b', array(), 5, array(), array(), array( hash( 'sha256', 'a@b' ) ) ), 'format first' );
     }
 
+    /**
+     * A customer copies only addresses of their own mail domain (or its subdomains): the help desk sends every post to
+     * a CC address under its own sender, so any address would make it a relay. Staff are not bound by this.
+     */
+    public function testCcOfTheOwnDomain()
+    {
+        $this->assertSame( '', ticketsystemWatch::ownDomainRefusal( 'colleague@example.com', 'jane@example.com' ) );
+        $this->assertSame( '', ticketsystemWatch::ownDomainRefusal( 'it@mail.example.com', 'Jane@Example.com' ), 'a subdomain' );
+        $this->assertSame( 'Only addresses of your own e-mail domain can be added.', ticketsystemWatch::ownDomainRefusal( 'someone@other.example', 'jane@example.com' ) );
+        $this->assertNotSame( '', ticketsystemWatch::ownDomainRefusal( 'a@badexample.com', 'jane@example.com' ), 'no suffix match without a dot' );
+        $this->assertNotSame( '', ticketsystemWatch::ownDomainRefusal( 'a@example.com', '' ), 'an adder without an address adds nothing' );
+    }
+
     public function testMergeable()
     {
         $t = function ( $id, $account, $status = 'open', $merged = 0 ) {
@@ -105,6 +118,27 @@ class ticketsystemExtrasTest extends TestCase
         $this->assertFalse( ticketsystemMerge::mergeable( $t( 1, 'katalyst:3', 'open', 9 ), $t( 2, 'katalyst:3' ) )[0], 'merged already' );
         $this->assertFalse( ticketsystemMerge::mergeable( $t( 1, 'katalyst:3' ), $t( 2, 'katalyst:3', 'open', 9 ) )[0], 'into a merged one' );
         $this->assertFalse( ticketsystemMerge::mergeable( $t( 1, 'katalyst:3' ), $t( 2, 'katalyst:3', 'closed' ), array( 'closed' ) )[0], 'into a closed one' );
+    }
+
+    /**
+     * Merging moves the posts: a ticket of another project, or of another person who may not read the account's
+     * tickets, would show its posts to readers it was not shared with (and take them from its opener).
+     */
+    public function testMergeableKeepsProjectsAndOpenersApart()
+    {
+        $t = function ( $id, $project = '', $opener = 7 ) {
+            return array( 'id' => $id, 'account_key' => 'katalyst:3', 'status' => 'open', 'merged_into' => 0, 'project_key' => $project, 'opener_id' => $opener );
+        };
+        $this->assertSame( array( true, '' ), ticketsystemMerge::mergeable( $t( 1, 'exp' ), $t( 2, 'exp' ) ) );
+        $this->assertSame( array( false, 'Only tickets of the same project can be merged.' ), ticketsystemMerge::mergeable( $t( 1, 'exp' ), $t( 2, 'web' ) ) );
+        $this->assertFalse( ticketsystemMerge::mergeable( $t( 1, 'exp' ), $t( 2 ) )[0], 'a project ticket into one without a project' );
+        $this->assertFalse( ticketsystemMerge::mergeable( $t( 1, '', 7 ), $t( 2, '', 8 ) )[0], 'different openers who see only their own tickets' );
+        $this->assertSame( array( true, '' ), ticketsystemMerge::mergeable( $t( 1, '', 7 ), $t( 2, '', 8 ), array(), true ), 'both read the account' );
+        $this->assertFalse( ticketsystemMerge::mergeable( $t( 1, 'exp', 7 ), $t( 2, 'web', 8 ), array(), true )[0], 'the project still counts' );
+        foreach ( array( ticketsystemAccess::ACCOUNT, ticketsystemAccess::ALL, ticketsystemAccess::PROJECT ) as $scope )
+            $this->assertTrue( ticketsystemMerge::readsOthersTickets( $scope ), (string)$scope );
+        $this->assertFalse( ticketsystemMerge::readsOthersTickets( ticketsystemAccess::OWN ) );
+        $this->assertFalse( ticketsystemMerge::readsOthersTickets( 0 ) );
     }
 
     public function testAutoTicketKeys()

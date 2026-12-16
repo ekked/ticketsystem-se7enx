@@ -20,7 +20,7 @@
             {foreach $categories as $tsK => $tsL}<option value="{$tsK|wash}"{if $queue|eq( $tsK )} selected="selected"{/if}>{$tsL|i18n( $tsI )|wash}</option>{/foreach}</select></div>
         <div class="a4-field"><label for="ts-r-period">{'Group by'|i18n( $tsI )}</label>
             <select class="a4-input" id="ts-r-period" name="ReportPeriod"><option value="">{'Automatic'|i18n( $tsI )}</option>
-            {foreach hash( 'day', 'Day', 'week', 'Week', 'month', 'Month' ) as $tsK => $tsL}<option value="{$tsK}"{if $asked_period|eq( $tsK )} selected="selected"{/if}>{$tsL|i18n( $tsI )}</option>{/foreach}</select></div>
+            {foreach hash( 'day', 'Day', 'week', 'Week', 'month', 'Month' ) as $tsK => $tsL}<option value="{$tsK|wash}"{if $asked_period|eq( $tsK )} selected="selected"{/if}>{$tsL|i18n( $tsI )|wash}</option>{/foreach}</select></div>
         <div class="a4-field"><div class="a4-actions">
             <button type="submit" class="a4-btn a4-btn-primary" name="ReportRun" value="1" id="ts-report-run"><span class="a4-icon a4-bi-search" aria-hidden="true"></span>{'Show'|i18n( $tsI )}</button>
             <a class="a4-btn" id="ts-csv" href={$csv_url|ezurl}><span class="a4-icon a4-bi-download" aria-hidden="true"></span>{'Download CSV'|i18n( $tsI )}</a>
@@ -30,12 +30,12 @@
 {if $truncated}<p class="a4-notice is-warn" role="status">{'This period has more tickets than one report counts; choose a shorter period for exact figures.'|i18n( $tsI )}</p>{/if}
 
 <ul class="a4-figures" id="ts-report-figures">
-    <li class="a4-figure"><strong data-ts-figure="opened">{$tsF.opened}</strong> <span>{'opened'|i18n( $tsI )}</span></li>
-    <li class="a4-figure is-ok"><strong data-ts-figure="resolved">{$tsF.resolved}</strong> <span>{'of these solved or closed'|i18n( $tsI )}</span></li>
-    <li class="a4-figure"><strong data-ts-figure="active">{$tsF.active}</strong> <span>{'of these still open'|i18n( $tsI )}</span></li>
-    <li class="a4-figure{if $tsF.unassigned|gt( 0 )} is-attention{/if}"><a href={'ticketsystem/list/(assignee)/none'|ezurl}><strong data-ts-figure="unassigned">{$tsF.unassigned}</strong> <span>{'open and unassigned'|i18n( $tsI )}</span></a></li>
-    <li class="a4-figure{if $tsF.escalated|gt( 0 )} is-bad{/if}"><a href={'ticketsystem/list/(sla)/escalated'|ezurl}><strong data-ts-figure="escalated">{$tsF.escalated}</strong> <span>{'escalated'|i18n( $tsI )}</span></a></li>
-    <li class="a4-figure"><a href={'ticketsystem/list'|ezurl}><strong>{$backlog.total}</strong> <span>{'not solved now'|i18n( $tsI )}{if $oldest}, {'the oldest open for %age'|i18n( $tsI,, hash( '%age', $oldest ) )|wash}{/if}</span></a></li>
+    <li class="a4-figure"><strong data-ts-figure="opened">{$tsF.opened|wash}</strong> <span>{'opened'|i18n( $tsI )}</span></li>
+    <li class="a4-figure is-ok"><strong data-ts-figure="resolved">{$tsF.resolved|wash}</strong> <span>{'of these solved or closed'|i18n( $tsI )}</span></li>
+    <li class="a4-figure"><strong data-ts-figure="active">{$tsF.active|wash}</strong> <span>{'of these still open'|i18n( $tsI )}</span></li>
+    <li class="a4-figure{if $tsF.unassigned|gt( 0 )} is-attention{/if}"><a href={'ticketsystem/list/(assignee)/none'|ezurl}><strong data-ts-figure="unassigned">{$tsF.unassigned|wash}</strong> <span>{'open and unassigned'|i18n( $tsI )}</span></a></li>
+    <li class="a4-figure{if $tsF.escalated|gt( 0 )} is-bad{/if}"><a href={'ticketsystem/list/(sla)/escalated'|ezurl}><strong data-ts-figure="escalated">{$tsF.escalated|wash}</strong> <span>{'escalated'|i18n( $tsI )}</span></a></li>
+    <li class="a4-figure"><a href={'ticketsystem/list'|ezurl}><strong>{$backlog.total|wash}</strong> <span>{'not solved now'|i18n( $tsI )}{if $oldest}, {'the oldest open for %age'|i18n( $tsI,, hash( '%age', $oldest ) )|wash}{/if}</span></a></li>
 </ul>
 
 <div class="a4-grid is-wide">
@@ -45,8 +45,8 @@
     <div class="a4-table-wrap"><table class="a4-table is-compact" id="ts-report-volume">
         <thead><tr><th scope="col">{'Period'|i18n( $tsI )}</th><th scope="col" class="a4-num">{'Opened'|i18n( $tsI )}</th><th scope="col" class="a4-num">{'Solved'|i18n( $tsI )}</th></tr></thead>
         <tbody>{foreach $volume as $tsV}<tr><td class="a4-nowrap">{$tsV.key|wash}</td>
-            <td class="a4-num">{$tsV.opened}<span class="a4-meter is-info" aria-hidden="true"><span class="a4-pct-{$tsV.opened_pct}"></span></span></td>
-            <td class="a4-num">{$tsV.solved}<span class="a4-meter is-ok" aria-hidden="true"><span class="a4-pct-{$tsV.solved_pct}"></span></span></td></tr>{/foreach}</tbody>
+            <td class="a4-num">{$tsV.opened|wash}<span class="a4-meter is-info" aria-hidden="true"><span class="a4-pct-{$tsV.opened_pct|wash}"></span></span></td>
+            <td class="a4-num">{$tsV.solved|wash}<span class="a4-meter is-ok" aria-hidden="true"><span class="a4-pct-{$tsV.solved_pct|wash}"></span></span></td></tr>{/foreach}</tbody>
     </table></div>
     {else}<p class="a4-empty">{'No tickets in this period.'|i18n( $tsI )}</p>{/if}
 </section>
@@ -56,8 +56,8 @@
     <dl class="a4-facts is-rows" id="ts-report-times">
         <div class="a4-field-wide"><dt>{'First response'|i18n( $tsI )}</dt><dd data-ts-figure="first_response">{if $tsF.first_response.count}{'%avg min on average, median %median min (%count tickets)'|i18n( $tsI,, hash( '%avg', $tsF.first_response.avg_minutes, '%median', $tsF.first_response.median_minutes, '%count', $tsF.first_response.count ) )|wash}{else}&ndash;{/if}</dd></div>
         <div class="a4-field-wide"><dt>{'Resolution'|i18n( $tsI )}</dt><dd data-ts-figure="resolution">{if $tsF.resolution.count}{'%avg h on average, median %median h (%count tickets)'|i18n( $tsI,, hash( '%avg', $tsF.resolution.avg_hours, '%median', $tsF.resolution.median_hours, '%count', $tsF.resolution.count ) )|wash}{else}&ndash;{/if}</dd></div>
-        <div class="a4-field-wide"><dt>{'SLA: first response met'|i18n( $tsI )}</dt><dd data-ts-figure="sla_response">{if $response_pct|is_null|not}{$response_pct} % ({$tsF.sla.response_met} / {$tsF.sla.response_total}){elseif $sla_enabled|not}{'SLA timers are off.'|i18n( $tsI )}{else}&ndash;{/if}</dd></div>
-        <div class="a4-field-wide"><dt>{'SLA: resolution met'|i18n( $tsI )}</dt><dd data-ts-figure="sla_resolution">{if $resolution_pct|is_null|not}{$resolution_pct} % ({$tsF.sla.resolution_met} / {$tsF.sla.resolution_total}){elseif $sla_enabled|not}{'SLA timers are off.'|i18n( $tsI )}{else}&ndash;{/if}</dd></div>
+        <div class="a4-field-wide"><dt>{'SLA: first response met'|i18n( $tsI )}</dt><dd data-ts-figure="sla_response">{if $response_pct|is_null|not}{$response_pct|wash} % ({$tsF.sla.response_met|wash} / {$tsF.sla.response_total|wash}){elseif $sla_enabled|not}{'SLA timers are off.'|i18n( $tsI )}{else}&ndash;{/if}</dd></div>
+        <div class="a4-field-wide"><dt>{'SLA: resolution met'|i18n( $tsI )}</dt><dd data-ts-figure="sla_resolution">{if $resolution_pct|is_null|not}{$resolution_pct|wash} % ({$tsF.sla.resolution_met|wash} / {$tsF.sla.resolution_total|wash}){elseif $sla_enabled|not}{'SLA timers are off.'|i18n( $tsI )}{else}&ndash;{/if}</dd></div>
         <div class="a4-field-wide"><dt>{'Satisfaction'|i18n( $tsI )}</dt><dd data-ts-figure="csat" data-ts-source="{$csat_source|wash}">{if $tsF.csat.count}{'%avg of 5 from %count ratings'|i18n( $tsI,, hash( '%avg', $tsF.csat.avg, '%count', $tsF.csat.count ) )|wash}{if $tsF.csat.satisfied_pct|is_null|not}, {'%pct % satisfied'|i18n( $tsI,, hash( '%pct', $tsF.csat.satisfied_pct ) )|wash}{/if}{if $tsF.csat.response_rate|is_null|not}, {'%pct % of the rating mails answered'|i18n( $tsI,, hash( '%pct', $tsF.csat.response_rate ) )|wash}{/if}{elseif $csat_source|eq( 'off' )}{'Ratings are off.'|i18n( $tsI )}{else}{'No ratings in this period.'|i18n( $tsI )}{/if}</dd></div>
     </dl>
 </section>
@@ -78,8 +78,8 @@
     {if $workload|count}
     <div class="a4-table-wrap"><table class="a4-table">
         <thead><tr><th scope="col">{'Staff member'|i18n( $tsI )}</th><th scope="col" class="a4-num">{'Open tickets'|i18n( $tsI )}</th><th scope="col" class="a4-num">{'Replies'|i18n( $tsI )}</th><th scope="col" class="a4-num">{'Tickets answered'|i18n( $tsI )}</th></tr></thead>
-        <tbody>{foreach $workload as $tsW}<tr data-ts-staff="{$tsW.id}"><td><a href={concat( 'ticketsystem/list/(assignee)/', $tsW.id )|ezurl}>{$tsW.name|wash}</a></td>
-            <td class="a4-num">{$tsW.open}</td><td class="a4-num">{$tsW.replies}</td><td class="a4-num">{$tsW.tickets}</td></tr>{/foreach}</tbody>
+        <tbody>{foreach $workload as $tsW}<tr data-ts-staff="{$tsW.id|wash}"><td><a href={concat( 'ticketsystem/list/(assignee)/', $tsW.id )|ezurl}>{$tsW.name|wash}</a></td>
+            <td class="a4-num">{$tsW.open|wash}</td><td class="a4-num">{$tsW.replies|wash}</td><td class="a4-num">{$tsW.tickets|wash}</td></tr>{/foreach}</tbody>
     </table></div>
     {else}<p class="a4-empty">{'No open tickets and no replies in this period.'|i18n( $tsI )}</p>{/if}
 </section>

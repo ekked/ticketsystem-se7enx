@@ -12,14 +12,21 @@ ticket, as if they had written it on the site. Everybody who follows the ticket 
   signature is an HMAC of the ticket number and the reader's user id: nobody can make one for another ticket or
   another person. Its secret is `TokenSecret`, else a random one kept in the database (`ezsite_data`
   `ticketsystem_reply_secret`).
-- **The number in the subject** (`Re: [7X-2026-00042] ...`) when `RequireToken=disabled` (the default).
+- **The number in the subject** (`Re: [7X-2026-00042] ...`), only when `RequireToken=disabled` (the default is
+  `enabled`: only signed references count) and under the conditions below.
 
 ## Who may post
 
 - The `From` address must be the e-mail of an enabled user of the site.
 - With a reference, it must be the user the reference was made for.
-- With only a number, the receiving server's `Authentication-Results` must not report a failed SPF, DKIM or DMARC
-  check.
+- With only a number in the subject:
+  - a mail server the site trusts must confirm the sender: an `Authentication-Results` header whose authserv-id (its
+    first word) is in `TrustedAuthServIds[]` with `dmarc=pass`, or with `dkim=pass` for the sender's domain or a
+    parent of it (`header.d`). Headers of other servers count for nothing, since anyone can write one into a mail;
+    list only the servers that receive the help desk's mail and remove such headers arriving from outside. Without
+    a trusted server, or without the header (a polled mailbox whose server adds none), the number never counts;
+  - the sender must not be staff (`ticketsystem/manage`): a staff post sets the status, the assignee and the SLA's
+    response time, so staff reply by mail only with the reference of a ticket mail.
 - The user must be allowed to reply to the ticket on the site: the ticket's customer and the users of its account,
   and staff. Followers can post once their policy lets them reply.
 
@@ -37,7 +44,10 @@ no backscatter.
 - Files: attached to the post through the help desk's attachment storage ([attachments.md](attachments.md)), checked
   like uploads (types, size, number, the virus scanner); a refused file is left out and counted in the result. With
   `[AttachmentSettings] Enabled=disabled` they are kept for staff in `HoldDirectory` (`<number>/<post id>/`, 0600).
-- Never twice: the `Message-ID` is kept in `ticketsystem_mailin`. Automatic mail (auto-replies, mailing lists,
+- Never twice: the `Message-ID` is kept in `ticketsystem_mailin`; a mail is claimed there before it is posted and
+  given back when its handling breaks off (it stays unread in the mailbox, the pipe ends with 75 so the mail server
+  retries). Only one poll runs at a time (a lock file in the var directory, `ticketsystem/mailin.lock`); a run that
+  starts while the last one still reads the mailbox reports `busy` and does nothing. Automatic mail (auto-replies, mailing lists,
   bounces, delivery reports, and the help desk's own ticket mails, which carry `X-Ticket-Number`) is ignored.
   On Exponential 6.0.15 and later the kernel's shared rule for automatic mail (`expMailReceive`: `Auto-Submitted`,
   `Precedence` and the `X-Autoreply` headers) applies first; the help desk's own additions follow.
@@ -111,7 +121,7 @@ tests and for mail delivered into a Maildir.
 
 ## Settings
 
-See `[MailInSettings]` in `settings/ticketsystem.ini`: `Enabled`, `ReplyAddress`, `TokenSecret`, `RequireToken`,
+See `[MailInSettings]` in `settings/ticketsystem.ini`: `Enabled`, `ReplyAddress`, `TokenSecret`, `RequireToken`, `TrustedAuthServIds[]`,
 `OpenNewTickets`, `RefusedAction`, `QuarantineDirectory`, `NoticeToSender`, `HoldDirectory`, `MaxMessageSize`,
 `IgnoreSenders[]`, and the mailbox: `Protocol`, `Host`, `Port`, `Encryption`, `VerifyPeer`, `User`, `Password`,
 `Folder`, `TicketMailOnly`, `DoneFolder`. Keep the mailbox password in `settings/override`, never in the

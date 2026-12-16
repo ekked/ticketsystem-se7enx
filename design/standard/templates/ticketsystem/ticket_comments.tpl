@@ -70,17 +70,17 @@
 					    {section var=Nodes loop=$comments sequence=array( bglight, bgdark )}
 					    {let child_name=$Nodes.item.name|wash 
 					    	 node_name=$node.name}
-				        <tr class="{$Nodes.sequence}">     
+				        <tr class="{$Nodes.sequence|wash}">     
 				        	<td> {*node_view_gui view=line content_node=$Nodes.item*}	
 				        	     {attribute_view_gui attribute=$Nodes.object.data_map.name}										 </td>
 							
 							<td> {$Nodes.object.published|l10n( 'shortdatetime' )}													 </td>
-							<td> {if eq($user.contentobject.name, $Nodes.creator.name)}Self{else}{$Nodes.creator.name}{/if}		 </td>		
+							<td> {if eq($user.contentobject.name, $Nodes.creator.name)}Self{else}{$Nodes.creator.name|wash}{/if}		 </td>		
 							<td> 
 								    <form enctype="multipart/form-data" method="post" action={"content/action/"|ezurl}>
-										<input type="hidden" name="TopLevelNode" value="{$node.main_node_id}" />
-										<input type="hidden" name="ContentNodeID" value="{$Nodes.main_node_id}" />
-										<input type="hidden" name="ContentObjectID" value="{$Nodes.contentobject_id}" />																																
+										<input type="hidden" name="TopLevelNode" value="{$node.main_node_id|wash}" />
+										<input type="hidden" name="ContentNodeID" value="{$Nodes.main_node_id|wash}" />
+										<input type="hidden" name="ContentObjectID" value="{$Nodes.contentobject_id|wash}" />																																
 
 											{if $Nodes.can_remove}
 										        	<input class="button ts-legacy-button" type="submit" name="ActionRemove" value="Remove"/>
@@ -97,7 +97,7 @@
 									</form>							
 							</td>
 					  	</tr>
-					  	<tr class="{$Nodes.sequence}"> 
+					  	<tr class="{$Nodes.sequence|wash}"> 
 					  	<td colspan="4" > {attribute_view_gui attribute=$Nodes.object.data_map.comment}</td>		
 					  	</tr>
 					  	{/let}

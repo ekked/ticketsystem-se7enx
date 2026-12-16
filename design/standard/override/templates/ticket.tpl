@@ -8,7 +8,7 @@
 							<div class="box-mr">
 								<div class="box-tl">
 									<div class="box-tr">
-										<h1 class="context-title"> {$node.object.name} </h1>					
+										<h1 class="context-title"> {$node.object.name|wash} </h1>					
 										<div class="header-mainline"></div>
 									</div> {* END class="box-tr"*}
 								</div> {* END class="box-tl"*}
@@ -20,7 +20,7 @@
 				<div class="box-ml">
 					<div class="box-mr">			
 						<div class="context-information">
-							<p class="modified">Last modified:{$node.object.modified|l10n( 'datetime' )}, Creator: {$node.creator.name}</p>					
+							<p class="modified">Last modified:{$node.object.modified|l10n( 'datetime' )}, Creator: {$node.creator.name|wash}</p>					
 							<div class="break"></div>
 						</div> {* END class="context-information"*}
 						<div class="mainobject-window">
@@ -29,31 +29,31 @@
 				<table class="list ts-legacy-facts">
 														    
 								 <tr>
-								    <th> {$node.object.data_map.category.contentclass_attribute.name}:</th>
+								    <th> {$node.object.data_map.category.contentclass_attribute.name|wash}:</th>
 								     <td> {attribute_view_gui attribute=$node.object.data_map.category} </td>
 								</tr>								    
 								 <tr>
-								    <th>{$node.object.data_map.type.contentclass_attribute.name}: </th>
+								    <th>{$node.object.data_map.type.contentclass_attribute.name|wash}: </th>
 								     <td>  {attribute_view_gui attribute=$node.object.data_map.type}  </td>
 								</tr>								    
 								<tr>
-								    <th>{$node.object.data_map.project.contentclass_attribute.name}: </th>
+								    <th>{$node.object.data_map.project.contentclass_attribute.name|wash}: </th>
 								     <td> {attribute_view_gui attribute=$node.object.data_map.project} </td>
 								</tr>								    
 								<tr>
-								    <th>{$node.object.data_map.assigned.contentclass_attribute.name}: </th>
+								    <th>{$node.object.data_map.assigned.contentclass_attribute.name|wash}: </th>
 								     <td>   {attribute_view_gui attribute=$node.object.data_map.assigned} </td>
 								</tr>								  
 								<tr>
-								    <th>{$node.object.data_map.priority.contentclass_attribute.name}: </th>
+								    <th>{$node.object.data_map.priority.contentclass_attribute.name|wash}: </th>
 								     <td>{attribute_view_gui attribute=$node.object.data_map.priority}     </td>
 								</tr>								    
 								<tr>
-								    <th>{$node.object.data_map.state.contentclass_attribute.name}: </th>
+								    <th>{$node.object.data_map.state.contentclass_attribute.name|wash}: </th>
 								     <td>{attribute_view_gui attribute=$node.object.data_map.state}    </td>
 							 	</tr>								  
 							    <tr>
-								    <th>{$node.object.data_map.deadline.contentclass_attribute.name}:</th>
+								    <th>{$node.object.data_map.deadline.contentclass_attribute.name|wash}:</th>
 								     <td>
 								     {if $node.object.data_map.deadline.has_content|not}
 								     <p>none</p>
@@ -66,11 +66,11 @@
 							</table> 	
 								    
 								     
-							            <h3>{$node.object.data_map.name.contentclass_attribute.name}:</h3>        
+							            <h3>{$node.object.data_map.name.contentclass_attribute.name|wash}:</h3>        
 											{attribute_view_gui attribute=$node.object.data_map.name} 
 							       
 							        						    			
-    					         				            <h3>{$node.object.data_map.description.contentclass_attribute.name}:</h3>        
+    					         				            <h3>{$node.object.data_map.description.contentclass_attribute.name|wash}:</h3>        
 											{attribute_view_gui attribute=$node.object.data_map.description}
 							    
 				
@@ -91,10 +91,10 @@
 										        <div class="element">
 										        {def $class=fetch( 'content', 'class', hash( 'class_id', 'ticket_comment' ) )}															 
 										        <form enctype="multipart/form-data" method="post" action={"content/action/"|ezurl}>	
-										            <input type="hidden" name="ContentLanguageCode" value="{ezini( 'RegionalSettings','ContentObjectLocale' )}" />												
-													<input type="hidden" name="ContentObjectID" value="{$node.contentobject_id}" />																																																															
-													<input type="hidden" name="ClassID" value="{$class.id}" />
-													<input type="hidden" name="NodeID" value="{$node.node_id}" />				
+										            <input type="hidden" name="ContentLanguageCode" value="{ezini( 'RegionalSettings','ContentObjectLocale' )|wash}" />												
+													<input type="hidden" name="ContentObjectID" value="{$node.contentobject_id|wash}" />																																																															
+													<input type="hidden" name="ClassID" value="{$class.id|wash}" />
+													<input type="hidden" name="NodeID" value="{$node.node_id|wash}" />				
 													<input class="button" type="submit" name="NewButton" value="Add new comment" />
 												</form>	
 												{undef}
@@ -102,10 +102,10 @@
 												<div class="element">
 												{def $class=fetch( 'content', 'class', hash( 'class_id', 'ticket_attachment' ) )}															 
 										        <form enctype="multipart/form-data" method="post" action={"content/action/"|ezurl}>	
-										            <input type="hidden" name="ContentLanguageCode" value="{ezini( 'RegionalSettings','ContentObjectLocale' )}" />												
-													<input type="hidden" name="ContentObjectID" value="{$node.contentobject_id}" />																																																															
-													<input type="hidden" name="ClassID" value="{$class.id}" />
-													<input type="hidden" name="NodeID" value="{$node.node_id}" />				
+										            <input type="hidden" name="ContentLanguageCode" value="{ezini( 'RegionalSettings','ContentObjectLocale' )|wash}" />												
+													<input type="hidden" name="ContentObjectID" value="{$node.contentobject_id|wash}" />																																																															
+													<input type="hidden" name="ClassID" value="{$class.id|wash}" />
+													<input type="hidden" name="NodeID" value="{$node.node_id|wash}" />				
 													<input class="button" type="submit" name="NewButton" value="Add new attachment" />
 												</form>	
 												{undef}
@@ -114,10 +114,10 @@
 													<div class="element">
 												{def $class=fetch( 'content', 'class', hash( 'class_id', 'ticket_edit' ) )}															 
 										        <form enctype="multipart/form-data" method="post" action={"content/action/"|ezurl}>	
-										            <input type="hidden" name="ContentLanguageCode" value="{ezini( 'RegionalSettings','ContentObjectLocale' )}" />												
-													<input type="hidden" name="ContentObjectID" value="{$node.contentobject_id}" />																																																															
-													<input type="hidden" name="ClassID" value="{$class.id}" />
-													<input type="hidden" name="NodeID" value="{$node.node_id}" />				
+										            <input type="hidden" name="ContentLanguageCode" value="{ezini( 'RegionalSettings','ContentObjectLocale' )|wash}" />												
+													<input type="hidden" name="ContentObjectID" value="{$node.contentobject_id|wash}" />																																																															
+													<input type="hidden" name="ClassID" value="{$class.id|wash}" />
+													<input type="hidden" name="NodeID" value="{$node.node_id|wash}" />				
 													<input class="button" type="submit" name="EditButton" value="Edit" />
 												</form>	
 												{undef}

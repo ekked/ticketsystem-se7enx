@@ -28,6 +28,10 @@ addresses (decision 16: customer and staff watchers / CC). Card **Followers and 
 - **Account rules**: at most `MaxCC` addresses per ticket (5; 0 switches CC off), optionally only addresses of
   `CCDomains[]` (and their subdomains); never the help desk's own sender, its `ReplyTo`, the domain of the mail-in
   `ReplyAddress`, or an address of `RefusedCC[]`. One valid address at a time (no lists, no header characters).
+- With `CCOwnDomain=enabled` (the default) a customer adds only addresses of the domain of their own e-mail address
+  (and its subdomains); staff are not bound by it. Every post goes to a CC address under the help desk's sender, so
+  without the rule a customer could have it mailed to any address. Sites whose customers use a shared mail
+  provider set `CCDomains[]` or `MaxCC=0`.
 - **Unsubscribe**: every copy carries, in its footer and in the `List-Unsubscribe` / `List-Unsubscribe-Post:
   List-Unsubscribe=One-Click` headers, a link `ticketsystem/unsubscribe/<token>`. The token is signed for the CC entry
   and its address, does not expire and survives a merge (the entry moves with the ticket). The page shows the ticket
@@ -48,4 +52,5 @@ addresses (decision 16: customer and staff watchers / CC). Card **Followers and 
 |---|---|---|
 | `[WatchSettings] MaxCC` | 5 | CC addresses per ticket; 0 = no CC |
 | `CCDomains[]` | none | allowed domains; empty = any |
+| `CCOwnDomain` | enabled | a customer adds only addresses of the domain of their own e-mail address (and its subdomains); staff any |
 | `RefusedCC[]` | none | addresses or `@domain` never accepted |

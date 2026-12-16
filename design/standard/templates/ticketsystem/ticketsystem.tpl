@@ -143,7 +143,7 @@
 <label for="state">Status</label><div class="break"></div>
 <select name="state" multiple size="{$classes.0.data_map.state.content.options|count}">
 {foreach $classes.0.data_map.state.content.options as $options}
-<option value="{$options.id}" {if $selected_states|contains($options.id)} selected{/if}>{$options.name}</option>
+<option value="{$options.id|wash}" {if $selected_states|contains($options.id)} selected{/if}>{$options.name|wash}</option>
 {/foreach}
 </select>
 </div>
@@ -156,7 +156,7 @@
 <select name="creator" multiple size="8">
 <option value="0" {if $selected_creator|contains(0)} selected{/if}>Any</option>
 {foreach $users as $user}
-<option value="{$user.contentobject_id}" {if $selected_creator|contains($user.contentobject_id)} selected{/if}>{$user.name}</option>
+<option value="{$user.contentobject_id|wash}" {if $selected_creator|contains($user.contentobject_id)} selected{/if}>{$user.name|wash}</option>
 {/foreach}
 </select>
 </div>
@@ -233,11 +233,11 @@
       <form action={"/content/search"|ezurl}>
         {if eq( $ui_context, 'edit' )}
         <input id="searchtext" name="SearchText" type="text" value="" size="12" disabled="disabled" />
-        <input id="SubTreeArray[]" name="SubTreeArray[]" type="hidden" value="{$node.node_id}" />
+        <input id="SubTreeArray[]" name="SubTreeArray[]" type="hidden" value="{$node.node_id|wash}" />
         <input id="searchbutton" class="button-disabled" type="submit" value="{'Search'|i18n('ticketsystem/design/standard')}" alt="Submit" disabled="disabled" />
         {else}
         <input id="searchtext" name="SearchText" type="text" value="" size="12" />
-        <input id="SubTreeArray[]" name="SubTreeArray[]" type="hidden" value="{$node.node_id}" />
+        <input id="SubTreeArray[]" name="SubTreeArray[]" type="hidden" value="{$node.node_id|wash}" />
         <input id="searchbutton" class="button" type="submit" value="{'Search'|i18n('ticketsystem/design/standard')}" alt="Submit" />
             {if eq( $ui_context, 'browse' )}
              <input name="Mode" type="hidden" value="browse" />
@@ -265,22 +265,22 @@
 						    {section var=Nodes loop=$tickets sequence=array( bglight, bgdark )}
 						    {let child_name=$Nodes.item.name|wash 
 						    	 node_name=$node.name}
-					        <tr class="{$Nodes.sequence}">
-					        	<td>{$Nodes.main_node_id}</td>    
+					        <tr class="{$Nodes.sequence|wash}">
+					        	<td>{$Nodes.main_node_id|wash}</td>    
 								<td width="30%">{node_view_gui view=line content_node=$Nodes.item} 
 								     {*attribute_view_gui attribute=$Nodes.object.data_map.name*}  									 </td>
 								<td width="10%"> {attribute_view_gui attribute=$Nodes.object.data_map.priority}							 	  	 </td>		
 								<td width="10%"> {$Nodes.object.published|l10n( 'shortdate' )}													 </td>
 								<td width="10%"> {attribute_view_gui attribute=$Nodes.object.data_map.state}									 </td>
-								<td width="10%"> {if eq($user.contentobject.name, $Nodes.creator.name)}Self{else}{$Nodes.object.owner.name}{/if}		 </td>		
+								<td width="10%"> {if eq($user.contentobject.name, $Nodes.creator.name)}Self{else}{$Nodes.object.owner.name|wash}{/if}		 </td>		
 								<td width="10%"> {attribute_view_gui attribute=$Nodes.object.data_map.assigned} 							  	 </td>
 								<td width="10%"> {attribute_view_gui attribute=$Nodes.object.data_map.project}								 	 </td>    
 								<td width="10%"> 
 								    <form enctype="multipart/form-data" method="post" action={"content/action/"|ezurl}>
-										<input type="hidden" name="TopLevelNode" value="{$node.main_node_id}" />
-										<input type="hidden" name="ContentNodeID" value="{$Nodes.main_node_id}" />
-										<input type="hidden" name="ContentObjectID" value="{$Nodes.contentobject_id}" />		
-										<input type="hidden" name="ContentObjectLanguageCode" value="{ezini( 'RegionalSettings','ContentObjectLocale' )}" />																														
+										<input type="hidden" name="TopLevelNode" value="{$node.main_node_id|wash}" />
+										<input type="hidden" name="ContentNodeID" value="{$Nodes.main_node_id|wash}" />
+										<input type="hidden" name="ContentObjectID" value="{$Nodes.contentobject_id|wash}" />		
+										<input type="hidden" name="ContentObjectLanguageCode" value="{ezini( 'RegionalSettings','ContentObjectLocale' )|wash}" />																														
 
 											{if $Nodes.can_remove}
 										        	<input class="button ts-legacy-button" type="submit" name="ActionRemove" value="Remove"/>
@@ -337,8 +337,8 @@
 														    {* <input type="hidden" name="ContentObjectLanguageCode" value="{ezini( 'RegionalSettings','ContentObjectLocale' )}" /> *}
 															<input type="hidden" name="ContentLanguageCode" value="eng-GB" />
 															<input class="button" type="submit" name="NewButton" value="Add new ticket" />
-															<input type="hidden" name="ClassID" value={$class.id} />
-															<input type="hidden" name="NodeID" value="{$node.node_id}" />
+															<input type="hidden" name="ClassID" value={$class.id|wash} />
+															<input type="hidden" name="NodeID" value="{$node.node_id|wash}" />
 														</form>		
 													{undef}												
 											    	</div>  {* END class="left" *}  

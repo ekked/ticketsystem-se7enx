@@ -611,9 +611,10 @@ class ticketsystemService
         if ( !$ticketObject )
             return self::fail( 'This ticket cannot be found.' );
         $uid = $this->access->userId();
-        $count = (int)$t->attribute( 'post_count' ) + 1;
         $db = eZDB::instance();
         $db->begin();
+        self::lockCounters( $t );
+        $count = (int)$t->attribute( 'post_count' ) + 1;
         $post = self::publishNew( array(
             'parent_node_id' => (int)$t->attribute( 'node_id' ), 'class_identifier' => $this->settings->postClass(),
             'creator_id' => $uid,
@@ -647,8 +648,11 @@ class ticketsystemService
         if ( $files )
         {
             $stored = ( new ticketsystemFiles( $this->settings ) )->store( $t, $files, (int)$post->attribute( 'id' ), 0, $uid );
+            $db->begin();
+            self::lockCounters( $t );
             $t->setAttribute( 'attachment_count', (int)$t->attribute( 'attachment_count' ) + count( $stored ) );
             $t->store();
+            $db->commit();
         }
         if ( $next !== $before )
             self::event( $t, $uid, 'status', $before, $next );
@@ -672,6 +676,35 @@ class ticketsystemService
     public function repliesAsCustomer( ticketsystemTicket $t )
     {
         return $this->access->isStaff() && $this->isCustomerOf( $t );
+    }
+
+    /**
+     * The query that locks a ticket's row and reads its counters again inside a transaction (pure): FOR UPDATE where
+     * the database has row locks, none on SQLite (a write transaction holds the whole database), '' on MongoDB.
+     */
+    public static function counterLockSql( $ticketId, $databaseName )
+    {
+        $name = strtolower( (string)$databaseName );
+        if ( strpos( $name, 'mongo' ) === 0 )
+            return '';
+        return 'SELECT post_count, attachment_count, note_count FROM ticketsystem_ticket WHERE id = ' . (int)$ticketId
+             . ( $name === 'sqlite' ? '' : ' FOR UPDATE' );
+    }
+
+    /**
+     * Locks the ticket's row for the open transaction and takes its counters from the database, so two posts at the
+     * same time count each other instead of both writing the count they read before.
+     */
+    protected static function lockCounters( ticketsystemTicket $t )
+    {
+        $db = eZDB::instance();
+        $sql = self::counterLockSql( (int)$t->attribute( 'id' ), $db->databaseName() );
+        if ( $sql === '' )
+            return;
+        $rows = $db->arrayQuery( $sql );
+        if ( is_array( $rows ) && $rows )
+            foreach ( array( 'post_count', 'attachment_count', 'note_count' ) as $k )
+                $t->setAttribute( $k, (int)$rows[0][$k] );
     }
 
     /** Whether the signed-in user belongs to the ticket's account (a staff member who opened it for themselves). */
@@ -907,13 +940,26 @@ class ticketsystemService
     /** Sets the status and its times on the index row (not stored). */
     protected function applyStatus( ticketsystemTicket $t, $status, $now )
     {
-        $set = $this->settings->statusSet();
-        $sla = new ticketsystemSla( $this->settings );
-        foreach ( $sla->onStatus( $t->values(), (string)$t->attribute( 'status' ), (string)$status, $now, $set->isDone( $status ) ) as $k => $v )
+        foreach ( self::statusChanges( $t->values(), $status, $now, $this->settings ) as $k => $v )
             $t->setAttribute( $k, $v );
-        $t->setAttribute( 'status', $status );
-        $t->setAttribute( 'resolved', $set->isDone( $status ) && !$set->isClosed( $status ) ? $now : ( $set->isDone( $status ) ? (int)$t->attribute( 'resolved' ) : 0 ) );
-        $t->setAttribute( 'closed', $set->isClosed( $status ) ? $now : 0 );
+    }
+
+    /**
+     * The fields of a ticket that change with its status (pure apart from the settings): the SLA's pause, the
+     * status, the time it was resolved and the time it was closed. Every status change uses it, the automatic close too.
+     *
+     * @param array $row the ticket's values
+     * @return array field => value
+     */
+    public static function statusChanges( array $row, $status, $now, ticketsystemSettings $settings )
+    {
+        $set = $settings->statusSet();
+        $status = (string)$status;
+        $out = ( new ticketsystemSla( $settings ) )->onStatus( $row, (string)$row['status'], $status, $now, $set->isDone( $status ) );
+        $out['status'] = $status;
+        $out['resolved'] = $set->isDone( $status ) && !$set->isClosed( $status ) ? (int)$now : ( $set->isDone( $status ) ? (int)$row['resolved'] : 0 );
+        $out['closed'] = $set->isClosed( $status ) ? (int)$now : 0;
+        return $out;
     }
 
     /** Writes the status into the ticket object's attribute "state" (a new version) when it differs. */
@@ -967,14 +1013,20 @@ class ticketsystemService
         $db = eZDB::instance();
         $where = "status='" . $db->escapeString( $resolved ) . "' AND resolved > 0 AND resolved < " . ( time() - (int)$days * 86400 );
         $n = 0;
+        $closed = $set->role( 'Closed' );
         foreach ( ticketsystemTicket::fetchWhere( $where, 0, 500 ) as $t )
         {
             $n++;
             if ( $dryRun )
                 continue;
-            $t->setAttribute( 'status', $set->role( 'Closed' ) );
-            $t->setAttribute( 'closed', time() );
+            // the same status logic as every change (SLA pause, times), recorded for the history and the reports
+            $before = (string)$t->attribute( 'status' );
+            $db->begin();
+            foreach ( self::statusChanges( $t->values(), $closed, time(), $settings ) as $k => $v )
+                $t->setAttribute( $k, $v );
             $t->store();
+            self::event( $t, 0, 'status', $before, $closed );
+            $db->commit();
             $object = $t->contentObject();
             $map = $object ? $object->dataMap() : array();
             if ( isset( $map['state'] ) && $map['state']->attribute( 'data_type_string' ) === 'ezselection' )

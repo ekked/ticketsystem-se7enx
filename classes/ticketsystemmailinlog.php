@@ -22,6 +22,40 @@ class ticketsystemMailInLog extends ticketsystemRow
         return self::countBy( array( 'message_key' => (string)$messageKey ) ) > 0;
     }
 
+    /**
+     * Takes a mail before it is posted: false when it was handled or is being handled already, else a row with the
+     * result "working" (the unique message key keeps a second one out). finish() records the result, release() gives
+     * the mail back when its handling broke off, so the next run reads it again.
+     */
+    public static function claim( $messageKey )
+    {
+        if ( self::seen( $messageKey ) )
+            return false;
+        self::add( $messageKey, 0, 0, 'working' );
+        return true;
+    }
+
+    /** The result of a mail: the claimed row gets it, else a new row. */
+    public static function finish( $messageKey, $ticketId, $userId, $result )
+    {
+        $rows = self::fetchBy( array( 'message_key' => (string)$messageKey ), null, 0, 1 );
+        if ( !$rows )
+            return self::add( $messageKey, $ticketId, $userId, $result );
+        $row = $rows[0];
+        $row->setAttribute( 'ticket_id', (int)$ticketId );
+        $row->setAttribute( 'user_id', (int)$userId );
+        $row->setAttribute( 'result', (string)$result );
+        $row->store();
+        return $row;
+    }
+
+    /** Gives a claimed mail back (its handling broke off): only a row still "working" is removed. */
+    public static function release( $messageKey )
+    {
+        foreach ( self::fetchBy( array( 'message_key' => (string)$messageKey, 'result' => 'working' ), null, 0, 1 ) as $row )
+            $row->remove();
+    }
+
     public static function add( $messageKey, $ticketId, $userId, $result )
     {
         $row = self::make( array( 'message_key' => (string)$messageKey, 'ticket_id' => (int)$ticketId, 'user_id' => (int)$userId,

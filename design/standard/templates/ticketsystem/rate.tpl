@@ -28,7 +28,7 @@
         <input type="hidden" name="{$ts_token_field|wash}" value="{$ts_token|wash}" />
         <fieldset class="ktl-field ts-field ts-rate-scores mb-3"><legend>{'How happy are you with our help?'|i18n( $tsI )}</legend>
         {foreach $labels as $tsS => $tsL}
-            <label class="ts-rate-score" for="ts-rate-{$tsS}"><input type="radio" id="ts-rate-{$tsS}" name="TicketRating" value="{$tsS}" required{if $score|eq( $tsS )} checked="checked"{/if} /> <span>{$tsS} &middot; {$tsL|i18n( $tsI )|wash}</span></label>
+            <label class="ts-rate-score" for="ts-rate-{$tsS|wash}"><input type="radio" id="ts-rate-{$tsS|wash}" name="TicketRating" value="{$tsS|wash}" required{if $score|eq( $tsS )} checked="checked"{/if} /> <span>{$tsS|wash} &middot; {$tsL|i18n( $tsI )|wash}</span></label>
         {/foreach}
         </fieldset>
         <div class="ktl-field ts-field mb-3"><label class="form-label" for="ts-rate-comment">{'Comment (optional)'|i18n( $tsI )}</label>

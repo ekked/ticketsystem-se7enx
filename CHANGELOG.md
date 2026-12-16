@@ -39,6 +39,39 @@
 - Fixed: The link "Notification settings" on both ticket lists shows only while `[NotificationSettings]
   Preferences=enabled`; with the preferences off the page answers "not found" and the link led there
   (`ts_admin.notify_settings`). Test: `tests/ticketsystemAdmin4TemplatesTest.php`.
+- Fixed: Every value a template prints is escaped. The 1.x full view of a ticket (`design/standard/override/templates/ticket.tpl`)
+  printed the ticket's name and its creator's name raw, so markup in a subject (also one that came in by mail) ran in
+  the browser of the staff member who opened it; other templates printed labels, names and values without `wash`
+  too. All of them use `wash` now. Test: `tests/ticketsystemTemplateEscapingTest.php` (every output tag of every
+  template ends with `wash` or an operator that writes a safe value; the plain-text notification mails excepted).
+- Fixed: Reply by e-mail no longer takes a forged sender through the ticket number in the subject.
+  `[MailInSettings] RequireToken` is `enabled` by default, so only the signed reference of a ticket mail counts. Sites
+  that set it to `disabled` need `TrustedAuthServIds[]` (new): the number then counts only when one of those mail
+  servers reports `dmarc=pass`, or `dkim=pass` for the sender's domain, in `Authentication-Results`, and never for
+  staff (`ticketsystem/manage`), whose posts set statuses and SLA times. Before, a missing or neutral result was
+  accepted. Behaviour change: a site that relies on the number in the subject sets `RequireToken=disabled` and
+  `TrustedAuthServIds[]`. Tests: `tests/ticketsystemMailInImportTest.php`, `tests/database/ticketsystemTransitionReplyTest.php`.
+- Fixed: Merge keeps projects and openers apart. Tickets of different projects of an account are no longer merged
+  (the posts of one project became readable for the members of the other), and tickets of different openers only
+  when both openers read the account's or the project's tickets (else one read the other's posts and the other
+  lost access to their own). Test: `tests/ticketsystemExtrasTest.php`.
+- Fixed: A customer can no longer have the help desk mail every post to any address: with `[WatchSettings]
+  CCOwnDomain=enabled` (new, the default) a customer adds only CC addresses of the domain of their own e-mail address
+  and its subdomains; staff are not bound by it. Behaviour change for customers who copied outside addresses. Test:
+  `tests/ticketsystemExtrasTest.php`.
+- Fixed: Mail-in posts a mail once. The poll takes a lock (`var/<site>/ticketsystem/mailin.lock`): a run that starts
+  while the last one still reads the mailbox does nothing (`busy`) instead of posting the same unread mails again. A
+  mail is claimed in `ticketsystem_mailin` before it is posted and given back when its handling breaks off, so the
+  next run (or, for the pipe, the mail server: exit 75) reads it again instead of it being lost.
+  Test: `tests/ticketsystemMailInLockTest.php`.
+- Fixed: Two replies at the same time (a mail and a staff reply) keep both counts. A reply locks the ticket's row and
+  reads `post_count` and `attachment_count` again inside its transaction (`SELECT ... FOR UPDATE`; SQLite holds the
+  database for the transaction, MongoDB has no row locks) instead of writing back the count it read before; before,
+  both posts became the same "(#5)". Test: `tests/ticketsystemCounterLockTest.php`.
+- Fixed: Closing resolved tickets after the waiting time goes through the status logic: the same rule as every
+  status change (`ticketsystemService::statusChanges()`: SLA pause, resolved and closed times), a status event for
+  the history and the reports, and a transaction per ticket. Before, it set the status and the time by hand, so the
+  history and the reports missed it. Test: `tests/ticketsystemAutoCloseTest.php`.
 
 ## 1.3.4 (2026-12-05)
 

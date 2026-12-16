@@ -92,7 +92,16 @@ if ( trim( $raw ) === '' )
     $cli->output( 'FAIL no mail' );
     $script->shutdown( 1 );
 }
-$r = $in->handle( $raw );
+try
+{
+    $r = $in->handle( $raw );
+}
+catch ( Throwable $e )
+{
+    // the mail was not handled: the mail server keeps it and delivers it again later
+    fwrite( STDERR, 'The help desk could not handle this mail now; please try again later.' . "\n" );
+    $script->shutdown( ticketsystemMailIn::EXIT_TEMPFAIL );
+}
 $say( $r, $options['file'] ? basename( (string)$options['file'] ) : 'stdin' );
 if ( $r['exit'] )
     fwrite( STDERR, 'The help desk did not accept this mail: ' . $r['reason'] . "\n" );

@@ -15,7 +15,7 @@
         <div class="a4-stack" id="ts-for" role="group" aria-labelledby="ts-for-h">
             <h3 class="a4-h3" id="ts-for-h">{'For a customer'|i18n( 'extension/ticketsystem' )}</h3>
             {if $for.customer|gt( 0 )}
-            <input type="hidden" name="TicketForCustomer" value="{$for.customer}" />
+            <input type="hidden" name="TicketForCustomer" value="{$for.customer|wash}" />
             <p class="a4-meta" id="ts-for-label">{'The ticket is opened for: %customer'|i18n( 'extension/ticketsystem',, hash( '%customer', $for.label ) )|wash}</p>
             {else}
             <div class="a4-field a4-field-wide">
@@ -64,7 +64,7 @@
                 <label for="ts-site">{'Site'|i18n( 'extension/ticketsystem' )}</label>
                 <select class="a4-input" id="ts-site" name="TicketSubscription">
                     <option value="0">{'No particular site'|i18n( 'extension/ticketsystem' )}</option>
-                    {foreach $sites as $s}<option value="{$s.id}"{if $values.subscription_id|eq( $s.id )} selected="selected"{/if}>{$s.label|wash}</option>{/foreach}
+                    {foreach $sites as $s}<option value="{$s.id|wash}"{if $values.subscription_id|eq( $s.id )} selected="selected"{/if}>{$s.label|wash}</option>{/foreach}
                 </select>
             </div>
             {/if}

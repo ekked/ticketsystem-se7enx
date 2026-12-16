@@ -15,10 +15,10 @@
 <p class="a4-notice is-info">{'The ratings are shown to support staff who may read every ticket.'|i18n( $tsI )}</p>
 {else}
 <ul class="a4-figures" id="ts-csat-figures">
-    <li class="a4-figure is-ok"><strong id="ts-csat-share">{if $summary.count}{$summary.csat} %{else}&ndash;{/if}</strong> <span>{'satisfied'|i18n( $tsI )}</span></li>
-    <li class="a4-figure"><strong id="ts-csat-avg">{if $summary.count}{$summary.avg} / 5{else}&ndash;{/if}</strong> <span>{'on average'|i18n( $tsI )}</span></li>
-    <li class="a4-figure"><strong id="ts-csat-count">{$summary.count}</strong> <span>{'ratings'|i18n( $tsI )}</span></li>
-    <li class="a4-figure"><strong id="ts-csat-asked">{$summary.asked}</strong> <span>{'asked by mail'|i18n( $tsI )}{if $summary.asked}, {'%pct % answered'|i18n( $tsI,, hash( '%pct', $summary.response_rate ) )|wash}{/if}</span></li>
+    <li class="a4-figure is-ok"><strong id="ts-csat-share">{if $summary.count}{$summary.csat|wash} %{else}&ndash;{/if}</strong> <span>{'satisfied'|i18n( $tsI )}</span></li>
+    <li class="a4-figure"><strong id="ts-csat-avg">{if $summary.count}{$summary.avg|wash} / 5{else}&ndash;{/if}</strong> <span>{'on average'|i18n( $tsI )}</span></li>
+    <li class="a4-figure"><strong id="ts-csat-count">{$summary.count|wash}</strong> <span>{'ratings'|i18n( $tsI )}</span></li>
+    <li class="a4-figure"><strong id="ts-csat-asked">{$summary.asked|wash}</strong> <span>{'asked by mail'|i18n( $tsI )}{if $summary.asked}, {'%pct % answered'|i18n( $tsI,, hash( '%pct', $summary.response_rate ) )|wash}{/if}</span></li>
 </ul>
 
 <div class="a4-grid is-wide">
@@ -26,7 +26,7 @@
     <div class="a4-card-head"><h2 class="a4-card-title a4-h3" id="ts-csat-dist-h">{'Ratings'|i18n( $tsI )}</h2></div>
     <table class="a4-table is-compact" id="ts-csat-dist">
         <thead><tr><th scope="col">{'Rating'|i18n( $tsI )}</th><th scope="col" class="a4-num">{'Count'|i18n( $tsI )}</th><th scope="col" class="a4-num">{'Share'|i18n( $tsI )}</th></tr></thead>
-        <tbody>{foreach $dist as $tsR}<tr><td>{$tsR.score} &middot; {$tsR.label|i18n( $tsI )|wash}<span class="a4-meter{if $tsR.score|ge( 4 )} is-ok{elseif $tsR.score|eq( 3 )} is-warn{else} is-bad{/if} a4-pct-{$tsR.pct}" aria-hidden="true"><span></span></span></td><td class="a4-num">{$tsR.count}</td><td class="a4-num">{$tsR.pct} %</td></tr>{/foreach}</tbody>
+        <tbody>{foreach $dist as $tsR}<tr><td>{$tsR.score|wash} &middot; {$tsR.label|i18n( $tsI )|wash}<span class="a4-meter{if $tsR.score|ge( 4 )} is-ok{elseif $tsR.score|eq( 3 )} is-warn{else} is-bad{/if} a4-pct-{$tsR.pct|wash}" aria-hidden="true"><span></span></span></td><td class="a4-num">{$tsR.count|wash}</td><td class="a4-num">{$tsR.pct|wash} %</td></tr>{/foreach}</tbody>
     </table>
 </section>
 <section class="a4-card is-flush" aria-labelledby="ts-csat-by-h">
@@ -35,8 +35,8 @@
     <table class="a4-table is-compact" id="ts-csat-by">
         <thead><tr><th scope="col">{'Queue or assignee'|i18n( $tsI )}</th><th scope="col" class="a4-num">{'Satisfied'|i18n( $tsI )}</th><th scope="col" class="a4-num">{'Ratings'|i18n( $tsI )}</th></tr></thead>
         <tbody>
-        {foreach $summary.by_queue as $tsQ}<tr><td>{$tsQ.label|i18n( $tsI )|wash} <span class="a4-tag">{'queue'|i18n( $tsI )}</span></td><td class="a4-num">{$tsQ.csat} %</td><td class="a4-num">{$tsQ.count}</td></tr>{/foreach}
-        {foreach $summary.by_assignee as $tsA}<tr><td>{$tsA.label|wash}</td><td class="a4-num">{$tsA.csat} %</td><td class="a4-num">{$tsA.count}</td></tr>{/foreach}
+        {foreach $summary.by_queue as $tsQ}<tr><td>{$tsQ.label|i18n( $tsI )|wash} <span class="a4-tag">{'queue'|i18n( $tsI )}</span></td><td class="a4-num">{$tsQ.csat|wash} %</td><td class="a4-num">{$tsQ.count|wash}</td></tr>{/foreach}
+        {foreach $summary.by_assignee as $tsA}<tr><td>{$tsA.label|wash}</td><td class="a4-num">{$tsA.csat|wash} %</td><td class="a4-num">{$tsA.count|wash}</td></tr>{/foreach}
         </tbody>
     </table>
     {else}

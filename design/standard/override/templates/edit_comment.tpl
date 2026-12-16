@@ -40,7 +40,7 @@
 												<div class="block">
 													 <input class="button" type="submit" name="PublishButton" value="Submit" />
 													 <input class="button" type="submit" name="DiscardButton" value="Cancel" />
-													 <input class="button" type="hidden" name="MainNodeID" value="{$main_node_id}" />			  
+													 <input class="button" type="hidden" name="MainNodeID" value="{$main_node_id|wash}" />			  
 												</div>  {* END class="block" *}	
 											</div> {* END class="box-br" *}	
 										</div> {* END class="box-bl" *}	
