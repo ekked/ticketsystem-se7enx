@@ -25,6 +25,9 @@
   the fieldsets around them kept the browser default `min-width: min-content`, so the table did not scroll. The
   fieldsets carry `a4-ticketsystem-matrix` with `min-width: 0` (`design/admin4/stylesheets/modules/ticketsystem.css`).
   Test: `tests/ticketsystemRulesTemplateTest.php`.
+- Fixed: The link "Notification settings" on both ticket lists shows only while `[NotificationSettings]
+  Preferences=enabled`; with the preferences off the page answers "not found" and the link led there
+  (`ts_admin.notify_settings`). Test: `tests/ticketsystemAdmin4TemplatesTest.php`.
 
 ## 1.3.4 (2026-12-05)
 

@@ -289,6 +289,22 @@ class ticketsystemAdmin4TemplatesTest extends TestCase
         $this->assertSame( 3, substr_count( $src, "'truncated' =>" ), 'each branch sets truncated' );
     }
 
+    /** The link to the notification settings shows only while users may choose ([NotificationSettings] Preferences). */
+    public function testNotificationLinkFollowsPreferences()
+    {
+        foreach ( array( 'standard' => 'id="ts-notify-link"', 'admin4' => 'id="ts-a4-notify-link"' ) as $design => $id )
+        {
+            $src = preg_replace( '/\{\*.*?\*\}/s', '', file_get_contents( __DIR__ . '/../design/' . $design . '/templates/ticketsystem/list.tpl' ) );
+            $at = strpos( $src, $id );
+            $this->assertNotFalse( $at, $design );
+            $open = strrpos( substr( $src, 0, $at ), '{if first_set( $ts_admin.notify_settings, false() )}' );
+            $this->assertNotFalse( $open, "$design: the link is inside the Preferences condition" );
+            $this->assertFalse( strpos( substr( $src, $open, $at - $open ), '{/if}' ), "$design: the condition is still open at the link" );
+        }
+        $view = file_get_contents( __DIR__ . '/../classes/ticketsystemview.php' );
+        $this->assertStringContainsString( "'notify_settings' => ticketsystemSettings::instance()->enabled( 'NotificationSettings', 'Preferences' )", $view );
+    }
+
     public function testNoFontAwesomeInCustomerTemplates()
     {
         $files = glob( __DIR__ . '/../design/standard/{templates,override/templates}/{,*/,*/*/,*/*/*/}*.tpl', GLOB_BRACE );

@@ -164,7 +164,9 @@ class ticketsystemView
         $vars['ts_view'] = $view;
         $access = new ticketsystemAccess( $user );
         $vars['ts_admin'] = array( 'may_create' => $access->may( 'create' ), 'is_staff' => $access->isStaff(), 'may_report' => $access->may( 'report' ), 'may_rules' => $access->may( 'rules' ),
-                                   'import' => ticketsystemSettings::instance()->enabled( 'ImportSettings', 'Enabled', 'disabled' ) );
+                                   'import' => ticketsystemSettings::instance()->enabled( 'ImportSettings', 'Enabled', 'disabled' ),
+                                   // the notification settings page exists only while users may choose
+                                   'notify_settings' => ticketsystemSettings::instance()->enabled( 'NotificationSettings', 'Preferences' ) );
         $vars['ts_token'] = ticketsystemFormToken::token();
         $vars['ts_token_field'] = ticketsystemFormToken::FIELD;
         foreach ( $vars as $k => $v )
