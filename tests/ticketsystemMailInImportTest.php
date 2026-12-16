@@ -90,6 +90,35 @@ class ticketsystemMailInImportTest extends TestCase
         $this->assertTrue( ticketsystemMailIn::authenticationFailed( $p( array( 'Authentication-Results' => 'mx; dmarc=fail header.from=example.com' ) ) ) );
     }
 
+    /**
+     * The number in the subject counts only with a passed check of a mail server the site trusts: DMARC pass, or a
+     * DKIM signature of the sender's domain that passed. Headers of other servers (anyone can write one) count for
+     * nothing, and without a trusted server nothing passes.
+     */
+    public function testAuthenticationPassed()
+    {
+        $p = function ( array $h ) { return ticketsystemMailParser::parse( $this->mail( $h ) ); };
+        $mx = array( 'mx.example.net' );
+        $from = 'user@example.com';
+        $ok = function ( $header, $trusted = null, $sender = null ) use ( $p, $mx, $from ) {
+            return ticketsystemMailIn::authenticationPassed( $p( $header === null ? array() : array( 'Authentication-Results' => $header ) ),
+                                                             $trusted === null ? $mx : $trusted, $sender === null ? $from : $sender );
+        };
+        $this->assertTrue( $ok( 'mx.example.net; spf=pass smtp.mailfrom=example.com; dkim=pass header.d=example.com; dmarc=pass header.from=example.com' ) );
+        $this->assertTrue( $ok( 'mx.example.net 1; dmarc=pass (p=none) header.from=example.com' ), 'a version after the id' );
+        $this->assertTrue( $ok( 'MX.Example.NET; dkim=pass header.d=example.com' ), 'aligned DKIM, case-insensitive id' );
+        $this->assertTrue( $ok( 'mx.example.net; dkim=pass header.d=example.com' , null, 'user@mail.example.com' ), 'relaxed alignment' );
+        $this->assertFalse( $ok( null ), 'no header (a polled mailbox)' );
+        $this->assertFalse( $ok( 'mx.example.net; spf=pass smtp.mailfrom=example.com' ), 'SPF alone' );
+        $this->assertFalse( $ok( 'mx.example.net; dkim=pass header.d=other.example' ), 'DKIM of another domain' );
+        $this->assertFalse( $ok( 'mx.example.net; dkim=pass header.d=ample.com' , null, 'user@example.com' ), 'no suffix match without a dot' );
+        $this->assertFalse( $ok( 'mx.example.net; dmarc=none header.from=example.com; dkim=neutral' ), 'none and neutral' );
+        $this->assertFalse( $ok( 'mx.example.net; dmarc=fail header.from=example.com' ) );
+        $this->assertFalse( $ok( 'evil.example; dmarc=pass header.from=example.com' ), 'an untrusted server' );
+        $this->assertFalse( $ok( 'mx.example.net; dmarc=pass', array() ), 'no trusted server configured' );
+        $this->assertFalse( $ok( 'mx.example.net.evil.example; dmarc=pass' ), 'the id must match exactly' );
+    }
+
     public function testWhmcsText()
     {
         $this->assertSame( "Line 1\nLine 2\n\nNext & more", ticketsystemWhmcsImport::text( "Line 1<br />Line 2</p><p>Next &amp; more</p>" ) );

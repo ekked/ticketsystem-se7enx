@@ -81,7 +81,9 @@ All in `settings/ticketsystem.ini`, each with a comment there. Override them in
 | | MaxNoteLength | 20000 | characters of an internal note ([notes.md](notes.md)) |
 | MailInSettings | Enabled | disabled | reply by e-mail ([mail-in.md](mail-in.md)) |
 | | ReplyAddress, TokenSecret | empty | the reference in the Reply-To address (`support+%token@...`); the signatures' secret (empty: kept in the database) |
-| | RequireToken, OpenNewTickets | disabled | only signed references; new tickets by mail |
+| | RequireToken | enabled | only signed references; `disabled` lets the number in the subject count ([mail-in.md](mail-in.md)) |
+| | TrustedAuthServIds[] | (empty) | the authserv-ids of the mail servers whose DMARC/DKIM results the number in the subject needs |
+| | OpenNewTickets | disabled | new tickets by mail |
 | | RefusedAction, QuarantineDirectory, NoticeToSender | quarantine, var/ticketsystem/mailin-quarantine, enabled | refused mail |
 | | HoldDirectory, MaxMessageSize, IgnoreSenders[] | var/ticketsystem/mailin-files, 30 | files held when attachments are off; MB; senders never taken |
 | | Protocol, Host, Port, Encryption, VerifyPeer, User, Password, Folder, TicketMailOnly, DoneFolder | imap, empty, 0, ssl, enabled, ... | the mailbox of the cronjob part `ticketsystem_mailin` |

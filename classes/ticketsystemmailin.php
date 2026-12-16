@@ -9,12 +9,14 @@
  * Reply by e-mail (doc/mail-in.md): one inbound mail becomes a post on its ticket, as the user who sent it.
  *
  * - The ticket: the signed reference of a ticket mail (ticketsystemReplyToken) in the address the mail went to, in
- *   In-Reply-To/References (the Message-ID of our mail), the subject or the text. Else, unless
- *   [MailInSettings] RequireToken is enabled, the ticket number in the subject (7X-2026-00042).
+ *   In-Reply-To/References (the Message-ID of our mail), the subject or the text. Else, only with
+ *   [MailInSettings] RequireToken disabled (enabled by default), the ticket number in the subject (7X-2026-00042).
  * - The sender: the From address must be the e-mail of an enabled user; with a reference it must be the user the
- *   reference was made for. With only a number in the subject the receiving server's Authentication-Results must
- *   not report a failed SPF, DKIM or DMARC check. The user must be allowed to reply to the ticket on the site (the
- *   ticket's customer and the users of its account, staff; followers once their policy lets them reply).
+ *   reference was made for. With only a number in the subject a mail server of TrustedAuthServIds[] must report a
+ *   passed DMARC check or a passed DKIM signature of the sender's domain (Authentication-Results), and the sender must
+ *   not be staff (ticketsystem/manage): their posts set statuses and SLA times, so they need a reference. The user
+ *   must be allowed to reply to the ticket on the site (the ticket's customer and the users of its account, staff;
+ *   followers once their policy lets them reply).
  * - The text: quoted text and the signature are cut (ticketsystemReplyToken::stripQuoted()). Files: handed to the
  *   help desk's attachment storage and checked like uploads ([AttachmentSettings]); with the storage off they are
  *   held for staff in HoldDirectory.
@@ -90,6 +92,41 @@ class ticketsystemMailIn
     }
 
     /**
+     * Whether a mail server the site trusts reported a passed check of the sender (pure): an Authentication-Results
+     * header whose authserv-id is one of $trusted (compared without case) with dmarc=pass, or with dkim=pass for the
+     * domain of the From address or a parent of it (header.d). Headers of other servers count for nothing: anyone can
+     * write one into a mail. No trusted server, no pass.
+     *
+     * @param string[] $trusted authserv-ids of the receiving mail servers ([MailInSettings] TrustedAuthServIds[])
+     * @param string $from the From address
+     */
+    public static function authenticationPassed( array $mail, array $trusted, $from )
+    {
+        $trusted = array_filter( array_map( 'strtolower', array_map( 'trim', array_map( 'strval', $trusted ) ) ), 'strlen' );
+        $at = strrpos( (string)$from, '@' );
+        $domain = $at === false ? '' : strtolower( substr( (string)$from, $at + 1 ) );
+        if ( !$trusted || $domain === '' || !isset( $mail['headers']['authentication-results'] ) )
+            return false;
+        foreach ( explode( "\n", (string)$mail['headers']['authentication-results'] ) as $header )
+        {
+            $parts = explode( ';', strtolower( $header ) );
+            $id = preg_split( '/\s+/', trim( (string)array_shift( $parts ) ) );
+            if ( !in_array( (string)$id[0], $trusted, true ) )
+                continue;
+            foreach ( $parts as $result )
+            {
+                $result = trim( $result );
+                if ( preg_match( '/^dmarc=pass\b/', $result ) )
+                    return true;
+                if ( preg_match( '/^dkim=pass\b/', $result ) && preg_match( '/\bheader\.d=([a-z0-9.-]+)/', $result, $d )
+                     && ( $d[1] === $domain || substr( $domain, -strlen( '.' . $d[1] ) ) === '.' . $d[1] ) )
+                    return true;
+            }
+        }
+        return false;
+    }
+
+    /**
      * Handles one raw mail.
      *
      * @return array result, reason, ticket (number or ''), exit (the pipe's exit code), files_held
@@ -143,8 +180,11 @@ class ticketsystemMailIn
                 $ticket = ticketsystemTicket::fetchByNumber( $n );
                 if ( !$ticket )
                     return $this->refuse( $raw, $key, $sender, null, 'the ticket number in the subject is unknown' );
-                if ( self::authenticationFailed( $mail ) )
-                    return $this->refuse( $raw, $key, $sender, $ticket, 'the sender address failed the mail server\'s check (SPF, DKIM or DMARC)' );
+                if ( ( new ticketsystemAccess( $sender ) )->may( 'manage' ) )
+                    return $this->refuse( $raw, $key, $sender, $ticket, 'staff reply by mail only with the signed reference of a ticket mail' );
+                if ( self::authenticationFailed( $mail )
+                     || !self::authenticationPassed( $mail, (array)$this->settings->value( 'MailInSettings', 'TrustedAuthServIds', array() ), $mail['from'] ) )
+                    return $this->refuse( $raw, $key, $sender, $ticket, 'no trusted mail server confirmed the sender address (DMARC or DKIM)' );
             }
         }
 

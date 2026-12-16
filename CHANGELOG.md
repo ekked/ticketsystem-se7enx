@@ -7,6 +7,13 @@
   the browser of the staff member who opened it; other templates printed labels, names and values without `wash`
   too. All of them use `wash` now. Test: `tests/ticketsystemTemplateEscapingTest.php` (every output tag of every
   template ends with `wash` or an operator that writes a safe value; the plain-text notification mails excepted).
+- Fixed: Reply by e-mail no longer takes a forged sender through the ticket number in the subject.
+  `[MailInSettings] RequireToken` is `enabled` by default, so only the signed reference of a ticket mail counts. Sites
+  that set it to `disabled` need `TrustedAuthServIds[]` (new): the number then counts only when one of those mail
+  servers reports `dmarc=pass`, or `dkim=pass` for the sender's domain, in `Authentication-Results`, and never for
+  staff (`ticketsystem/manage`), whose posts set statuses and SLA times. Before, a missing or neutral result was
+  accepted. Behaviour change: a site that relies on the number in the subject sets `RequireToken=disabled` and
+  `TrustedAuthServIds[]`. Tests: `tests/ticketsystemMailInImportTest.php`, `tests/database/ticketsystemTransitionReplyTest.php`.
 
 ## 1.3.4 (2026-12-05)
 

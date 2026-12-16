@@ -239,19 +239,80 @@ class ticketsystemTransitionReplyTest extends ticketsystemDatabaseTestCase
         $this->assertSame( 'waiting_customer', $this->statusOf( $t ) );
     }
 
-    public function testReplyByEmail()
+    /** A mail naming the ticket only by its number in the subject, with an Authentication-Results header or none. */
+    private function subjectMail( eZUser $from, ticketsystemTicket $t, $auth = null )
+    {
+        $domain = substr( strrchr( (string)$from->attribute( 'email' ), '@' ), 1 );
+        return "From: " . $from->attribute( 'email' ) . "\r\nTo: support@example.com\r\n"
+             . ( $auth === null ? '' : 'Authentication-Results: ' . str_replace( '%d', $domain, $auth ) . "\r\n" )
+             . "Subject: Re: [" . $t->attribute( 'number' ) . "] Question\r\nMessage-ID: <" . bin2hex( random_bytes( 4 ) )
+             . "@example.com>\r\n\r\nThe problem is back.\r\n";
+    }
+
+    private function subjectPath( array $trusted = array( 'mx.example.net' ) )
     {
         $this->setIni( 'MailInSettings', 'Enabled', 'enabled' );
         $this->setIni( 'MailInSettings', 'RequireToken', 'disabled' );
+        $this->setIni( 'MailInSettings', 'TrustedAuthServIds', $trusted );
+        $this->setIni( 'MailInSettings', 'RefusedAction', 'quarantine' );
+        $this->setIni( 'MailInSettings', 'QuarantineDirectory', '' );
+        $this->setIni( 'MailInSettings', 'NoticeToSender', 'disabled' );
         ticketsystemSettings::setInstance( null );
+    }
+
+    public function testReplyByEmail()
+    {
+        $this->subjectPath();
         $this->rule( $this->first, 'billing', 'open', 'waiting_staff' );
         $customer = $this->customer( 'mail' );
         $t = $this->force( $this->openTicket( $customer, array( 'category' => 'billing' ) ), 'resolved' );
-        $raw = "From: " . $customer->attribute( 'email' ) . "\r\nTo: support@example.com\r\nSubject: Re: [" . $t->attribute( 'number' )
-             . "] Question\r\nMessage-ID: <" . bin2hex( random_bytes( 4 ) ) . "@example.com>\r\n\r\nThe problem is back.\r\n";
+        $raw = $this->subjectMail( $customer, $t, 'mx.example.net; spf=pass smtp.mailfrom=%d; dkim=pass header.d=%d; dmarc=pass header.from=%d' );
         $result = ( new ticketsystemMailIn( ticketsystemSettings::instance() ) )->handle( $raw );
         $this->assertSame( 'posted', $result['result'], json_encode( $result ) );
         $this->assertSame( 'waiting_staff', $this->statusOf( $t ) );
+    }
+
+    public function testTheNumberInTheSubjectNeedsAPassedCheckOfATrustedServer()
+    {
+        $this->subjectPath();
+        $customer = $this->customer( 'mailauth' );
+        $t = $this->openTicket( $customer, array( 'category' => 'billing' ) );
+        $posts = (int)$t->attribute( 'post_count' );
+        foreach ( array( 'no header' => null, 'neutral' => 'mx.example.net; spf=neutral; dkim=none; dmarc=none header.from=%d',
+                         'another server' => 'evil.example; dmarc=pass header.from=%d', 'spf only' => 'mx.example.net; spf=pass smtp.mailfrom=%d' ) as $case => $auth )
+        {
+            $result = ( new ticketsystemMailIn( ticketsystemSettings::instance() ) )->handle( $this->subjectMail( $customer, $t, $auth ) );
+            $this->assertSame( 'quarantined', $result['result'], "$case: " . json_encode( $result ) );
+        }
+        $this->assertSame( $posts, (int)ticketsystemTicket::fetch( (int)$t->attribute( 'id' ) )->attribute( 'post_count' ), 'nothing was posted' );
+
+        $this->subjectPath( array() );
+        $result = ( new ticketsystemMailIn( ticketsystemSettings::instance() ) )->handle( $this->subjectMail( $customer, $t, 'mx.example.net; dmarc=pass header.from=%d' ) );
+        $this->assertSame( 'quarantined', $result['result'], 'without a trusted server the number never counts' );
+    }
+
+    public function testStaffNeverPostByTheNumberInTheSubject()
+    {
+        $this->subjectPath();
+        $customer = $this->customer( 'mailcu' );
+        $t = $this->openTicket( $customer, array( 'category' => 'billing' ) );
+        $result = ( new ticketsystemMailIn( ticketsystemSettings::instance() ) )->handle(
+            $this->subjectMail( $this->agent(), $t, 'mx.example.net; dkim=pass header.d=%d; dmarc=pass header.from=%d' ) );
+        $this->assertSame( 'quarantined', $result['result'], json_encode( $result ) );
+        $this->assertStringContainsString( 'signed reference', $result['reason'] );
+    }
+
+    public function testTheShippedDefaultTakesOnlySignedReferences()
+    {
+        $this->setIni( 'MailInSettings', 'Enabled', 'enabled' );
+        $this->setIni( 'MailInSettings', 'RefusedAction', 'quarantine' );
+        $this->setIni( 'MailInSettings', 'QuarantineDirectory', '' );
+        $this->setIni( 'MailInSettings', 'NoticeToSender', 'disabled' );
+        ticketsystemSettings::setInstance( null );
+        $customer = $this->customer( 'maildef' );
+        $t = $this->openTicket( $customer, array( 'category' => 'billing' ) );
+        $result = ( new ticketsystemMailIn( ticketsystemSettings::instance() ) )->handle( $this->subjectMail( $customer, $t, 'mx.example.net; dmarc=pass header.from=%d' ) );
+        $this->assertNotSame( 'posted', $result['result'], json_encode( $result ) );
     }
 
     public function testMailThatWouldOpenATicketNamesTheReadErrorWhenHeldBack()
