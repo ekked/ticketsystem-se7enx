@@ -14,7 +14,7 @@
     <div class="a4-card-body">
     <form class="a4-form is-wide" method="post" action={'ticketsystem/fields'|ezurl} id="ts-fields-form">
         <input type="hidden" name="{$ts_token_field|wash}" value="{$ts_token|wash}" />
-        <input type="hidden" name="FieldID" value="{$values.id}" />
+        <input type="hidden" name="FieldID" value="{$values.id|wash}" />
         <fieldset class="a4-stack"{if $may_manage|not} disabled="disabled"{/if}>
         <div class="a4-grid is-narrow">
             <div class="a4-field{if is_set( $field_errors.identifier )} a4-field-error{/if}"><label for="ts-f-identifier">{'Identifier'|i18n( $tsI )}</label>
@@ -93,14 +93,14 @@
         <th scope="col">{'Flags'|i18n( $tsI )}</th><th scope="col" class="a4-num">{'In use'|i18n( $tsI )}</th><th scope="col"><span class="a4-sr-only">{'Actions'|i18n( $tsI )}</span></th></tr></thead>
     <tbody>
     {foreach $fields as $f}
-    <tr data-ts-field-id="{$f.id}">
+    <tr data-ts-field-id="{$f.id|wash}">
         <td><a href={concat( 'ticketsystem/fields/(edit)/', $f.id )|ezurl}>{$f.name|wash}</a></td>
         <td><code class="a4-code">{$f.identifier|wash}</code></td>
         <td>{first_set( $types[$f.type], $f.type )|i18n( $tsI )|wash}</td>
         <td>{if $f.scope|eq( 'all' )}<span class="a4-muted">{'every queue'|i18n( $tsI )}</span>{elseif $f.scope|eq( 'none' )}<span class="a4-badge is-warn">{'no queue'|i18n( $tsI )}</span>{else}{foreach $f.categories as $tsC}<span class="a4-tag">{$tsC|i18n( $tsI )|wash}</span> {/foreach}{/if}</td>
         <td>{if $f.required}<span class="a4-badge">{'required'|i18n( $tsI )}</span> {/if}{if $f.staff_only}<span class="a4-badge is-info">{'staff only'|i18n( $tsI )}</span> {/if}{if $f.searchable}<span class="a4-badge">{'searchable'|i18n( $tsI )}</span> {/if}{if $f.retired}<span class="a4-badge is-warn">{'retired'|i18n( $tsI )}</span>{/if}{if and( $f.required|not, $f.staff_only|not, $f.searchable|not, $f.retired|not )}<span class="a4-muted">&ndash;</span>{/if}</td>
-        <td class="a4-num">{$f.values}</td>
-        <td>{if $may_manage}<form class="a4-actions" method="post" action={'ticketsystem/fields'|ezurl}><input type="hidden" name="{$ts_token_field|wash}" value="{$ts_token|wash}" /><input type="hidden" name="FieldID" value="{$f.id}" />
+        <td class="a4-num">{$f.values|wash}</td>
+        <td>{if $may_manage}<form class="a4-actions" method="post" action={'ticketsystem/fields'|ezurl}><input type="hidden" name="{$ts_token_field|wash}" value="{$ts_token|wash}" /><input type="hidden" name="FieldID" value="{$f.id|wash}" />
             <a class="a4-btn a4-btn-small" href={concat( 'ticketsystem/fields/(edit)/', $f.id )|ezurl}><span class="a4-icon a4-bi-pencil" aria-hidden="true"></span>{'Change'|i18n( $tsI )}</a>
             {if $f.retired}<button type="submit" class="a4-btn a4-btn-small" name="FieldRestore" value="1"><span class="a4-icon a4-bi-arrow-counterclockwise" aria-hidden="true"></span>{'Restore'|i18n( $tsI )}</button>
             {else}<button type="submit" class="a4-btn a4-btn-small" name="FieldRetire" value="1"><span class="a4-icon a4-bi-archive" aria-hidden="true"></span>{'Retire'|i18n( $tsI )}</button>{/if}

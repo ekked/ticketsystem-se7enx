@@ -4,7 +4,7 @@
 {include uri='design:ticketsystem/parts/admin_open.tpl' title='Help desk settings'|i18n( $tsI ) sub='Read only: change them in settings/override/ticketsystem.ini.append.php.'|i18n( $tsI )}
 <ul class="a4-tabs" aria-label="{'Sections'|i18n( $tsI )|wash}">
 {foreach hash( 'queues', 'Queues and statuses', 'sla', 'SLA and escalation', 'mail', 'Mail, files and ratings' ) as $tsK => $tsL}
-    <li>{if $section|eq( $tsK )}<span class="is-current" aria-current="page">{$tsL|i18n( $tsI )}</span>{else}<a href={concat( 'ticketsystem/settings/', $tsK )|ezurl}>{$tsL|i18n( $tsI )}</a>{/if}</li>
+    <li>{if $section|eq( $tsK )}<span class="is-current" aria-current="page">{$tsL|i18n( $tsI )|wash}</span>{else}<a href={concat( 'ticketsystem/settings/', $tsK )|ezurl}>{$tsL|i18n( $tsI )|wash}</a>{/if}</li>
 {/foreach}
 <li><a href={'ticketsystem/fields'|ezurl}>{'Custom fields'|i18n( $tsI )}</a></li>
 {if $ts_admin.may_rules}<li><a href={'ticketsystem/rules/transitions'|ezurl}>{'Rules'|i18n( $tsI )}</a></li>{/if}
@@ -18,7 +18,7 @@
         <p class="a4-meta">{if $sla.enabled}{'On.'|i18n( $tsI )}{else}{'Off.'|i18n( $tsI )}{/if} {'Escalation at %pct % of a target; paused while: %paused.'|i18n( $tsI,, hash( '%pct', $sla.warn, '%paused', $sla.paused|implode( ', ' ) ) )|wash}</p></div>
     <div class="a4-card-body a4-stack">
     <dl class="a4-facts is-rows">
-        <div><dt>{'Escalated now'|i18n( $tsI )}</dt><dd><a href={'ticketsystem/list/(sla)/escalated'|ezurl}>{$sla.escalated}</a></dd></div>
+        <div><dt>{'Escalated now'|i18n( $tsI )}</dt><dd><a href={'ticketsystem/list/(sla)/escalated'|ezurl}>{$sla.escalated|wash}</a></dd></div>
         <div><dt>{'Katalyst SLA entitlements'|i18n( $tsI )}</dt><dd>{if $sla.katalyst}{'used'|i18n( $tsI )}{else}{'not used'|i18n( $tsI )}{/if}</dd></div>
         <div><dt>{'Escalation raises the priority'|i18n( $tsI )}</dt><dd>{if $sla.raise}{'yes'|i18n( $tsI )}{else}{'no'|i18n( $tsI )}{/if}</dd></div>
     </dl>
@@ -26,7 +26,7 @@
     <div class="a4-table-wrap"><table class="a4-table is-compact">
         <caption>{$tsLvl.label|wash}{if $tsLvl.default} ({'default'|i18n( $tsI )}){/if}</caption>
         <thead><tr><th scope="col">{'Priority'|i18n( $tsI )}</th><th scope="col" class="a4-num">{'First response (min)'|i18n( $tsI )}</th><th scope="col" class="a4-num">{'Resolution (min)'|i18n( $tsI )}</th></tr></thead>
-        <tbody>{foreach $tsLvl.targets as $tsT}<tr><td>{$tsT.priority|i18n( $tsI )|wash}</td><td class="a4-num">{$tsT.first}</td><td class="a4-num">{$tsT.resolution}</td></tr>{/foreach}</tbody>
+        <tbody>{foreach $tsLvl.targets as $tsT}<tr><td>{$tsT.priority|i18n( $tsI )|wash}</td><td class="a4-num">{$tsT.first|wash}</td><td class="a4-num">{$tsT.resolution|wash}</td></tr>{/foreach}</tbody>
     </table></div>
     {/foreach}
     </div>
@@ -70,9 +70,9 @@
         <p class="a4-meta">{'Imported tickets are closed history. Run it on the page WHMCS import or on the command line (doc/import-whmcs.md).'|i18n( $tsI )}</p></div>
     <div class="a4-card-body">
     <ul class="a4-figures">
-        <li class="a4-figure"><strong>{$import.ticket}</strong> <span>{'tickets imported'|i18n( $tsI )}</span></li>
-        <li class="a4-figure"><strong>{$import.reply}</strong> <span>{'replies'|i18n( $tsI )}</span></li>
-        <li class="a4-figure"><strong>{$import.note}</strong> <span>{'notes'|i18n( $tsI )}</span></li>
+        <li class="a4-figure"><strong>{$import.ticket|wash}</strong> <span>{'tickets imported'|i18n( $tsI )}</span></li>
+        <li class="a4-figure"><strong>{$import.reply|wash}</strong> <span>{'replies'|i18n( $tsI )}</span></li>
+        <li class="a4-figure"><strong>{$import.note|wash}</strong> <span>{'notes'|i18n( $tsI )}</span></li>
     </ul>
     <pre class="a4-pre">php extension/ticketsystem/bin/php/import_whmcs.php -s &lt;admin siteaccess&gt; --file=tickets.json
 php extension/ticketsystem/bin/php/import_whmcs.php -s &lt;admin siteaccess&gt; --file=tickets.json --apply</pre>
@@ -87,7 +87,7 @@ php extension/ticketsystem/bin/php/import_whmcs.php -s &lt;admin siteaccess&gt; 
         <thead><tr><th scope="col">{'Queue'|i18n( $tsI )}</th><th scope="col" class="a4-num">{'Not resolved'|i18n( $tsI )}</th><th scope="col" class="a4-num">{'Unassigned'|i18n( $tsI )}</th><th scope="col">{'Round-robin'|i18n( $tsI )}</th></tr></thead>
         <tbody>
         {foreach $queues as $tsQ}<tr><td><a href={concat( 'ticketsystem/list/(category)/', $tsQ.id )|ezurl}>{$tsQ.label|i18n( $tsI )|wash}</a></td>
-            <td class="a4-num">{$tsQ.active}</td><td class="a4-num"><a href={concat( 'ticketsystem/list/(category)/', $tsQ.id, '/(assignee)/none' )|ezurl}>{$tsQ.unassigned}</a></td>
+            <td class="a4-num">{$tsQ.active|wash}</td><td class="a4-num"><a href={concat( 'ticketsystem/list/(category)/', $tsQ.id, '/(assignee)/none' )|ezurl}>{$tsQ.unassigned|wash}</a></td>
             <td>{if $tsQ.auto}<span class="a4-badge is-ok">{'on'|i18n( $tsI )}</span>{else}<span class="a4-muted">{'off'|i18n( $tsI )}</span>{/if}</td></tr>{/foreach}
         </tbody>
     </table></div>

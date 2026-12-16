@@ -31,17 +31,17 @@
 {if $desk}
 <ul class="a4-figures" id="ts-a4-figures" aria-label="{'Tickets per status'|i18n( $tsI )|wash}">
 {if first_set( $query, false() )}
-    <li class="a4-figure is-info"><strong>{$figures.active}</strong> <span>{'not resolved'|i18n( $tsI )}</span></li>
+    <li class="a4-figure is-info"><strong>{$figures.active|wash}</strong> <span>{'not resolved'|i18n( $tsI )}</span></li>
     {foreach $figures.statuses as $tsF}
-    <li class="a4-figure{if $tsF.badge} {$tsF.badge}{/if}" data-status="{$tsF.id|wash}"><strong>{$tsF.count}</strong> <span>{$tsF.label|i18n( $tsI )|wash}</span></li>
+    <li class="a4-figure{if $tsF.badge} {$tsF.badge|wash}{/if}" data-status="{$tsF.id|wash}"><strong>{$tsF.count|wash}</strong> <span>{$tsF.label|i18n( $tsI )|wash}</span></li>
     {/foreach}
-    <li class="a4-figure"><strong>{$figures.all}</strong> <span>{'in all'|i18n( $tsI )}</span></li>
+    <li class="a4-figure"><strong>{$figures.all|wash}</strong> <span>{'in all'|i18n( $tsI )}</span></li>
 {else}
-    <li class="a4-figure is-info{if is_set( $filter.status )|not} is-current{/if}"><a href={$figures.urls.active|ezurl}{if is_set( $filter.status )|not} aria-current="page"{/if}><strong>{$figures.active}</strong> <span>{'not resolved'|i18n( $tsI )}</span></a></li>
+    <li class="a4-figure is-info{if is_set( $filter.status )|not} is-current{/if}"><a href={$figures.urls.active|ezurl}{if is_set( $filter.status )|not} aria-current="page"{/if}><strong>{$figures.active|wash}</strong> <span>{'not resolved'|i18n( $tsI )}</span></a></li>
     {foreach $figures.statuses as $tsF}
-    <li class="a4-figure{if $tsF.badge} {$tsF.badge}{/if}{if and( is_set( $filter.status ), $filter.status|eq( $tsF.id ) )} is-current{/if}" data-status="{$tsF.id|wash}"><a href={$tsF.url|ezurl}><strong>{$tsF.count}</strong> <span>{$tsF.label|i18n( $tsI )|wash}</span></a></li>
+    <li class="a4-figure{if $tsF.badge} {$tsF.badge|wash}{/if}{if and( is_set( $filter.status ), $filter.status|eq( $tsF.id ) )} is-current{/if}" data-status="{$tsF.id|wash}"><a href={$tsF.url|ezurl}><strong>{$tsF.count|wash}</strong> <span>{$tsF.label|i18n( $tsI )|wash}</span></a></li>
     {/foreach}
-    <li class="a4-figure{if and( is_set( $filter.status ), $filter.status|eq( 'all' ) )} is-current{/if}"><a href={$figures.urls.all|ezurl}><strong>{$figures.all}</strong> <span>{'in all'|i18n( $tsI )}</span></a></li>
+    <li class="a4-figure{if and( is_set( $filter.status ), $filter.status|eq( 'all' ) )} is-current{/if}"><a href={$figures.urls.all|ezurl}><strong>{$figures.all|wash}</strong> <span>{'in all'|i18n( $tsI )}</span></a></li>
 {/if}
 </ul>
 
@@ -64,7 +64,7 @@
             <option value="">{'Anyone'|i18n( $tsI )}</option>
             <option value="me"{if first_set( $filter.assignee, '' )|eq( 'me' )} selected="selected"{/if}>{'Me'|i18n( $tsI )}</option>
             <option value="none"{if first_set( $filter.assignee, '' )|eq( 'none' )} selected="selected"{/if}>{'Unassigned'|i18n( $tsI )}</option>
-            {foreach $staff as $tsK => $tsL}<option value="{$tsK}"{if first_set( $filter.assignee, '' )|eq( $tsK )} selected="selected"{/if}>{$tsL|wash}</option>{/foreach}
+            {foreach $staff as $tsK => $tsL}<option value="{$tsK|wash}"{if first_set( $filter.assignee, '' )|eq( $tsK )} selected="selected"{/if}>{$tsL|wash}</option>{/foreach}
         </select></div>
     <div class="a4-field"><label for="ts-f-priority">{'Priority'|i18n( $tsI )}</label>
         <select class="a4-input" id="ts-f-priority" name="Filter[priority]"><option value="">{'Any'|i18n( $tsI )}</option>
@@ -91,7 +91,7 @@
         {elseif $tsFF.type|eq( 'user' )}
         <select class="a4-input" id="{$tsFF.id|wash}" name="{$tsFF.name|wash}"><option value="">{'Anyone'|i18n( $tsI )}</option>
             <option value="me"{if $tsFF.value|eq( 'me' )} selected="selected"{/if}>{'Me'|i18n( $tsI )}</option>
-        {foreach $tsFF.staff as $tsK => $tsL}<option value="{$tsK}"{if $tsFF.value|eq( $tsK )} selected="selected"{/if}>{$tsL|wash}</option>{/foreach}
+        {foreach $tsFF.staff as $tsK => $tsL}<option value="{$tsK|wash}"{if $tsFF.value|eq( $tsK )} selected="selected"{/if}>{$tsL|wash}</option>{/foreach}
         </select>
         {elseif $tsFF.type|eq( 'checkbox' )}
         <select class="a4-input" id="{$tsFF.id|wash}" name="{$tsFF.name|wash}"><option value="">{'Any'|i18n( $tsI )}</option>
@@ -140,8 +140,8 @@
     <tr data-ts-number="{$t.number|wash}">
         <td class="a4-nowrap"><a href={concat( 'ticketsystem/view/', $t.number )|ezurl}>{$t.number|wash}</a></td>
         <td><a href={concat( 'ticketsystem/view/', $t.number )|ezurl}>{$t.subject|wash}</a>
-            {if $t.attachment_count} <span class="a4-badge" title="{'Attachments'|i18n( $tsI )|wash}">{$t.attachment_count} {'files'|i18n( $tsI )}</span>{/if}
-            {if $t.note_count} <span class="a4-badge is-accent" title="{'Internal notes'|i18n( $tsI )|wash}">{$t.note_count} {'notes'|i18n( $tsI )}</span>{/if}</td>
+            {if $t.attachment_count} <span class="a4-badge" title="{'Attachments'|i18n( $tsI )|wash}">{$t.attachment_count|wash} {'files'|i18n( $tsI )}</span>{/if}
+            {if $t.note_count} <span class="a4-badge is-accent" title="{'Internal notes'|i18n( $tsI )|wash}">{$t.note_count|wash} {'notes'|i18n( $tsI )}</span>{/if}</td>
         <td>{$t.account_label|wash}</td>
         <td>{include uri='design:ticketsystem/parts/status.tpl' label=$t.status_label tone=$t.status_tone}</td>
         <td>{if $t.priority_high}<span class="a4-badge is-bad">{$t.priority_label|i18n( $tsI )|wash}</span>{else}{$t.priority_label|i18n( $tsI )|wash}{/if}</td>
@@ -149,8 +149,8 @@
         <td>{if $t.assignee_id}{$t.assignee|wash}{else}<span class="a4-muted">{'nobody'|i18n( $tsI )}</span>{/if}</td>
         <td class="a4-nowrap">{if $t.escalation|ge( 2 )}<span class="a4-badge is-bad">{'breached'|i18n( $tsI )}</span>{elseif $t.escalation|ge( 1 )}<span class="a4-badge is-warn">{'escalated'|i18n( $tsI )}</span>{/if}
             {if $t.sla_due}<span class="a4-meta">{$t.sla_due.text|i18n( $tsI )|wash}</span>{elseif $t.done|not}<span class="a4-muted">&ndash;</span>{/if}</td>
-        <td class="a4-num">{$t.post_count}</td>
-        <td><time datetime="{$t.last_post|datetime( 'custom', '%Y-%m-%dT%H:%i:%s' )}">{$t.last_post|l10n( 'shortdatetime' )}</time>
+        <td class="a4-num">{$t.post_count|wash}</td>
+        <td><time datetime="{$t.last_post|datetime( 'custom', '%Y-%m-%dT%H:%i:%s' )|wash}">{$t.last_post|l10n( 'shortdatetime' )}</time>
             <span class="a4-meta">{if $t.last_post_staff}{'staff'|i18n( $tsI )}{else}{'customer'|i18n( $tsI )}, {'waiting'|i18n( $tsI )} {$t.waiting|wash}{/if}</span></td>
     </tr>
     {/foreach}
@@ -170,9 +170,9 @@
 
 {else}
 <ul class="a4-tabs" aria-label="{'Filter tickets'|i18n( $tsI )|wash}">
-    <li>{if $tab|eq( 'open' )}<span class="is-current" aria-current="page">{'Open'|i18n( $tsI )} ({$counts.open})</span>{else}<a href={'ticketsystem/list'|ezurl}>{'Open'|i18n( $tsI )} ({$counts.open})</a>{/if}</li>
-    <li>{if $tab|eq( 'done' )}<span class="is-current" aria-current="page">{'Solved and closed'|i18n( $tsI )} ({$counts.done})</span>{else}<a href={'ticketsystem/list/(status)/done'|ezurl}>{'Solved and closed'|i18n( $tsI )} ({$counts.done})</a>{/if}</li>
-    <li>{if $tab|eq( 'all' )}<span class="is-current" aria-current="page">{'All'|i18n( $tsI )} ({$counts.all})</span>{else}<a href={'ticketsystem/list/(status)/all'|ezurl}>{'All'|i18n( $tsI )} ({$counts.all})</a>{/if}</li>
+    <li>{if $tab|eq( 'open' )}<span class="is-current" aria-current="page">{'Open'|i18n( $tsI )} ({$counts.open|wash})</span>{else}<a href={'ticketsystem/list'|ezurl}>{'Open'|i18n( $tsI )} ({$counts.open|wash})</a>{/if}</li>
+    <li>{if $tab|eq( 'done' )}<span class="is-current" aria-current="page">{'Solved and closed'|i18n( $tsI )} ({$counts.done|wash})</span>{else}<a href={'ticketsystem/list/(status)/done'|ezurl}>{'Solved and closed'|i18n( $tsI )} ({$counts.done|wash})</a>{/if}</li>
+    <li>{if $tab|eq( 'all' )}<span class="is-current" aria-current="page">{'All'|i18n( $tsI )} ({$counts.all|wash})</span>{else}<a href={'ticketsystem/list/(status)/all'|ezurl}>{'All'|i18n( $tsI )} ({$counts.all|wash})</a>{/if}</li>
     {foreach first_set( $views, array() ) as $tsVw}
     <li>{if $tsVw.current}<span class="is-current" aria-current="page">{$tsVw.name|wash}</span>{else}<a href={$tsVw.url|ezurl}>{$tsVw.name|wash}</a>{/if}</li>
     {/foreach}
@@ -199,7 +199,7 @@
         <td><a href={concat( 'ticketsystem/view/', $t.number )|ezurl}>{$t.subject|wash}</a>{if and( $t.last_post_staff, $t.done|not )} <span class="a4-badge is-accent">{'New reply'|i18n( $tsI )}</span>{/if}</td>
         <td>{include uri='design:ticketsystem/parts/status.tpl' label=$t.status_label tone=$t.status_tone}</td>
         <td>{$t.category_label|i18n( $tsI )|wash}</td>
-        <td class="a4-num">{$t.post_count}</td>
+        <td class="a4-num">{$t.post_count|wash}</td>
         <td class="a4-nowrap">{$t.modified|l10n( 'shortdatetime' )}</td>
     </tr>
     {/foreach}

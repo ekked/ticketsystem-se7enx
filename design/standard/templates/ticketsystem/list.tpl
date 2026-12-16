@@ -16,9 +16,9 @@
 </div>
 
 <nav class="ktl-tabs ts-tabs" aria-label="{'Filter tickets'|i18n( $tsI )|wash}">
-    <a class="ktl-tab ts-tab{if $tab|eq( 'open' )} is-current{/if}" href={'ticketsystem/list'|ezurl}{if $tab|eq( 'open' )} aria-current="page"{/if}>{'Open'|i18n( $tsI )} <span class="ktl-badge ts-badge">{$counts.open}</span></a>
-    <a class="ktl-tab ts-tab{if $tab|eq( 'done' )} is-current{/if}" href={'ticketsystem/list/(status)/done'|ezurl}{if $tab|eq( 'done' )} aria-current="page"{/if}>{'Solved and closed'|i18n( $tsI )} <span class="ktl-badge ts-badge">{$counts.done}</span></a>
-    <a class="ktl-tab ts-tab{if $tab|eq( 'all' )} is-current{/if}" href={'ticketsystem/list/(status)/all'|ezurl}{if $tab|eq( 'all' )} aria-current="page"{/if}>{'All'|i18n( $tsI )} <span class="ktl-badge ts-badge">{$counts.all}</span></a>
+    <a class="ktl-tab ts-tab{if $tab|eq( 'open' )} is-current{/if}" href={'ticketsystem/list'|ezurl}{if $tab|eq( 'open' )} aria-current="page"{/if}>{'Open'|i18n( $tsI )} <span class="ktl-badge ts-badge">{$counts.open|wash}</span></a>
+    <a class="ktl-tab ts-tab{if $tab|eq( 'done' )} is-current{/if}" href={'ticketsystem/list/(status)/done'|ezurl}{if $tab|eq( 'done' )} aria-current="page"{/if}>{'Solved and closed'|i18n( $tsI )} <span class="ktl-badge ts-badge">{$counts.done|wash}</span></a>
+    <a class="ktl-tab ts-tab{if $tab|eq( 'all' )} is-current{/if}" href={'ticketsystem/list/(status)/all'|ezurl}{if $tab|eq( 'all' )} aria-current="page"{/if}>{'All'|i18n( $tsI )} <span class="ktl-badge ts-badge">{$counts.all|wash}</span></a>
     {foreach first_set( $views, array() ) as $tsVw}
     <a class="ktl-tab ts-tab{if $tsVw.current} is-current{/if}" href={$tsVw.url|ezurl}{if $tsVw.current} aria-current="page"{/if}>{$tsVw.name|wash}</a>
     {/foreach}
@@ -76,7 +76,7 @@
                     <td data-label="{'Status'|i18n( $tsI )|wash}">{include uri='design:ticketsystem/parts/status.tpl' label=$t.status_label tone=$t.status_tone}{if and( $t.last_post_staff, $t.done|not, $is_staff|not )} <span class="ktl-badge ts-badge">{'New reply'|i18n( $tsI )}</span>{/if}{if and( $is_staff, is_set( $t.sla_state ) )}<br>{include uri='design:ticketsystem/parts/sla_badge.tpl' row=$t}{/if}</td>
                     <td data-label="{'Category'|i18n( $tsI )|wash}" class="ktl-col-wide">{$t.category_label|i18n( $tsI )|wash}</td>
                     <td data-label="{'Last update'|i18n( $tsI )|wash}" class="ktl-nowrap">{$t.modified|l10n( 'shortdatetime' )}</td>
-                    <td data-label="{'Posts'|i18n( $tsI )|wash}" class="ktl-num">{$t.post_count}</td>
+                    <td data-label="{'Posts'|i18n( $tsI )|wash}" class="ktl-num">{$t.post_count|wash}</td>
                 </tr>
             {/foreach}
             </tbody>

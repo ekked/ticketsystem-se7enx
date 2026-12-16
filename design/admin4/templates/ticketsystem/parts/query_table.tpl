@@ -30,11 +30,11 @@
         {case match='project'}<td>{$tsQT.project_key|wash}</td>{/case}
         {case match='sla'}<td class="a4-nowrap">{if $tsQT.escalation|ge( 2 )}<span class="a4-badge is-bad">{'breached'|i18n( $tsQI )}</span>{elseif $tsQT.escalation|ge( 1 )}<span class="a4-badge is-warn">{'escalated'|i18n( $tsQI )}</span>{/if}
             {if $tsQT.sla_due}<span class="a4-meta">{$tsQT.sla_due.text|i18n( $tsQI )|wash}</span>{elseif $tsQT.done|not}<span class="a4-muted">&ndash;</span>{/if}</td>{/case}
-        {case match='due'}<td class="a4-nowrap">{if $tsQT.resolve_due}<time datetime="{$tsQT.resolve_due|datetime( 'custom', '%Y-%m-%dT%H:%i:%s' )}">{$tsQT.resolve_due|l10n( 'shortdatetime' )}</time>{else}<span class="a4-muted">&ndash;</span>{/if}</td>{/case}
+        {case match='due'}<td class="a4-nowrap">{if $tsQT.resolve_due}<time datetime="{$tsQT.resolve_due|datetime( 'custom', '%Y-%m-%dT%H:%i:%s' )|wash}">{$tsQT.resolve_due|l10n( 'shortdatetime' )}</time>{else}<span class="a4-muted">&ndash;</span>{/if}</td>{/case}
         {case match='posts'}<td class="a4-num">{$tsQT.post_count|int}</td>{/case}
         {case match='created'}<td class="a4-nowrap">{$tsQT.created|l10n( 'shortdatetime' )}</td>{/case}
         {case match='updated'}<td class="a4-nowrap">{$tsQT.modified|l10n( 'shortdatetime' )}</td>{/case}
-        {case match='last_post'}<td><time datetime="{$tsQT.last_post|datetime( 'custom', '%Y-%m-%dT%H:%i:%s' )}">{$tsQT.last_post|l10n( 'shortdatetime' )}</time>
+        {case match='last_post'}<td><time datetime="{$tsQT.last_post|datetime( 'custom', '%Y-%m-%dT%H:%i:%s' )|wash}">{$tsQT.last_post|l10n( 'shortdatetime' )}</time>
             <span class="a4-meta">{if $tsQT.last_post_staff}{'staff'|i18n( $tsQI )}{else}{'customer'|i18n( $tsQI )}{/if}</span></td>{/case}
         {case match='source'}<td>{$tsQT.source|wash}</td>{/case}
         {case}<td>{if $tsQCol.field}{first_set( $tsQT.cf[$tsQCol.identifier], '' )|wash}{/if}</td>{/case}

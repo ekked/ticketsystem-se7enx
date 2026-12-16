@@ -30,7 +30,7 @@
         <select class="a4-input" id="ts-search-assignee" name="SearchAssignee"><option value="">{'Anybody'|i18n( $tsI )}</option>
         <option value="me"{if $filter.assignee|eq( 'me' )} selected="selected"{/if}>{'Me'|i18n( $tsI )}</option>
         <option value="none"{if $filter.assignee|eq( 'none' )} selected="selected"{/if}>{'Nobody'|i18n( $tsI )}</option>
-        {foreach $staff as $tsK => $tsL}<option value="{$tsK}"{if $filter.assignee|eq( $tsK )} selected="selected"{/if}>{$tsL|wash}</option>{/foreach}</select></div>
+        {foreach $staff as $tsK => $tsL}<option value="{$tsK|wash}"{if $filter.assignee|eq( $tsK )} selected="selected"{/if}>{$tsL|wash}</option>{/foreach}</select></div>
     <div class="a4-field"><label for="ts-search-customer">{'Customer (name or e-mail)'|i18n( $tsI )}</label>
         <input class="a4-input" type="text" id="ts-search-customer" name="SearchCustomer" value="{$filter.customer|wash}" maxlength="100" /></div>
     {/if}

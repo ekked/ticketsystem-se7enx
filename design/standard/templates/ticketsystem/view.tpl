@@ -22,10 +22,10 @@
     <div class="ktl-card-head ts-card-head"><h2 class="ktl-h2 ts-h2" id="ts-thread-h"><span class="ts-icon ts-bi-chat-left-text ktl-icon" aria-hidden="true"></span>{'Conversation'|i18n( $tsI )}</h2><span class="ktl-muted ts-muted">{'%count posts'|i18n( $tsI,, hash( '%count', $posts|count ) )|wash}</span></div>
     <ol class="ktl-rows ts-posts">
     {foreach $posts as $i => $p}
-        <li class="ts-post{if $p.is_staff} is-staff{/if}{if $p.is_self} is-self{/if}" id="{if $i|eq( $last )}ts-latest{else}ts-post-{$p.id}{/if}">
+        <li class="ts-post{if $p.is_staff} is-staff{/if}{if $p.is_self} is-self{/if}" id="{if $i|eq( $last )}ts-latest{else}ts-post-{$p.id|wash}{/if}">
             <p class="ts-post-head"><strong>{if $p.is_self}{'You'|i18n( $tsI )}{else}{$p.author|wash}{/if}</strong>
                 {if $p.is_staff} <span class="ktl-badge ts-badge">{'Support'|i18n( $tsI )}</span>{/if}
-                <span class="ktl-muted ktl-small ts-muted ts-small"> &middot; <time datetime="{$p.created|datetime( 'custom', '%Y-%m-%dT%H:%i:%s' )}">{$p.created|l10n( 'shortdatetime' )}</time></span></p>
+                <span class="ktl-muted ktl-small ts-muted ts-small"> &middot; <time datetime="{$p.created|datetime( 'custom', '%Y-%m-%dT%H:%i:%s' )|wash}">{$p.created|l10n( 'shortdatetime' )}</time></span></p>
             <div class="ts-post-body">{if $p.attribute}{attribute_view_gui attribute=$p.attribute}{/if}</div>
             {if is_set( $attachments.post[$p.id] )}{include uri='design:ticketsystem/parts/files.tpl' files=$attachments.post[$p.id]}{/if}
         </li>
@@ -40,7 +40,7 @@
     {if $notes|count}
     <ol class="ktl-rows ts-posts">
     {foreach $notes as $n}
-        <li class="ts-post ts-note" id="ts-note-{$n.id}"><p class="ts-post-head"><strong>{$n.author|wash}</strong> <span class="ktl-muted ktl-small ts-muted ts-small">&middot; {$n.created|l10n( 'shortdatetime' )}</span></p>
+        <li class="ts-post ts-note" id="ts-note-{$n.id|wash}"><p class="ts-post-head"><strong>{$n.author|wash}</strong> <span class="ktl-muted ktl-small ts-muted ts-small">&middot; {$n.created|l10n( 'shortdatetime' )}</span></p>
             <div class="ts-post-body">{foreach $n.paragraphs as $tsPara}<p>{foreach $tsPara as $tsN => $tsLine}{if $tsN|gt( 0 )}<br />{/if}{$tsLine|wash}{/foreach}</p>{/foreach}</div>
             {if is_set( $attachments.note[$n.id] )}{include uri='design:ticketsystem/parts/files.tpl' files=$attachments.note[$n.id]}{/if}</li>
     {/foreach}
@@ -95,7 +95,7 @@
         <div class="ktl-field ts-field" data-ts-canned data-ts-canned-target="ts-body" data-ts-canned-status="ts-reply-status">
             <label for="ts-canned">{'Canned reply'|i18n( $tsI )}</label>
             <select class="ktl-input ts-input" id="ts-canned" name="TicketCanned"><option value="0">{'None'|i18n( $tsI )}</option>
-            {foreach $canned as $tsC}<option value="{$tsC.id}" data-ts-text="{$tsC.text|wash}" data-ts-status="{$tsC.set_status|wash}"{if $tsC.id|eq( $canned_chosen )} selected="selected"{/if}>{$tsC.title|wash}{if $tsC.macro} ({'macro'|i18n( $tsI )}){/if}</option>{/foreach}</select>
+            {foreach $canned as $tsC}<option value="{$tsC.id|wash}" data-ts-text="{$tsC.text|wash}" data-ts-status="{$tsC.set_status|wash}"{if $tsC.id|eq( $canned_chosen )} selected="selected"{/if}>{$tsC.title|wash}{if $tsC.macro} ({'macro'|i18n( $tsI )}){/if}</option>{/foreach}</select>
             <p class="ktl-actions ts-actions"><button type="submit" class="ktl-btn is-ghost ts-btn is-ghost" name="TicketInsertCanned" value="1" id="ts-insert-canned" data-ts-canned-insert>{'Insert the text'|i18n( $tsI )}</button></p>
         </div>
         {/if}
@@ -200,7 +200,7 @@
         {if $ticket.assignee_id|ne( $me )}<p class="ktl-actions ts-actions"><button type="submit" class="ktl-btn is-primary ts-btn is-primary" name="TicketClaim" value="1" id="ts-claim">{'Take it'|i18n( $tsI )}</button></p>{/if}
         <div class="ktl-field ts-field"><label for="ts-assignee-select">{'Assign to'|i18n( $tsI )}{if $field_rights.assignee|eq( 'required' )} {'(required)'|i18n( $tsI )}{/if}</label>
             <select class="ktl-input ts-input" id="ts-assignee-select" name="TicketAssignee"><option value="none">{'Nobody'|i18n( $tsI )}</option>
-            {foreach $staff as $tsK => $tsL}<option value="{$tsK}"{if $ticket.assignee_id|eq( $tsK )} selected="selected"{/if}>{$tsL|wash}</option>{/foreach}</select>
+            {foreach $staff as $tsK => $tsL}<option value="{$tsK|wash}"{if $ticket.assignee_id|eq( $tsK )} selected="selected"{/if}>{$tsL|wash}</option>{/foreach}</select>
             <p class="ktl-actions ts-actions"><button type="submit" class="ktl-btn ts-btn" name="TicketAssign" value="1">{'Assign'|i18n( $tsI )}</button></p></div>
         {/if}
         {if or( $field_rights.priority|eq( 'editable' ), $field_rights.priority|eq( 'required' ) )}
@@ -234,7 +234,7 @@
     {if $cc|count}
     <ul class="ts-cc" id="ts-cc" aria-labelledby="ts-cc-h">
     {foreach $cc as $c}<li>{$c.email|wash}{if $may_cc}
-        <form class="ts-inline-form" method="post" action={concat( 'ticketsystem/view/', $ticket.number )|ezurl}><input type="hidden" name="{$ts_token_field|wash}" value="{$ts_token|wash}" /><input type="hidden" name="TicketCcID" value="{$c.id}" />
+        <form class="ts-inline-form" method="post" action={concat( 'ticketsystem/view/', $ticket.number )|ezurl}><input type="hidden" name="{$ts_token_field|wash}" value="{$ts_token|wash}" /><input type="hidden" name="TicketCcID" value="{$c.id|wash}" />
         <button type="submit" class="ktl-btn is-ghost ts-btn is-ghost" name="TicketCcRemove" value="1" aria-label="{'Remove %address'|i18n( $tsI,, hash( '%address', $c.email ) )|wash}">{'Remove'|i18n( $tsI )}</button></form>{/if}</li>{/foreach}
     </ul>
     {/if}
@@ -258,7 +258,7 @@
     <form class="ktl-form ts-form" method="post" action={concat( 'ticketsystem/view/', $ticket.number )|ezurl} id="ts-rate-form">
         <input type="hidden" name="{$ts_token_field|wash}" value="{$ts_token|wash}" />
         <fieldset class="ktl-field ts-field ts-stars"><legend>{'Your rating (5 = very good)'|i18n( $tsI )}</legend>
-        {foreach array( 5, 4, 3, 2, 1 ) as $tsS}<label><input type="radio" name="TicketRating" value="{$tsS}"{if $rating.score|eq( $tsS )} checked="checked"{/if} /> {$tsS}</label> {/foreach}
+        {foreach array( 5, 4, 3, 2, 1 ) as $tsS}<label><input type="radio" name="TicketRating" value="{$tsS|wash}"{if $rating.score|eq( $tsS )} checked="checked"{/if} /> {$tsS|wash}</label> {/foreach}
         </fieldset>
         <div class="ktl-field ts-field"><label for="ts-rate-comment">{'Comment (optional)'|i18n( $tsI )}</label>
             <input class="ktl-input ts-input" type="text" id="ts-rate-comment" name="TicketRatingComment" maxlength="1000" value="{$rating.comment|wash}" /></div>

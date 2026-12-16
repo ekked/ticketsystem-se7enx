@@ -14,7 +14,7 @@
     <div class="a4-card-body">
     <form class="a4-form is-wide" method="post" action={'ticketsystem/canned'|ezurl} id="ts-canned-form">
         <input type="hidden" name="{$ts_token_field|wash}" value="{$ts_token|wash}" />
-        <input type="hidden" name="CannedID" value="{$values.id}" />
+        <input type="hidden" name="CannedID" value="{$values.id|wash}" />
         <div class="a4-field a4-field-wide{if is_set( $field_errors.title )} a4-field-error{/if}"><label for="ts-c-title">{'Title'|i18n( $tsI )}</label>
             <input class="a4-input" type="text" id="ts-c-title" name="CannedTitle" maxlength="200" required="required" value="{$values.title|wash}"{if is_set( $field_errors.title )} aria-invalid="true" aria-describedby="ts-c-title-e"{/if} />
             {if is_set( $field_errors.title )}<p class="a4-bad-text" id="ts-c-title-e">{$field_errors.title|i18n( $tsI )|wash}</p>{/if}</div>
@@ -23,7 +23,7 @@
             {if is_set( $field_errors.body )}<p class="a4-bad-text" id="ts-c-body-e">{$field_errors.body|i18n( $tsI )|wash}</p>{/if}</div>
         <details class="a4-fold a4-field-wide" id="ts-c-help">
             <summary>{'Placeholders, filled in when the reply is inserted'|i18n( $tsI )}</summary>
-            <div class="a4-fold-body"><dl class="a4-facts is-rows" id="ts-c-placeholders">{foreach $placeholder_help as $tsP}<div><dt><code class="a4-code">{ldelim}{$tsP.name}{rdelim}</code></dt><dd>{$tsP.what|i18n( $tsI )|wash}</dd></div>{/foreach}</dl></div>
+            <div class="a4-fold-body"><dl class="a4-facts is-rows" id="ts-c-placeholders">{foreach $placeholder_help as $tsP}<div><dt><code class="a4-code">{ldelim}{$tsP.name|wash}{rdelim}</code></dt><dd>{$tsP.what|i18n( $tsI )|wash}</dd></div>{/foreach}</dl></div>
         </details>
         <div class="a4-grid is-narrow">
             <div class="a4-field"><label for="ts-c-cat">{'Queue'|i18n( $tsI )}</label>
@@ -68,13 +68,13 @@
         <th scope="col" class="a4-num">{'Used'|i18n( $tsI )}</th><th scope="col"><span class="a4-sr-only">{'Actions'|i18n( $tsI )}</span></th></tr></thead>
     <tbody>
     {foreach $canned as $c}
-    <tr data-ts-canned-id="{$c.id}">
+    <tr data-ts-canned-id="{$c.id|wash}">
         <td>{if $c.may_edit}<a href={concat( 'ticketsystem/canned/(edit)/', $c.id )|ezurl}>{$c.title|wash}</a>{else}{$c.title|wash}{/if}</td>
         <td>{if $c.shared}<span class="a4-badge is-info">{'shared'|i18n( $tsI )}</span>{else}<span class="a4-tag">{'personal'|i18n( $tsI )}</span>{/if}</td>
         <td>{if $c.category}{first_set( $categories[$c.category], $c.category )|i18n( $tsI )|wash}{else}<span class="a4-muted">{'every queue'|i18n( $tsI )}</span>{/if}</td>
         <td>{if $c.status}<span class="a4-badge">{first_set( $status_choices[$c.status], $c.status )|i18n( $tsI )|wash}</span> {/if}{if $c.priority}<span class="a4-badge">{first_set( $priorities[$c.priority], $c.priority )|i18n( $tsI )|wash}</span> {/if}{if $c.assign_self}<span class="a4-badge">{'assigns the sender'|i18n( $tsI )}</span>{/if}{if and( $c.status|not, $c.priority|not, $c.assign_self|not )}<span class="a4-muted">&ndash;</span>{/if}</td>
-        <td class="a4-num">{$c.uses}</td>
-        <td>{if $c.may_edit}<form class="a4-actions" method="post" action={'ticketsystem/canned'|ezurl}><input type="hidden" name="{$ts_token_field|wash}" value="{$ts_token|wash}" /><input type="hidden" name="CannedID" value="{$c.id}" />
+        <td class="a4-num">{$c.uses|wash}</td>
+        <td>{if $c.may_edit}<form class="a4-actions" method="post" action={'ticketsystem/canned'|ezurl}><input type="hidden" name="{$ts_token_field|wash}" value="{$ts_token|wash}" /><input type="hidden" name="CannedID" value="{$c.id|wash}" />
             <a class="a4-btn a4-btn-small" href={concat( 'ticketsystem/canned/(edit)/', $c.id )|ezurl}><span class="a4-icon a4-bi-pencil" aria-hidden="true"></span>{'Change'|i18n( $tsI )}</a>
             <button type="submit" class="a4-btn a4-btn-small a4-btn-outline-danger" name="CannedDelete" value="1"><span class="a4-icon a4-bi-trash" aria-hidden="true"></span>{'Delete'|i18n( $tsI )}</button></form>{/if}</td>
     </tr>

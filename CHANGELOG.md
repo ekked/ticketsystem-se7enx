@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- Fixed: Every value a template prints is escaped. The 1.x full view of a ticket (`design/standard/override/templates/ticket.tpl`)
+  printed the ticket's name and its creator's name raw, so markup in a subject (also one that came in by mail) ran in
+  the browser of the staff member who opened it; other templates printed labels, names and values without `wash`
+  too. All of them use `wash` now. Test: `tests/ticketsystemTemplateEscapingTest.php` (every output tag of every
+  template ends with `wash` or an operator that writes a safe value; the plain-text notification mails excepted).
+
 ## 1.3.4 (2026-12-05)
 
 - Added: Ticket events in the Exponential event journal ([doc/tickets-api.md](doc/tickets-api.md#events)):

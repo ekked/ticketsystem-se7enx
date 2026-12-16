@@ -99,7 +99,7 @@
                 <label class="a4-sr-only" for="ts-assignee-select">{'Assign to'|i18n( $tsI )}{if $field_rights.assignee|eq( 'required' )} {'(required)'|i18n( $tsI )}{/if}</label>
                 <select class="a4-input" id="ts-assignee-select" name="TicketAssignee">
                     <option value="none"{if $ticket.assignee_id|eq( 0 )} selected="selected"{/if}>{'Nobody'|i18n( $tsI )}</option>
-                    {foreach $staff as $tsK => $tsL}<option value="{$tsK}"{if $ticket.assignee_id|eq( $tsK )} selected="selected"{/if}>{$tsL|wash}</option>{/foreach}
+                    {foreach $staff as $tsK => $tsL}<option value="{$tsK|wash}"{if $ticket.assignee_id|eq( $tsK )} selected="selected"{/if}>{$tsL|wash}</option>{/foreach}
                 </select>
                 <button type="submit" class="a4-btn a4-btn-small" name="TicketAssign" value="1" id="ts-assign"><span class="a4-icon a4-bi-link-45deg" aria-hidden="true"></span>{'Assign'|i18n( $tsI )}</button>
             </form>
@@ -172,8 +172,8 @@
     <div class="a4-card-body">
     <ol class="a4-timeline" id="ts-posts">
     {foreach $posts as $tsI2 => $p}
-        <li class="{if $p.is_staff}is-ok{else}is-info{/if}" id="{if $tsI2|eq( $tsLast )}ts-latest{else}ts-post-{$p.id}{/if}"{if $p.is_staff} data-staff="1"{/if}>
-            <time class="a4-timeline-time" datetime="{$p.created|datetime( 'custom', '%Y-%m-%dT%H:%i:%s' )}">{$p.created|l10n( 'shortdatetime' )}</time>
+        <li class="{if $p.is_staff}is-ok{else}is-info{/if}" id="{if $tsI2|eq( $tsLast )}ts-latest{else}ts-post-{$p.id|wash}{/if}"{if $p.is_staff} data-staff="1"{/if}>
+            <time class="a4-timeline-time" datetime="{$p.created|datetime( 'custom', '%Y-%m-%dT%H:%i:%s' )|wash}">{$p.created|l10n( 'shortdatetime' )}</time>
             <div class="a4-timeline-body">
                 <strong>{if $p.is_self}{'You'|i18n( $tsI )}{else}{$p.author|wash}{/if}</strong>
                 {if $p.is_staff} <span class="a4-badge is-ok">{'Support'|i18n( $tsI )}</span>{/if}
@@ -195,8 +195,8 @@
     {if $notes|count}
     <ol class="a4-timeline" id="ts-note-list">
     {foreach $notes as $n}
-        <li class="is-warn" id="ts-note-{$n.id}">
-            <time class="a4-timeline-time" datetime="{$n.created|datetime( 'custom', '%Y-%m-%dT%H:%i:%s' )}">{$n.created|l10n( 'shortdatetime' )}</time>
+        <li class="is-warn" id="ts-note-{$n.id|wash}">
+            <time class="a4-timeline-time" datetime="{$n.created|datetime( 'custom', '%Y-%m-%dT%H:%i:%s' )|wash}">{$n.created|l10n( 'shortdatetime' )}</time>
             <div class="a4-timeline-body"><strong>{$n.author|wash}</strong>
                 <div class="a4-ticketsystem-post">{foreach $n.paragraphs as $tsPara}<p>{foreach $tsPara as $tsN => $tsLine}{if $tsN|gt( 0 )}<br />{/if}{$tsLine|wash}{/foreach}</p>{/foreach}</div>
                 {if is_set( $attachments.note[$n.id] )}{include uri='design:ticketsystem/parts/files.tpl' files=$attachments.note[$n.id]}{/if}
@@ -236,7 +236,7 @@
             <label for="ts-canned">{'Canned reply'|i18n( $tsI )}</label>
             <select class="a4-input" id="ts-canned" name="TicketCanned">
                 <option value="0">{'None'|i18n( $tsI )}</option>
-                {foreach $canned as $tsC}<option value="{$tsC.id}" data-ts-text="{$tsC.text|wash}" data-ts-status="{$tsC.set_status|wash}"{if $tsC.id|eq( $canned_chosen )} selected="selected"{/if}>{$tsC.title|wash}{if $tsC.macro} ({'macro'|i18n( $tsI )}){/if}</option>{/foreach}
+                {foreach $canned as $tsC}<option value="{$tsC.id|wash}" data-ts-text="{$tsC.text|wash}" data-ts-status="{$tsC.set_status|wash}"{if $tsC.id|eq( $canned_chosen )} selected="selected"{/if}>{$tsC.title|wash}{if $tsC.macro} ({'macro'|i18n( $tsI )}){/if}</option>{/foreach}
             </select>
             <button type="submit" class="a4-btn a4-btn-small" name="TicketInsertCanned" value="1" id="ts-insert-canned" data-ts-canned-insert>{'Insert the text'|i18n( $tsI )}</button>
         </div>
@@ -279,7 +279,7 @@
     <form class="a4-form" method="post" action={concat( 'ticketsystem/view/', $ticket.number )|ezurl} id="ts-rate-form">
         <input type="hidden" name="{$ts_token_field|wash}" value="{$ts_token|wash}" />
         <fieldset class="a4-radios"><legend>{'How did we do?'|i18n( $tsI )}</legend>
-        {foreach array( 5, 4, 3, 2, 1 ) as $tsS}<label class="a4-check"><input type="radio" name="TicketRating" value="{$tsS}"{if $rating.score|eq( $tsS )} checked="checked"{/if} /> {$tsS}</label>{/foreach}
+        {foreach array( 5, 4, 3, 2, 1 ) as $tsS}<label class="a4-check"><input type="radio" name="TicketRating" value="{$tsS|wash}"{if $rating.score|eq( $tsS )} checked="checked"{/if} /> {$tsS|wash}</label>{/foreach}
         </fieldset>
         <div class="a4-field a4-field-wide"><label for="ts-rate-comment">{'Comment (optional)'|i18n( $tsI )}</label>
             <input class="a4-input" type="text" id="ts-rate-comment" name="TicketRatingComment" maxlength="1000" value="{$rating.comment|wash}" /></div>
@@ -310,7 +310,7 @@
             <tr><td>{$w.name|wash}{if $w.may_read|not} <span class="a4-badge is-warn">{'no access: gets no mail'|i18n( $tsI )}</span>{/if}</td>
                 <td>{if $w.is_opener}{'opener'|i18n( $tsI )}{elseif $w.is_staff}{'staff'|i18n( $tsI )}{else}{'customer'|i18n( $tsI )}{/if}</td>
                 <td class="a4-end">{if and( $w.is_staff, $w.is_opener|not, $w.user_id|ne( $me ) )}
-                <form method="post" action={concat( 'ticketsystem/view/', $ticket.number )|ezurl}><input type="hidden" name="{$ts_token_field|wash}" value="{$ts_token|wash}" /><input type="hidden" name="TicketWatcherID" value="{$w.user_id}" />
+                <form method="post" action={concat( 'ticketsystem/view/', $ticket.number )|ezurl}><input type="hidden" name="{$ts_token_field|wash}" value="{$ts_token|wash}" /><input type="hidden" name="TicketWatcherID" value="{$w.user_id|wash}" />
                     <button type="submit" class="a4-btn a4-btn-small a4-btn-ghost" name="TicketWatchRemove" value="1"><span class="a4-icon a4-bi-trash" aria-hidden="true"></span>{'Remove'|i18n( $tsI )}</button></form>{/if}</td></tr>
             {/foreach}
             </tbody>
@@ -319,7 +319,7 @@
             <input type="hidden" name="{$ts_token_field|wash}" value="{$ts_token|wash}" />
             <label for="ts-watcher">{'Add a staff member'|i18n( $tsI )}</label>
             <select class="a4-input" id="ts-watcher" name="TicketWatcher">
-            {foreach $staff as $tsK => $tsL}<option value="{$tsK}">{$tsL|wash}</option>{/foreach}
+            {foreach $staff as $tsK => $tsL}<option value="{$tsK|wash}">{$tsL|wash}</option>{/foreach}
             </select>
             <button type="submit" class="a4-btn a4-btn-small" name="TicketWatchAdd" value="1" id="ts-watch-add"><span class="a4-icon a4-bi-plus-lg" aria-hidden="true"></span>{'Add as watcher'|i18n( $tsI )}</button>
         </form>
@@ -328,7 +328,7 @@
         {if $cc|count}
         <ul class="a4-chips" id="ts-cc" aria-labelledby="ts-cc-h">
         {foreach $cc as $c}<li class="a4-tag"><span>{$c.email|wash}</span>{if $may_cc}
-            <form method="post" action={concat( 'ticketsystem/view/', $ticket.number )|ezurl}><input type="hidden" name="{$ts_token_field|wash}" value="{$ts_token|wash}" /><input type="hidden" name="TicketCcID" value="{$c.id}" />
+            <form method="post" action={concat( 'ticketsystem/view/', $ticket.number )|ezurl}><input type="hidden" name="{$ts_token_field|wash}" value="{$ts_token|wash}" /><input type="hidden" name="TicketCcID" value="{$c.id|wash}" />
             <button type="submit" class="a4-btn a4-btn-small a4-btn-ghost" name="TicketCcRemove" value="1" aria-label="{'Remove %address'|i18n( $tsI,, hash( '%address', $c.email ) )|wash}"><span class="a4-icon a4-bi-trash" aria-hidden="true"></span>{'Remove'|i18n( $tsI )}</button></form>{/if}</li>{/foreach}
         </ul>
         {else}
@@ -361,9 +361,9 @@
         <tr><td class="a4-nowrap">{$e.work_date|l10n( 'shortdate' )}</td><td>{$e.user|wash}</td><td class="a4-num">{$e.label|wash}</td>
             {if $time_activity_column}<td>{$e.activity_name|wash}</td>{/if}
             <td>{if $e.billable}<span class="a4-badge is-warn">{'billable'|i18n( $tsI )}</span>{else}{'no'|i18n( $tsI )}{/if}{if $e.billed} <span class="a4-badge is-ok">{'billed'|i18n( $tsI )}</span>{/if}</td>
-            <td>{if $e.note_id}<a href="#ts-note-{$e.note_id}">{'a note'|i18n( $tsI )}</a>{elseif $e.post_id}<a href="#ts-post-{$e.post_id}">{'a reply'|i18n( $tsI )}</a>{/if}</td>
+            <td>{if $e.note_id}<a href="#ts-note-{$e.note_id|wash}">{'a note'|i18n( $tsI )}</a>{elseif $e.post_id}<a href="#ts-post-{$e.post_id|wash}">{'a reply'|i18n( $tsI )}</a>{/if}</td>
             <td>{$e.remark|wash}</td>
-            <td class="a4-end">{if $e.billed|not}<form method="post" action={concat( 'ticketsystem/view/', $ticket.number )|ezurl}><input type="hidden" name="{$ts_token_field|wash}" value="{$ts_token|wash}" /><input type="hidden" name="TicketTimeID" value="{$e.id}" />
+            <td class="a4-end">{if $e.billed|not}<form method="post" action={concat( 'ticketsystem/view/', $ticket.number )|ezurl}><input type="hidden" name="{$ts_token_field|wash}" value="{$ts_token|wash}" /><input type="hidden" name="TicketTimeID" value="{$e.id|wash}" />
                 <button type="submit" class="a4-btn a4-btn-small a4-btn-ghost" name="TicketTimeRemove" value="1"><span class="a4-icon a4-bi-trash" aria-hidden="true"></span>{'Remove'|i18n( $tsI )}</button></form>{/if}</td></tr>
         {/foreach}
         </tbody>
@@ -391,7 +391,7 @@
         <form class="a4-form is-wide" method="post" action={concat( 'ticketsystem/view/', $ticket.number )|ezurl} id="ts-split-form">
             <input type="hidden" name="{$ts_token_field|wash}" value="{$ts_token|wash}" />
             <div class="a4-radios" role="group" aria-labelledby="ts-split-h"><p class="a4-label" id="ts-split-h">{'Replies that become a new ticket'|i18n( $tsI )}</p>
-            {foreach $splittable as $sp}<label class="a4-check"><input type="checkbox" name="TicketSplitPosts[]" value="{$sp.id}" /> <span>{$sp.created|l10n( 'shortdatetime' )} &middot; {$sp.author|wash}</span></label>{/foreach}
+            {foreach $splittable as $sp}<label class="a4-check"><input type="checkbox" name="TicketSplitPosts[]" value="{$sp.id|wash}" /> <span>{$sp.created|l10n( 'shortdatetime' )} &middot; {$sp.author|wash}</span></label>{/foreach}
             </div>
             <div class="a4-field a4-field-wide"><label for="ts-split-subject">{'Subject of the new ticket'|i18n( $tsI )}</label>
                 <input class="a4-input" type="text" id="ts-split-subject" name="TicketSplitSubject" maxlength="200" autocomplete="off" /></div>
@@ -409,7 +409,7 @@
     <ol class="a4-timeline">
     {foreach $history as $h}
         <li class="{if $h.kind|eq( 'escalate' )}is-bad{elseif $h.kind|eq( 'note' )}is-warn{else}is-info{/if}">
-            <time class="a4-timeline-time" datetime="{$h.created|datetime( 'custom', '%Y-%m-%dT%H:%i:%s' )}">{$h.created|l10n( 'shortdatetime' )}</time>
+            <time class="a4-timeline-time" datetime="{$h.created|datetime( 'custom', '%Y-%m-%dT%H:%i:%s' )|wash}">{$h.created|l10n( 'shortdatetime' )}</time>
             <div class="a4-timeline-body">{include uri='design:ticketsystem/parts/event.tpl' event=$h}</div>
         </li>
     {/foreach}

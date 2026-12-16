@@ -15,7 +15,7 @@
         <div class="ktl-field ts-field"><label for="ts-t-to">{'To'|i18n( $tsI )}</label><input class="ktl-input ts-input" type="date" id="ts-t-to" name="TimeTo" value="{$filter.to|wash}" required /></div>
         <div class="ktl-field ts-field"><label for="ts-t-account">{'Account'|i18n( $tsI )}</label><input class="ktl-input ts-input" type="text" id="ts-t-account" name="TimeAccount" value="{$filter.account|wash}" maxlength="40" /></div>
         <div class="ktl-field ts-field"><label for="ts-t-billable">{'Billable'|i18n( $tsI )}</label>
-            <select class="ktl-input ts-input" id="ts-t-billable" name="TimeBillable">{foreach hash( 'all', 'All', 'yes', 'Billable', 'no', 'Not billable' ) as $tsK => $tsL}<option value="{$tsK}"{if $filter.billable|eq( $tsK )} selected="selected"{/if}>{$tsL|i18n( $tsI )}</option>{/foreach}</select></div>
+            <select class="ktl-input ts-input" id="ts-t-billable" name="TimeBillable">{foreach hash( 'all', 'All', 'yes', 'Billable', 'no', 'Not billable' ) as $tsK => $tsL}<option value="{$tsK|wash}"{if $filter.billable|eq( $tsK )} selected="selected"{/if}>{$tsL|i18n( $tsI )|wash}</option>{/foreach}</select></div>
         <div class="ktl-field ts-field"><label for="ts-t-activity">{'Activity'|i18n( $tsI )}</label>
             <select class="ktl-input ts-input" id="ts-t-activity" name="TimeActivity"><option value="">{'All'|i18n( $tsI )}</option>{foreach $activities as $tsK => $tsL}<option value="{$tsK|wash}"{if $filter.activity|eq( $tsK )} selected="selected"{/if}>{$tsL|wash}{if is_set( $inactive_activities.$tsK )} ({'off'|i18n( $tsI )}){/if}</option>{/foreach}<option value="none"{if $filter.activity|eq( 'none' )} selected="selected"{/if}>{'No activity'|i18n( $tsI )}</option></select></div>
     </div>
@@ -25,7 +25,7 @@
 <section class="ktl-card ts-card" aria-labelledby="ts-time-sum-h">
     <div class="ktl-card-head ts-card-head"><h2 class="ktl-h2 ts-h2" id="ts-time-sum-h">{'Sums'|i18n( $tsI )}</h2></div>
     <dl class="ktl-facts ts-facts" id="ts-time-figures">
-        <dt>{'In all'|i18n( $tsI )}</dt><dd>{$sums.minutes_label|wash} ({$total})</dd>
+        <dt>{'In all'|i18n( $tsI )}</dt><dd>{$sums.minutes_label|wash} ({$total|wash})</dd>
         <dt>{'Billable'|i18n( $tsI )}</dt><dd>{$sums.billable_label|wash}</dd>
         <dt>{'Covered by an SLA or warranty'|i18n( $tsI )}</dt><dd>{$sums.covered_label|wash}</dd>
         <dt>{'Billed'|i18n( $tsI )}</dt><dd>{$sums.billed_label|wash}</dd>

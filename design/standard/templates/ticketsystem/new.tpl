@@ -20,7 +20,7 @@
         {* 1.2: staff open a ticket for a customer (doc/staff-opened-tickets.md) *}
         <div class="ktl-field ts-field" id="ts-for">
             {if $for.customer|gt( 0 )}
-            <input type="hidden" name="TicketForCustomer" value="{$for.customer}" />
+            <input type="hidden" name="TicketForCustomer" value="{$for.customer|wash}" />
             <p id="ts-for-label">{'The ticket is opened for: %customer'|i18n( $tsI,, hash( '%customer', $for.label ) )|wash}</p>
             {else}
             <label for="ts-for-user">{'For a customer (user id or login)'|i18n( $tsI )}</label>
@@ -68,7 +68,7 @@
             <label for="ts-site">{'Which site is it about?'|i18n( $tsI )}</label>
             <select class="ktl-input ts-input" id="ts-site" name="TicketSubscription">
                 <option value="0">{'No particular site'|i18n( $tsI )}</option>
-                {foreach $sites as $s}<option value="{$s.id}"{if $values.subscription_id|eq( $s.id )} selected="selected"{/if}>{$s.label|wash}</option>{/foreach}
+                {foreach $sites as $s}<option value="{$s.id|wash}"{if $values.subscription_id|eq( $s.id )} selected="selected"{/if}>{$s.label|wash}</option>{/foreach}
             </select>
         </div>
         {/if}

@@ -7,8 +7,8 @@
         <tbody>
         {foreach $rows as $tsR}
         <tr><td>{$tsR.label|i18n( 'extension/ticketsystem' )|wash}</td>
-            <td><span class="a4-meter" role="img" aria-label="{$tsR.count}"><span class="a4-pct-{$tsR.pct}"></span></span></td>
-            <td class="a4-num">{$tsR.count}</td></tr>
+            <td><span class="a4-meter" role="img" aria-label="{$tsR.count|wash}"><span class="a4-pct-{$tsR.pct|wash}"></span></span></td>
+            <td class="a4-num">{$tsR.count|wash}</td></tr>
         {/foreach}
         </tbody>
     </table>
