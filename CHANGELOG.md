@@ -22,6 +22,11 @@
   CCOwnDomain=enabled` (new, the default) a customer adds only CC addresses of the domain of their own e-mail address
   and its subdomains; staff are not bound by it. Behaviour change for customers who copied outside addresses. Test:
   `tests/ticketsystemExtrasTest.php`.
+- Fixed: Mail-in posts a mail once. The poll takes a lock (`var/<site>/ticketsystem/mailin.lock`): a run that starts
+  while the last one still reads the mailbox does nothing (`busy`) instead of posting the same unread mails again. A
+  mail is claimed in `ticketsystem_mailin` before it is posted and given back when its handling breaks off, so the
+  next run (or, for the pipe, the mail server: exit 75) reads it again instead of it being lost.
+  Test: `tests/ticketsystemMailInLockTest.php`.
 
 ## 1.3.4 (2026-12-05)
 

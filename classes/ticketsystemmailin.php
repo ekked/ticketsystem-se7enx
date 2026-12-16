@@ -142,8 +142,23 @@ class ticketsystemMailIn
             return $this->refuse( $raw, hash( 'sha256', $raw ), null, null, 'the mail is too large' );
         $mail = ticketsystemMailParser::parse( $raw );
         $key = hash( 'sha256', $mail['message_id'] !== '' ? $mail['message_id'] : $raw );
-        if ( ticketsystemMailInLog::seen( $key ) )
+        if ( !ticketsystemMailInLog::claim( $key ) )
             return $this->result( 'duplicate', 'this mail was handled before' );
+        try
+        {
+            return $this->handleClaimed( $raw, $key, $mail );
+        }
+        catch ( Throwable $e )
+        {
+            // the mail is not handled: the next run (or the mail server's retry) reads it again
+            ticketsystemMailInLog::release( $key );
+            throw $e;
+        }
+    }
+
+    /** Handles a parsed mail that this run has claimed (ticketsystemMailInLog::claim()). */
+    protected function handleClaimed( $raw, $key, array $mail )
+    {
         if ( $mail['from'] === '' || !eZMail::validate( $mail['from'] ) )
             return $this->log( $key, 0, 0, $this->result( 'ignored', 'no sender address' ) );
         $mailer = new ticketsystemMailer( $this->settings );
@@ -264,7 +279,7 @@ class ticketsystemMailIn
     protected function log( $key, $ticketId, $userId, array $result )
     {
         if ( $key !== '' )
-            ticketsystemMailInLog::add( $key, $ticketId, $userId, $result['result'] );
+            ticketsystemMailInLog::finish( $key, $ticketId, $userId, $result['result'] );
         return $result;
     }
 
@@ -429,6 +444,46 @@ class ticketsystemMailIn
      * @throws RuntimeException when the mailbox cannot be read
      */
     public function poll( $limit = 50, ?ticketsystemMailbox $box = null )
+    {
+        // one run at a time: a run that starts while the last one still reads the mailbox would post its mail again
+        $lock = $this->lock();
+        if ( $lock === null )
+            return array( $this->result( 'busy', 'another run is reading the mailbox' ) );
+        try
+        {
+            return $this->pollLocked( $limit, $box );
+        }
+        finally
+        {
+            flock( $lock, LOCK_UN );
+            fclose( $lock );
+        }
+    }
+
+    /** The lock file of the poll (in the var directory, which a cache clear leaves alone). */
+    protected function lockPath()
+    {
+        return eZSys::rootDir() . '/' . eZSys::varDirectory() . '/ticketsystem/mailin.lock';
+    }
+
+    /** @return resource|null the locked file, null when another run holds it */
+    protected function lock()
+    {
+        $path = $this->lockPath();
+        if ( !is_dir( dirname( $path ) ) )
+            @mkdir( dirname( $path ), 0750, true );
+        $f = @fopen( $path, 'c' );
+        if ( !$f )
+            throw new RuntimeException( 'mail-in: cannot open the lock file' );
+        if ( !flock( $f, LOCK_EX | LOCK_NB ) )
+        {
+            fclose( $f );
+            return null;
+        }
+        return $f;
+    }
+
+    protected function pollLocked( $limit, ?ticketsystemMailbox $box )
     {
         $config = $this->mailboxConfig();
         if ( !$box && $config['host'] === '' )

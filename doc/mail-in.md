@@ -44,7 +44,10 @@ no backscatter.
 - Files: attached to the post through the help desk's attachment storage ([attachments.md](attachments.md)), checked
   like uploads (types, size, number, the virus scanner); a refused file is left out and counted in the result. With
   `[AttachmentSettings] Enabled=disabled` they are kept for staff in `HoldDirectory` (`<number>/<post id>/`, 0600).
-- Never twice: the `Message-ID` is kept in `ticketsystem_mailin`. Automatic mail (auto-replies, mailing lists,
+- Never twice: the `Message-ID` is kept in `ticketsystem_mailin`; a mail is claimed there before it is posted and
+  given back when its handling breaks off (it stays unread in the mailbox, the pipe ends with 75 so the mail server
+  retries). Only one poll runs at a time (a lock file in the var directory, `ticketsystem/mailin.lock`); a run that
+  starts while the last one still reads the mailbox reports `busy` and does nothing. Automatic mail (auto-replies, mailing lists,
   bounces, delivery reports, and the help desk's own ticket mails, which carry `X-Ticket-Number`) is ignored.
   On Exponential 6.0.15 and later the kernel's shared rule for automatic mail (`expMailReceive`: `Auto-Submitted`,
   `Precedence` and the `X-Autoreply` headers) applies first; the help desk's own additions follow.
