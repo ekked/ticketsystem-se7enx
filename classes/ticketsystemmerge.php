@@ -22,8 +22,13 @@
  */
 class ticketsystemMerge extends ticketsystemService
 {
-    /** Whether two tickets may be merged (pure): array( ok, reason ). */
-    public static function mergeable( array $source, array $target, array $doneStatuses = array() )
+    /**
+     * Whether two tickets may be merged (pure): array( ok, reason ). The posts move to the target, so both must be of
+     * the same account and project, and tickets of different openers only when both openers read the account's
+     * tickets anyway ($openersShare): else the target's opener would read the other's posts and the source's opener
+     * would lose them.
+     */
+    public static function mergeable( array $source, array $target, array $doneStatuses = array(), $openersShare = false )
     {
         if ( (int)$source['id'] === (int)$target['id'] )
             return array( false, 'A ticket cannot be merged into itself.' );
@@ -33,9 +38,33 @@ class ticketsystemMerge extends ticketsystemService
             return array( false, 'That ticket was merged into another one; merge into that one.' );
         if ( (string)$source['account_key'] !== (string)$target['account_key'] )
             return array( false, 'Only tickets of the same customer account can be merged.' );
+        $project = function ( array $t ) { return isset( $t['project_key'] ) ? (string)$t['project_key'] : ''; };
+        if ( $project( $source ) !== $project( $target ) )
+            return array( false, 'Only tickets of the same project can be merged.' );
+        $opener = function ( array $t ) { return isset( $t['opener_id'] ) ? (int)$t['opener_id'] : 0; };
+        if ( $opener( $source ) !== $opener( $target ) && !$openersShare )
+            return array( false, 'These tickets were opened by different people who do not see each other\'s tickets, so they cannot be merged.' );
         if ( in_array( (string)$target['status'], $doneStatuses, true ) )
             return array( false, 'That ticket is closed. Reopen it first, or merge the other way round.' );
         return array( true, '' );
+    }
+
+    /** Whether a read scope covers other people's tickets of the account or project (pure). */
+    public static function readsOthersTickets( $scope )
+    {
+        return in_array( (int)$scope, array( ticketsystemAccess::ACCOUNT, ticketsystemAccess::ALL, ticketsystemAccess::PROJECT ), true );
+    }
+
+    /** Whether both openers of the tickets read the account's or project's tickets of others. */
+    protected static function openersShare( ticketsystemTicket $source, ticketsystemTicket $target )
+    {
+        foreach ( array( $source, $target ) as $t )
+        {
+            $u = eZUser::fetch( (int)$t->attribute( 'opener_id' ) );
+            if ( !$u instanceof eZUser || !self::readsOthersTickets( ( new ticketsystemAccess( $u ) )->scope( 'read' ) ) )
+                return false;
+        }
+        return true;
     }
 
     /** The reply objects below a ticket node (any class but the ticket's own), oldest first. */
@@ -112,7 +141,8 @@ class ticketsystemMerge extends ticketsystemService
         if ( !$this->access->isStaff() || !$this->access->canRead( $source ) || !$this->access->canRead( $target ) )
             return self::fail( 'Only support staff can merge tickets.' );
         $set = $this->settings->statusSet();
-        list( $ok, $why ) = self::mergeable( $source->values(), $target->values(), (array)$set->closed );
+        $share = (int)$source->attribute( 'opener_id' ) === (int)$target->attribute( 'opener_id' ) || self::openersShare( $source, $target );
+        list( $ok, $why ) = self::mergeable( $source->values(), $target->values(), (array)$set->closed, $share );
         if ( !$ok )
             return self::fail( $why );
         $sourceObject = $source->contentObject();

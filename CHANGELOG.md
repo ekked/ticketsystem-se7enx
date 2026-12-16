@@ -14,6 +14,10 @@
   staff (`ticketsystem/manage`), whose posts set statuses and SLA times. Before, a missing or neutral result was
   accepted. Behaviour change: a site that relies on the number in the subject sets `RequireToken=disabled` and
   `TrustedAuthServIds[]`. Tests: `tests/ticketsystemMailInImportTest.php`, `tests/database/ticketsystemTransitionReplyTest.php`.
+- Fixed: Merge keeps projects and openers apart. Tickets of different projects of an account are no longer merged
+  (the posts of one project became readable for the members of the other), and tickets of different openers only
+  when both openers read the account's or the project's tickets (else one read the other's posts and the other
+  lost access to their own). Test: `tests/ticketsystemExtrasTest.php`.
 
 ## 1.3.4 (2026-12-05)
 

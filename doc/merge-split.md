@@ -9,6 +9,10 @@ off into a new ticket. Both are on the ticket page in the administration (card *
 `ticketsystemMerge::merge( $source, $target )`, the form `TicketMerge` with `TicketMergeInto` (the number of the
 ticket that stays; any case).
 
+- **Only tickets of the same project** (`project_key`, empty for both when there are no projects), and **of
+  different openers only when both read the account's (or the project's) tickets anyway** (read scope Account,
+  Project or All): the posts move, so the target's opener would read the other's posts and the source's opener,
+  with the scope Own, would lose them.
 - **Only tickets of the same account** (`account_key`): a post never reaches another customer. A ticket that was
   merged already, a ticket merged into itself and a closed target are refused (reopen it first, or merge the other way
   round).
