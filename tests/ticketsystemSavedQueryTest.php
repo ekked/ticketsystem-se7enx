@@ -602,4 +602,23 @@ class ticketsystemSavedQueryTest extends TestCase
         foreach ( $keys[1] as $key )
             $this->assertStringContainsString( '`' . $key . '`', $text, "doc/views.md does not name the fetch row key $key" );
     }
+
+    public function testSaveAsViewKeepsTheCustomFieldFilters()
+    {
+        $desk = array( 'status' => 'all', 'q' => 'printer', 'cf_device' => 'phone', 'cf_amount' => '1..5', 'account' => 'k1', 'subscription' => '7' );
+        $this->assertSame( array( 'status' => 'all', 'q' => 'printer', 'cf_device' => 'phone', 'cf_amount' => '1..5' ),
+                           ticketsystemQuery::filterForView( $desk ) );
+    }
+
+    public function testPrefillTakesTheCustomFieldFilters()
+    {
+        $def = ticketsystemQuery::prefill( array( 'status' => 'all', 'cf_device' => 'phone', 'cf_amount' => '1..5', 'cf_due' => '..2026-12-31',
+                                                  'cf_note' => rawurlencode( 'two words' ), 'cf_Bad' => 'x', 'cf_empty' => ' ', 'sort' => 'number' ) );
+        $this->assertSame( array( 'status' => 'all' ), $def['filter'] );
+        $this->assertSame( array( 'device' => 'phone', 'amount' => array( 'from' => '1', 'to' => '5' ),
+                                  'due' => array( 'from' => '', 'to' => '2026-12-31' ), 'note' => 'two words' ), $def['fields'] );
+        $this->assertSame( 'number', $def['sort'] );
+        // without a custom field filter the definition has no fields part, as before
+        $this->assertArrayNotHasKey( 'fields', ticketsystemQuery::prefill( array( 'status' => 'all' ) ) );
+    }
 }

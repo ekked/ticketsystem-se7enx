@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Fixed: "Save as view" keeps the custom field filters of the desk list (`cf_<identifier>`): the form opens with
+  them set, a range of a number or date field as from and to. Before, only the status and the other built-in filters
+  came along. Test: `tests/ticketsystemSavedQueryTest.php`.
+
 ## 1.3.4 (2026-12-05)
 
 - Added: Ticket events in the Exponential event journal ([doc/tickets-api.md](doc/tickets-api.md#events)):

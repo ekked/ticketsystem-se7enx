@@ -204,7 +204,7 @@ if ( $access->isStaff() )
         'may_create' => $access->may( 'create' ), 'is_staff' => true, 'scope' => $access->scope( 'read' ),
         'query' => false, 'views' => $views, 'may_query' => $mayQuery,
         // "Save as view" opens the form filled with the desk's filter and sort
-        'save_url' => $mayQuery ? ticketsystemDesk::url( 'ticketsystem/queries/(edit)/new', array_intersect_key( $p['filter'], array_flip( array( 'status', 'q', 'priority', 'category', 'reply', 'assignee', 'sla' ) ) ),
+        'save_url' => $mayQuery ? ticketsystemDesk::url( 'ticketsystem/queries/(edit)/new', ticketsystemQuery::filterForView( $p['filter'] ),
                                                          $p['sort'], $p['order'], 0, $spec ) : '',
     ), ticketsystemView::path( ezpI18n::tr( 'extension/ticketsystem', ticketsystemDesk::listName( $p['filter'] ) ) ) );
     // the left menu of admin4 marks the list shown: the address with the view parameters its links use (the kernel's

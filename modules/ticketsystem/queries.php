@@ -3,10 +3,10 @@
  * ticketsystem/queries: the saved ticket views the user sees (doc/saved-queries.md), and the form of one.
  *
  * Policy ticketsystem/query (limitation QueryShare). (edit)/new opens the form, filled from the desk's view parameters
- * (status, q, priority, category, reply, assignee, sla, sort, order); a GET stores nothing. (edit)/<id> edits a view
- * the user may change. POST with the form token, then post/redirect/get: QuerySave (QueryID, QueryName,
- * QueryVisibility, QueryGroup, QueryInMenu, QueryFilter[...], QueryField[<identifier>] or [<identifier>][from|to],
- * QueryColumns[], QuerySort, QueryOrder, QueryLimit), QueryDelete (QueryID). A view the user may not change, or the
+ * (status, q, priority, category, reply, assignee, sla, the custom field filters cf_<identifier>, sort, order); a GET
+ * stores nothing. (edit)/<id> edits a view the user may change. POST with the form token, then post/redirect/get:
+ * QuerySave (QueryID, QueryName, QueryVisibility, QueryGroup, QueryInMenu, QueryFilter[...], QueryField[<identifier>] or
+ * [<identifier>][from|to], QueryColumns[], QuerySort, QueryOrder, QueryLimit), QueryDelete (QueryID). A view the user may not change, or the
  * feature switched off, answers "not found".
  *
  * @copyright Copyright (C) 2026 7x. All rights reserved.
