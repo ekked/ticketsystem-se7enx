@@ -105,7 +105,7 @@ if ( $open )
         'query' => array( 'id' => $qid, 'name' => (string)$open->attribute( 'name' ), 'may_edit' => $query->mayEdit( $open ),
                           'edit_url' => 'ticketsystem/queries/(edit)/' . $qid,
                           'csv_url' => ticketsystemQuery::mayExport( $access->isStaff(), $access->may( 'report' ) ) ? $base . '/(format)/csv' : '', 'left_out' => $n['left_out'], 'incomplete' => false ),
-        'columns' => $columns, 'views' => $views, 'save_url' => '', 'may_query' => $mayQuery,
+        'columns' => $columns, 'views' => $views, 'save_url' => '', 'may_query' => $mayQuery, 'truncated' => false,
         'tickets' => $rows, 'total' => $r['total'], 'offset' => $offset, 'limit' => $pageSize, 'sort' => $sort, 'order' => $order, 'filter' => $def['filter'],
         'pager_prev' => $offset > 0 ? $viewUrl( $sort, $order, max( 0, $offset - $pageSize ) ) : '',
         'pager_next' => $offset + $pageSize < $r['total'] ? $viewUrl( $sort, $order, $offset + $pageSize ) : '',
@@ -204,7 +204,7 @@ if ( $access->isStaff() )
         'may_create' => $access->may( 'create' ), 'is_staff' => true, 'scope' => $access->scope( 'read' ),
         'query' => false, 'views' => $views, 'may_query' => $mayQuery,
         // "Save as view" opens the form filled with the desk's filter and sort
-        'save_url' => $mayQuery ? ticketsystemDesk::url( 'ticketsystem/queries/(edit)/new', array_intersect_key( $p['filter'], array_flip( array( 'status', 'q', 'priority', 'category', 'reply', 'assignee', 'sla' ) ) ),
+        'save_url' => $mayQuery ? ticketsystemDesk::url( 'ticketsystem/queries/(edit)/new', ticketsystemQuery::filterForView( $p['filter'] ),
                                                          $p['sort'], $p['order'], 0, $spec ) : '',
     ), ticketsystemView::path( ezpI18n::tr( 'extension/ticketsystem', ticketsystemDesk::listName( $p['filter'] ) ) ) );
     // the left menu of admin4 marks the list shown: the address with the view parameters its links use (the kernel's
@@ -236,5 +236,5 @@ if ( $where !== null )
 $Result = ticketsystemView::render( $user, 'tickets', 'list', array(
     'desk' => false, 'tab' => $filter, 'tickets' => $rows, 'total' => $total, 'counts' => $counts, 'filter' => $filter, 'offset' => $offset, 'limit' => $limit,
     'may_create' => $access->may( 'create' ), 'is_staff' => false, 'scope' => $access->scope( 'read' ),
-    'query' => false, 'views' => $views, 'may_query' => $mayQuery, 'save_url' => '',
+    'query' => false, 'views' => $views, 'may_query' => $mayQuery, 'save_url' => '', 'truncated' => false,
 ), ticketsystemView::path() );

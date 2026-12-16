@@ -41,6 +41,19 @@ class ticketsystemRulesTemplateTest extends TestCase
         }
     }
 
+    /** A staff member who is the ticket's customer gets a note instead of the reply's status select, in both designs. */
+    public function testReplyStatusGivesWayToTheCustomerNote()
+    {
+        foreach ( self::DESIGNS as $design )
+        {
+            $src = $this->template( $design );
+            $at = strpos( $src, 'id="ts-reply-status"' );
+            $this->assertNotFalse( $at, $design );
+            $this->assertStringContainsString( 'if first_set( $reply_as_customer, false() )|not', $this->openConditions( $src, $at ), $design );
+            $this->assertMatchesRegularExpression( '/\{if first_set\( \$reply_as_customer, false\(\) \)\}.*?id="ts-reply-as-customer".*?\|i18n\( \$tsI \)/s', $src, $design );
+        }
+    }
+
     /** The conditions of the {if} blocks still open at a position of the template. */
     private function openConditions( $src, $pos )
     {
@@ -196,6 +209,23 @@ class ticketsystemRulesTemplateTest extends TestCase
             $this->assertSame( 0, ticketsystemAdminStylingTest::inlineCssCount( file_get_contents( __DIR__ . '/../design/' . $design . '/templates/ticketsystem/rules.tpl' ) ), $design );
             $this->assertDoesNotMatchRegularExpression( '/\son[a-z]+\s*=|<script\b|jquery/i', $src, $design );
         }
+    }
+
+    /**
+     * The matrices of the admin4 rules page sit in fieldsets. A fieldset keeps the browser default min-width:
+     * min-content, so the table wrapper never gets narrower than the table and does not scroll: at phone width the
+     * last column ran off the card. Both fieldsets carry a class whose rule sets min-width: 0.
+     */
+    public function testAdmin4RulesFieldsetsMayShrink()
+    {
+        $src = $this->rulesPage( 'admin4' );
+        preg_match_all( '/<fieldset\b[^>]*>/', $src, $m );
+        $this->assertCount( 2, $m[0] );
+        foreach ( $m[0] as $tag )
+            $this->assertMatchesRegularExpression( '/class="[^"]*\ba4-ticketsystem-matrix\b/', $tag );
+        $css = file_get_contents( __DIR__ . '/../design/admin4/stylesheets/modules/ticketsystem.css' );
+        $this->assertSame( 1, preg_match( '/fieldset\.a4-ticketsystem-matrix\s*\{([^}]*)\}/', $css, $r ) );
+        $this->assertStringContainsString( 'min-width: 0;', $r[1] );
     }
 
     public function testRulesTemplatesShowBothSections()

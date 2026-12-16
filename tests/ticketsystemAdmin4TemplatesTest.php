@@ -251,6 +251,60 @@ class ticketsystemAdmin4TemplatesTest extends TestCase
             $this->assertArrayHasKey( $name, $used, "ts-bi-$name is shipped but no template uses it" );
     }
 
+    /**
+     * The headings take the package's ink: inside a site frame whose own heading colour is light-only (Bootstrap's
+     * --bs-heading-color), they would stay dark on the dark card, and the card-head icons (currentColor) with them.
+     */
+    public function testHeadingsTakeTheInkOfThePackage()
+    {
+        $css = file_get_contents( __DIR__ . '/../design/standard/stylesheets/ticketsystem.css' );
+        foreach ( array( 'ts-h1', 'ts-h2', 'ts-h3' ) as $class )
+        {
+            $this->assertSame( 1, preg_match( '/\.ts-app \.' . $class . ' \{([^}]*)\}/', $css, $m ), $class );
+            $this->assertStringContainsString( 'color: var(--ts-ink);', $m[1], $class );
+        }
+    }
+
+    /**
+     * The template language has no literal false or true: a bare word is a string and counts as set, so
+     * first_set( $x, false ) is true whenever $x is missing (the list then said "only the newest are shown" on a saved
+     * view). false() and true() are the functions.
+     */
+    public function testNoBareBooleanWordsInTemplates()
+    {
+        $files = glob( __DIR__ . '/../design/{standard,admin4}/{templates,override/templates}/{,*/,*/*/,*/*/*/}*.tpl', GLOB_BRACE );
+        $this->assertNotEmpty( $files );
+        foreach ( $files as $tpl )
+        {
+            $src = preg_replace( '/\{\*.*?\*\}/s', '', file_get_contents( $tpl ) );
+            $this->assertSame( 0, preg_match( '/[(,]\s*(false|true)\s*[),]/', $src, $m ), basename( $tpl ) . ': ' . ( $m[0] ?? '' ) );
+        }
+    }
+
+    /** Every branch of the list view hands the field filter notice its flag, also a saved view and the customer list. */
+    public function testEveryListBranchSetsTruncated()
+    {
+        $src = file_get_contents( __DIR__ . '/../modules/ticketsystem/list.php' );
+        $this->assertSame( 3, substr_count( $src, "'save_url' =>" ), 'the three branches of the list' );
+        $this->assertSame( 3, substr_count( $src, "'truncated' =>" ), 'each branch sets truncated' );
+    }
+
+    /** The link to the notification settings shows only while users may choose ([NotificationSettings] Preferences). */
+    public function testNotificationLinkFollowsPreferences()
+    {
+        foreach ( array( 'standard' => 'id="ts-notify-link"', 'admin4' => 'id="ts-a4-notify-link"' ) as $design => $id )
+        {
+            $src = preg_replace( '/\{\*.*?\*\}/s', '', file_get_contents( __DIR__ . '/../design/' . $design . '/templates/ticketsystem/list.tpl' ) );
+            $at = strpos( $src, $id );
+            $this->assertNotFalse( $at, $design );
+            $open = strrpos( substr( $src, 0, $at ), '{if first_set( $ts_admin.notify_settings, false() )}' );
+            $this->assertNotFalse( $open, "$design: the link is inside the Preferences condition" );
+            $this->assertFalse( strpos( substr( $src, $open, $at - $open ), '{/if}' ), "$design: the condition is still open at the link" );
+        }
+        $view = file_get_contents( __DIR__ . '/../classes/ticketsystemview.php' );
+        $this->assertStringContainsString( "'notify_settings' => ticketsystemSettings::instance()->enabled( 'NotificationSettings', 'Preferences' )", $view );
+    }
+
     public function testNoFontAwesomeInCustomerTemplates()
     {
         $files = glob( __DIR__ . '/../design/standard/{templates,override/templates}/{,*/,*/*/,*/*/*/}*.tpl', GLOB_BRACE );

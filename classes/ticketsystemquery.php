@@ -453,17 +453,47 @@ class ticketsystemQuery
         return array( 'id' => 0, 'name' => '', 'visibility' => 'private', 'group_id' => 0, 'in_menu' => 0 ) + $def;
     }
 
+    /** The filter keys of the desk a view keeps; the custom field filters (cf_<identifier>) come in addition. */
+    const DESK_FILTER_KEYS = array( 'status', 'q', 'priority', 'category', 'reply', 'assignee', 'sla' );
+
     /**
-     * A definition from the desk's view parameters (pure): the filter keys of the desk, the sort and the order;
-     * nothing else. Values are checked later by normalize().
+     * The part of the desk's validated filter that "Save as view" hands to the form (pure): the filter keys of a view
+     * and the custom field filters, in the desk's order.
+     */
+    public static function filterForView( array $filter )
+    {
+        $out = array();
+        foreach ( $filter as $k => $v )
+            if ( in_array( (string)$k, self::DESK_FILTER_KEYS, true ) || preg_match( '/^cf_[a-z][a-z0-9_]{0,28}$/D', (string)$k ) )
+                $out[(string)$k] = $v;
+        return $out;
+    }
+
+    /**
+     * A definition from the desk's view parameters (pure): the filter keys of the desk, the custom field filters
+     * (cf_<identifier>, a range "from..to" of a number or date field as from and to), the sort and the order; nothing
+     * else. Values are checked later by normalize().
      */
     public static function prefill( array $params )
     {
         $filter = array();
-        foreach ( array( 'status', 'q', 'priority', 'category', 'reply', 'assignee', 'sla' ) as $k )
+        foreach ( self::DESK_FILTER_KEYS as $k )
             if ( isset( $params[$k] ) && is_scalar( $params[$k] ) && trim( rawurldecode( (string)$params[$k] ) ) !== '' )
                 $filter[$k] = trim( rawurldecode( (string)$params[$k] ) );
         $def = array( 'filter' => $filter );
+        $fields = array();
+        foreach ( $params as $k => $v )
+        {
+            if ( !preg_match( '/^cf_([a-z][a-z0-9_]{0,28})$/D', (string)$k, $m ) || !is_scalar( $v ) )
+                continue;
+            $v = trim( rawurldecode( (string)$v ) );
+            if ( $v === '' )
+                continue;
+            $range = strpos( $v, '..' );
+            $fields[$m[1]] = $range === false ? $v : array( 'from' => trim( substr( $v, 0, $range ) ), 'to' => trim( substr( $v, $range + 2 ) ) );
+        }
+        if ( $fields )
+            $def['fields'] = $fields;
         foreach ( array( 'sort', 'order' ) as $k )
             if ( isset( $params[$k] ) && is_scalar( $params[$k] ) && (string)$params[$k] !== '' )
                 $def[$k] = (string)$params[$k];

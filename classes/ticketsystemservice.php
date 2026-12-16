@@ -664,6 +664,16 @@ class ticketsystemService
                       'post' => $post, 'mail' => $mail );
     }
 
+    /**
+     * Whether the signed-in staff member replies to this ticket as its customer: they opened it for themselves or belong
+     * to its account. Such a reply is the customer's post (the set's CustomerReply status, no chosen status), so the
+     * ticket goes back to the other staff members; the view offers no status for it (ticketsystemView::ruleVariables()).
+     */
+    public function repliesAsCustomer( ticketsystemTicket $t )
+    {
+        return $this->access->isStaff() && $this->isCustomerOf( $t );
+    }
+
     /** Whether the signed-in user belongs to the ticket's account (a staff member who opened it for themselves). */
     protected function isCustomerOf( ticketsystemTicket $t )
     {

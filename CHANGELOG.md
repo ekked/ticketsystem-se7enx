@@ -1,5 +1,34 @@
 # Changelog
 
+## Unreleased
+
+- Fixed: "Save as view" keeps the custom field filters of the desk list (`cf_<identifier>`): the form opens with
+  them set, a range of a number or date field as from and to. Before, only the status and the other built-in filters
+  came along. Test: `tests/ticketsystemSavedQueryTest.php`.
+- Fixed: A staff member who is the ticket's customer (opened it for themselves or belongs to its account) no longer
+  gets the status select under the reply form. Their reply is the customer's post and gives the ticket the set's
+  `CustomerReply` status, so a chosen status was silently ignored; the form now says so instead
+  (`reply_as_customer`, `ticketsystemService::repliesAsCustomer()`). Setting a status with the status control is
+  unchanged. Tests: `tests/database/ticketsystemRulesViewVariablesTest.php`, `tests/ticketsystemRulesTemplateTest.php`.
+- Fixed: In dark mode the headings of the customer views (`.ts-h1`, `.ts-h2`, `.ts-h3`) and the icons of the card
+  heads were nearly invisible inside a site frame with a light heading colour (Bootstrap's `--bs-heading-color`):
+  they take the package's `--ts-ink` now. Test: `tests/ticketsystemAdmin4TemplatesTest.php`.
+- Fixed: A saved view and the customer list no longer say "The field filter matched more tickets than can be listed"
+  when nothing was cut: both `list.tpl` used a bare `false` (a string, so always set) as the fallback of
+  `first_set()`, and only the desk branch passed `truncated`. Test: `tests/ticketsystemAdmin4TemplatesTest.php`.
+- Fixed: `ticketsystem/queries` is in `[RoleSettings] PolicyOmitList[]` like the other views that check their policy
+  themselves. The view names no `functions`, so the kernel asked for `ticketsystem/*` first: only administrators
+  could open the saved views page, a staff member with `ticketsystem/query` got "Access denied" and could not save a
+  view. Sites that override `PolicyOmitList[]` add the line there too. Test: `tests/ticketsystemPolicyOmitListTest.php`
+  (every view has `functions` or an omit entry, and every omitted view checks its policy itself).
+- Fixed: At phone width the last column of the status and field matrices on the admin4 rules page was out of reach:
+  the fieldsets around them kept the browser default `min-width: min-content`, so the table did not scroll. The
+  fieldsets carry `a4-ticketsystem-matrix` with `min-width: 0` (`design/admin4/stylesheets/modules/ticketsystem.css`).
+  Test: `tests/ticketsystemRulesTemplateTest.php`.
+- Fixed: The link "Notification settings" on both ticket lists shows only while `[NotificationSettings]
+  Preferences=enabled`; with the preferences off the page answers "not found" and the link led there
+  (`ts_admin.notify_settings`). Test: `tests/ticketsystemAdmin4TemplatesTest.php`.
+
 ## 1.3.4 (2026-12-05)
 
 - Added: Ticket events in the Exponential event journal ([doc/tickets-api.md](doc/tickets-api.md#events)):

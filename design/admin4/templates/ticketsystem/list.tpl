@@ -8,7 +8,7 @@
 {include uri='design:ticketsystem/parts/admin_open.tpl' title='Tickets'|i18n( $tsI )
          sub=cond( $desk, 'Every ticket you can work on: the queue, assignments, SLA and replies.'|i18n( $tsI ), 'Your tickets and those of your account.'|i18n( $tsI ) )}
 
-<p class="a4-actions"><a class="a4-btn a4-btn-small a4-btn-ghost" id="ts-a4-notify-link" href={'ticketsystem/notifications'|ezurl}><span class="a4-icon a4-bi-bell" aria-hidden="true"></span>{'Notification settings'|i18n( $tsI )}</a></p>
+{if first_set( $ts_admin.notify_settings, false() )}<p class="a4-actions"><a class="a4-btn a4-btn-small a4-btn-ghost" id="ts-a4-notify-link" href={'ticketsystem/notifications'|ezurl}><span class="a4-icon a4-bi-bell" aria-hidden="true"></span>{'Notification settings'|i18n( $tsI )}</a></p>{/if}
 
 {if and( $desk, or( first_set( $views, array() )|count, first_set( $may_query, false() ) ) )}
 <nav class="a4-actions" id="ts-views" aria-label="{'Saved views'|i18n( $tsI )|wash}">
@@ -115,7 +115,7 @@
     {foreach $chips as $tsC}<li><a class="a4-tag" href={$tsC.url|ezurl} title="{'Remove this filter'|i18n( $tsI )|wash}">{$tsC.name|i18n( $tsI )|wash}: {$tsC.value|i18n( $tsI )|wash} <span aria-hidden="true">&times;</span></a></li>{/foreach}
 </ul>
 {/if}
-{if first_set( $truncated, false )}<p class="a4-notice is-info" id="ts-filter-cut">{'The field filter matched more tickets than can be listed; only the newest are shown.'|i18n( $tsI )}</p>{/if}
+{if first_set( $truncated, false() )}<p class="a4-notice is-info" id="ts-filter-cut">{'The field filter matched more tickets than can be listed; only the newest are shown.'|i18n( $tsI )}</p>{/if}
 {/if}
 
 {if $tickets|count}

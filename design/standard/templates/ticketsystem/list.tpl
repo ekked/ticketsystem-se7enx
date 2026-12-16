@@ -12,7 +12,7 @@
         <h1 class="ktl-h1 ts-h1">{'Support tickets'|i18n( $tsI )}</h1>
         <p class="ktl-lede ts-lede">{if $is_staff}{'Every ticket you can work on, newest activity first.'|i18n( $tsI )}{else}{'Ask us anything about your account, sites and billing. Every reply is also sent to your e-mail, so you keep your own record.'|i18n( $tsI )}{/if}</p>
     </div>
-    <p class="ktl-actions ts-actions">{if $may_create}<a class="ktl-btn is-primary ts-btn is-primary" href={'ticketsystem/new'|ezurl} id="ts-new-ticket"><span class="ts-icon ts-bi-plus-lg" aria-hidden="true"></span> {'New ticket'|i18n( $tsI )}</a> {/if}<a class="ktl-btn is-ghost ts-btn is-ghost" href={'ticketsystem/notifications'|ezurl} id="ts-notify-link">{'Notification settings'|i18n( $tsI )}</a></p>
+    <p class="ktl-actions ts-actions">{if $may_create}<a class="ktl-btn is-primary ts-btn is-primary" href={'ticketsystem/new'|ezurl} id="ts-new-ticket"><span class="ts-icon ts-bi-plus-lg" aria-hidden="true"></span> {'New ticket'|i18n( $tsI )}</a> {/if}{if first_set( $ts_admin.notify_settings, false() )}<a class="ktl-btn is-ghost ts-btn is-ghost" href={'ticketsystem/notifications'|ezurl} id="ts-notify-link">{'Notification settings'|i18n( $tsI )}</a>{/if}</p>
 </div>
 
 <nav class="ktl-tabs ts-tabs" aria-label="{'Filter tickets'|i18n( $tsI )|wash}">
@@ -32,7 +32,7 @@
 {if $query.left_out|count}<div class="ktl-notice is-warn ts-notice is-warn" role="status" id="ts-query-notes"><p>{'Parts of this view no longer fit and were left out:'|i18n( $tsI )}</p><ul>{foreach $query.left_out as $tsLo}<li>{$tsLo|wash}</li>{/foreach}</ul></div>{/if}
 {if $query.incomplete}<div class="ktl-notice is-warn ts-notice is-warn" role="status" id="ts-query-incomplete"><p>{'More tickets match than are shown; narrow the view.'|i18n( $tsI )}</p></div>{/if}
 {/if}
-{if first_set( $truncated, false )}<p class="ktl-muted ts-muted" id="ts-filter-cut">{'The field filter matched more tickets than can be listed; only the newest are shown.'|i18n( $tsI )}</p>{/if}
+{if first_set( $truncated, false() )}<p class="ktl-muted ts-muted" id="ts-filter-cut">{'The field filter matched more tickets than can be listed; only the newest are shown.'|i18n( $tsI )}</p>{/if}
 
 {if and( first_set( $query, false() ), $tickets|count )}
 <section class="ktl-card ts-card" aria-labelledby="ts-list-h">
