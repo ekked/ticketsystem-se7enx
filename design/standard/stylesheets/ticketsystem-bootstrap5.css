@@ -11,6 +11,10 @@
     block-size: auto;
     vertical-align: baseline;
 }
+.ts-bs .ts-h1 .ts-icon,
+.ts-bs .ts-h2 .ts-icon {
+    margin-inline-end: 0.4em;
+}
 
 /* Controls at least 44 px high (Bootstrap's default is 38 px). */
 .ts-bs .btn,
