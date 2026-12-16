@@ -60,7 +60,7 @@
     <div class="a4-card-head"><h2 class="a4-card-title a4-h3" id="ts-r-matrix-h">{'Status changes of %role in %queue'|i18n( $tsI,, hash( '%role', $roles[$role], '%queue', $queues[$queue] ) )|wash}</h2></div>
     <form method="post" action={concat( 'ticketsystem/rules/', $section, '/(role)/', $role, '/(queue)/', $queue_param )|ezurl} id="ts-r-matrix">
     <input type="hidden" name="{$ts_token_field|wash}" value="{$ts_token|wash}" /><input type="hidden" name="RulesRole" value="{$role|wash}" /><input type="hidden" name="RulesQueue" value="{$queue|wash}" />
-    <fieldset class="a4-card-body"{if $may_edit|not} disabled="disabled"{/if}>
+    <fieldset class="a4-card-body a4-ticketsystem-matrix"{if $may_edit|not} disabled="disabled"{/if}>
     <p class="a4-meta">{'Saving with nothing ticked allows this role no status change in this queue. When no role has rules left, the queue follows today\'s rules again.'|i18n( $tsI )}</p>
     <div class="a4-table-wrap"><table class="a4-table is-compact">
         <caption>{'From (rows) to (columns)'|i18n( $tsI )}</caption>
@@ -85,7 +85,7 @@
         <p class="a4-meta">{'A rule only narrows what the person may do anyway. "No rule" leaves the field as it is; a rule for "Every status" applies where no rule names the ticket\'s status.'|i18n( $tsI )}</p></div>
     <form method="post" action={concat( 'ticketsystem/rules/', $section, '/(role)/', $role, '/(queue)/', $queue_param )|ezurl} id="ts-r-fields">
     <input type="hidden" name="{$ts_token_field|wash}" value="{$ts_token|wash}" /><input type="hidden" name="RulesRole" value="{$role|wash}" /><input type="hidden" name="RulesQueue" value="{$queue|wash}" />
-    <fieldset class="a4-card-body"{if $may_edit|not} disabled="disabled"{/if}>
+    <fieldset class="a4-card-body a4-ticketsystem-matrix"{if $may_edit|not} disabled="disabled"{/if}>
     <div class="a4-table-wrap"><table class="a4-table is-compact">
         <caption>{'Field (rows) by status (columns)'|i18n( $tsI )}</caption>
         <thead><tr><th scope="col">{'Field'|i18n( $tsI )}</th>{foreach $fields.statuses as $tsS}<th scope="col">{$tsS.label|i18n( $tsI )|wash}</th>{/foreach}</tr></thead>

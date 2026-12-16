@@ -211,6 +211,23 @@ class ticketsystemRulesTemplateTest extends TestCase
         }
     }
 
+    /**
+     * The matrices of the admin4 rules page sit in fieldsets. A fieldset keeps the browser default min-width:
+     * min-content, so the table wrapper never gets narrower than the table and does not scroll: at phone width the
+     * last column ran off the card. Both fieldsets carry a class whose rule sets min-width: 0.
+     */
+    public function testAdmin4RulesFieldsetsMayShrink()
+    {
+        $src = $this->rulesPage( 'admin4' );
+        preg_match_all( '/<fieldset\b[^>]*>/', $src, $m );
+        $this->assertCount( 2, $m[0] );
+        foreach ( $m[0] as $tag )
+            $this->assertMatchesRegularExpression( '/class="[^"]*\ba4-ticketsystem-matrix\b/', $tag );
+        $css = file_get_contents( __DIR__ . '/../design/admin4/stylesheets/modules/ticketsystem.css' );
+        $this->assertSame( 1, preg_match( '/fieldset\.a4-ticketsystem-matrix\s*\{([^}]*)\}/', $css, $r ) );
+        $this->assertStringContainsString( 'min-width: 0;', $r[1] );
+    }
+
     public function testRulesTemplatesShowBothSections()
     {
         foreach ( self::DESIGNS as $design )

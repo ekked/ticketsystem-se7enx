@@ -21,6 +21,10 @@
   could open the saved views page, a staff member with `ticketsystem/query` got "Access denied" and could not save a
   view. Sites that override `PolicyOmitList[]` add the line there too. Test: `tests/ticketsystemPolicyOmitListTest.php`
   (every view has `functions` or an omit entry, and every omitted view checks its policy itself).
+- Fixed: At phone width the last column of the status and field matrices on the admin4 rules page was out of reach:
+  the fieldsets around them kept the browser default `min-width: min-content`, so the table did not scroll. The
+  fieldsets carry `a4-ticketsystem-matrix` with `min-width: 0` (`design/admin4/stylesheets/modules/ticketsystem.css`).
+  Test: `tests/ticketsystemRulesTemplateTest.php`.
 
 ## 1.3.4 (2026-12-05)
 

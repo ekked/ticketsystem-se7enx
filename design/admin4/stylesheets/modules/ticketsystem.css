@@ -1,5 +1,5 @@
-/* ticketsystem in the administration (design admin4): the one rule set the shared components (components.css) do
-   not have. The text of a post or an internal note wraps inside the thread and keeps its paragraphs. Only tokens,
+/* ticketsystem in the administration (design admin4): the rules the shared components (components.css) do not have.
+   The text of a post or an internal note wraps inside the thread and keeps its paragraphs. Only tokens,
    no colour of its own, so light and dark follow the --a4-* tokens. Loaded by design.ini [StylesheetSettings]
    BackendCSSFileList[]=modules/ticketsystem.css. */
 .a4-ticketsystem-post {
@@ -12,4 +12,11 @@
     max-width: 100%;
     overflow-x: auto;
     white-space: pre-wrap;
+}
+
+/* The matrices of the rules page sit in fieldsets. A fieldset keeps the browser default min-width: min-content, so the
+   .a4-table-wrap inside never got narrower than its table and did not scroll: at phone width the last column ran off
+   the card. */
+fieldset.a4-ticketsystem-matrix {
+    min-width: 0;
 }
