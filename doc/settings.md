@@ -22,7 +22,8 @@ All in `settings/ticketsystem.ini`, each with a comment there. Override them in
 | | Brand | site.ini SiteName | the name in mails |
 | | CaptureDomains[], CaptureDirectory | invalid; var/log/ticketsystem-mail | test addresses are written to files, never sent |
 | | StaffRecipients[] | none | further addresses for every post |
-| ChromeSettings | Chrome | auto | `auto`, `katalyst`, `standard` ([design.md](design.md)) |
+| ChromeSettings | Chrome | auto | `auto`, `katalyst`, `bootstrap5`, `standard` ([design.md](design.md)) |
+| ChromeSettings | Bootstrap5Designs[] | bootstrap5 | the designs that count as Bootstrap 5 for `auto` and `bootstrap5` ([design.md](design.md)) |
 | SLASettings | Enabled | enabled | SLA timers and escalation ([sla.md](sla.md)) |
 | | DefaultLevel, Levels[] | standard | the level of tickets without a Katalyst SLA entitlement; the levels with a `[SLA_<level>]` block |
 | | PausedStatuses[] | waiting_customer | the clock stands still in these statuses (and while resolved) |

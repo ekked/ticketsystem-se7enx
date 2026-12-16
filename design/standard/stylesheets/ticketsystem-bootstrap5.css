@@ -1,0 +1,79 @@
+/* ticketsystem in the site's Bootstrap 5 design (the frame bootstrap5, doc/design.md): what Bootstrap has no
+   component for. Only Bootstrap's own variables, so the site's theme and colour mode (data-bs-theme) apply; every rule
+   sits under the frame's wrapper .ts-bs. Required by design:ticketsystem/parts/open.tpl in that frame only. */
+
+/* The icons are Bootstrap Icons glyphs (bi bi-<name>) here: the masks of ticketsystem.css are switched off. */
+.ts-bs .ts-icon {
+    -webkit-mask: none;
+    mask: none;
+    background-color: transparent;
+    inline-size: auto;
+    block-size: auto;
+    vertical-align: baseline;
+}
+
+/* Controls at least 44 px high (Bootstrap's default is 38 px). */
+.ts-bs .btn,
+.ts-bs .form-control,
+.ts-bs .form-select {
+    min-height: 2.75rem;
+}
+
+/* Layout grids: one column on phones, the given columns from Bootstrap's md (fields) and lg (pages) breakpoints. */
+@media (min-width: 768px) {
+    .ts-bs .ts-fields-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .ts-bs .ts-grid.is-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (min-width: 992px) {
+    .ts-bs .ts-grid.is-2-1 { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); }
+}
+
+/* Facts: term and value side by side. */
+.ts-bs .ts-facts {
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr);
+    gap: 0.25rem 1rem;
+    margin-bottom: 0;
+}
+.ts-bs .ts-facts dt { font-weight: 600; }
+.ts-bs .ts-facts dd { margin: 0; }
+
+/* Status pills in the tone of the status. */
+.ts-bs .ts-pill.is-ok { background-color: var(--bs-success-bg-subtle); color: var(--bs-success-text-emphasis); }
+.ts-bs .ts-pill.is-warn { background-color: var(--bs-warning-bg-subtle); color: var(--bs-warning-text-emphasis); }
+.ts-bs .ts-pill.is-bad { background-color: var(--bs-danger-bg-subtle); color: var(--bs-danger-text-emphasis); }
+.ts-bs .ts-pill.is-info { background-color: var(--bs-info-bg-subtle); color: var(--bs-info-text-emphasis); }
+.ts-bs .ts-pill.is-muted { background-color: var(--bs-secondary-bg-subtle); color: var(--bs-secondary-text-emphasis); }
+.ts-bs .ts-badge:not(.ts-pill) { background-color: var(--bs-secondary-bg-subtle); color: var(--bs-secondary-text-emphasis); }
+.ts-bs .ts-dot {
+    display: inline-block;
+    inline-size: 0.5em;
+    block-size: 0.5em;
+    margin-inline-end: 0.35em;
+    border-radius: 50%;
+    background-color: currentColor;
+    vertical-align: 0.1em;
+}
+
+/* The thread: one block per post, staff posts marked at the start edge. */
+.ts-bs .ts-post {
+    border: var(--bs-border-width) solid var(--bs-border-color);
+    border-radius: var(--bs-border-radius);
+    padding: 0.75rem 1rem;
+    margin-bottom: 0.75rem;
+}
+.ts-bs .ts-post.is-staff {
+    border-inline-start: 0.25rem solid var(--bs-primary);
+    background-color: var(--bs-primary-bg-subtle);
+}
+.ts-bs .ts-post-head { margin-bottom: 0.5rem; }
+.ts-bs .ts-post-body { overflow-wrap: anywhere; }
+.ts-bs .ts-post-body p:last-child { margin-bottom: 0; }
+.ts-bs .ts-post-body pre {
+    max-width: 100%;
+    overflow-x: auto;
+    white-space: pre-wrap;
+}
+
+/* Attachments as a row of links. */
+.ts-bs .ts-files { display: flex; flex-wrap: wrap; gap: 0.5rem; padding: 0; }

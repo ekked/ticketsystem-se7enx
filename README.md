@@ -59,7 +59,8 @@ PHP 8.0 to 8.5, and it was cleaned up, re-documented and extended.
 - **Every database of the kernel** (1.1): MySQL/MariaDB, PostgreSQL, SQLite, Oracle and MongoDB, from one schema
   definition; the installer also upgrades the tables of an older release.
 - **Mobile-first views**, light and dark, with no inline CSS; inside the Katalyst customer console they use its
-  frame and components.
+  frame and components, and on a site with the Bootstrap 5 design they are drawn with Bootstrap's components and the
+  site's theme (`[ChromeSettings] Chrome`, [doc/design.md](doc/design.md)).
 - The original views of ticketsystem 1.x in the administration are kept (fixed for Exponential 6).
 
 ## Administration
@@ -102,7 +103,7 @@ Then activate the extension and run the installer; see [doc/install.md](doc/inst
 | Mail | [doc/mail.md](doc/mail.md) |
 | Reply by e-mail | [doc/mail-in.md](doc/mail-in.md) |
 | Importing WHMCS tickets | [doc/import-whmcs.md](doc/import-whmcs.md) |
-| Design and the Katalyst console | [doc/design.md](doc/design.md) |
+| Design, the Bootstrap 5 frame and the Katalyst console | [doc/design.md](doc/design.md) |
 | Every setting | [doc/settings.md](doc/settings.md) |
 | Assignment, priority and queue | [doc/assignment.md](doc/assignment.md) |
 | Internal notes | [doc/notes.md](doc/notes.md) |
