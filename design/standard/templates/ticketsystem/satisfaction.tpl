@@ -17,21 +17,21 @@
 <section class="ktl-card ts-card card card-body mb-3" aria-labelledby="ts-csat-h">
     <div class="ktl-card-head ts-card-head d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3"><h2 class="ktl-h2 ts-h2 h5 mb-0" id="ts-csat-h"><span class="ts-icon ts-bi-emoji-smile ktl-icon bi bi-emoji-smile" aria-hidden="true"></span>{'Overview'|i18n( $tsI )}</h2></div>
     <dl class="ktl-facts ts-facts" id="ts-csat-figures">
-        <dt>{'Satisfied'|i18n( $tsI )}</dt><dd id="ts-csat-share">{if $summary.count}{$summary.csat} %{else}&ndash;{/if}</dd>
-        <dt>{'Average'|i18n( $tsI )}</dt><dd id="ts-csat-avg">{if $summary.count}{$summary.avg} / 5{else}&ndash;{/if}</dd>
-        <dt>{'Ratings'|i18n( $tsI )}</dt><dd id="ts-csat-count">{$summary.count}</dd>
-        <dt>{'Asked by mail'|i18n( $tsI )}</dt><dd id="ts-csat-asked">{$summary.asked}{if $summary.asked} ({'%pct % answered'|i18n( $tsI,, hash( '%pct', $summary.response_rate ) )|wash}){/if}</dd>
+        <dt>{'Satisfied'|i18n( $tsI )}</dt><dd id="ts-csat-share">{if $summary.count}{$summary.csat|wash} %{else}&ndash;{/if}</dd>
+        <dt>{'Average'|i18n( $tsI )}</dt><dd id="ts-csat-avg">{if $summary.count}{$summary.avg|wash} / 5{else}&ndash;{/if}</dd>
+        <dt>{'Ratings'|i18n( $tsI )}</dt><dd id="ts-csat-count">{$summary.count|wash}</dd>
+        <dt>{'Asked by mail'|i18n( $tsI )}</dt><dd id="ts-csat-asked">{$summary.asked|wash}{if $summary.asked} ({'%pct % answered'|i18n( $tsI,, hash( '%pct', $summary.response_rate ) )|wash}){/if}</dd>
     </dl>
     <div class="table-responsive"><table class="ktl-table ts-table ts-csat-dist table table-hover align-middle" id="ts-csat-dist">
         <thead><tr><th scope="col">{'Rating'|i18n( $tsI )}</th><th scope="col" class="ktl-num">{'Count'|i18n( $tsI )}</th><th scope="col" class="ktl-num">{'Share'|i18n( $tsI )}</th></tr></thead>
-        <tbody>{foreach $dist as $tsR}<tr><td data-label="{'Rating'|i18n( $tsI )|wash}">{$tsR.score} &middot; {$tsR.label|i18n( $tsI )|wash}</td><td data-label="{'Count'|i18n( $tsI )|wash}" class="ktl-num">{$tsR.count}</td><td data-label="{'Share'|i18n( $tsI )|wash}" class="ktl-num">{$tsR.pct} %</td></tr>{/foreach}</tbody>
+        <tbody>{foreach $dist as $tsR}<tr><td data-label="{'Rating'|i18n( $tsI )|wash}">{$tsR.score|wash} &middot; {$tsR.label|i18n( $tsI )|wash}</td><td data-label="{'Count'|i18n( $tsI )|wash}" class="ktl-num">{$tsR.count|wash}</td><td data-label="{'Share'|i18n( $tsI )|wash}" class="ktl-num">{$tsR.pct|wash} %</td></tr>{/foreach}</tbody>
     </table></div>
 </section>
 <section class="ktl-card ts-card card card-body mb-3" aria-labelledby="ts-csat-by-h">
     <div class="ktl-card-head ts-card-head d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3"><h2 class="ktl-h2 ts-h2 h5 mb-0" id="ts-csat-by-h">{'By queue and assignee'|i18n( $tsI )}</h2></div>
     <dl class="ktl-facts is-compact ts-facts">
-    {foreach $summary.by_queue as $tsQ}<dt>{$tsQ.label|i18n( $tsI )|wash}</dt><dd>{$tsQ.csat} % &middot; {$tsQ.count}</dd>{/foreach}
-    {foreach $summary.by_assignee as $tsA}<dt>{$tsA.label|wash}</dt><dd>{$tsA.csat} % &middot; {$tsA.count}</dd>{/foreach}
+    {foreach $summary.by_queue as $tsQ}<dt>{$tsQ.label|i18n( $tsI )|wash}</dt><dd>{$tsQ.csat|wash} % &middot; {$tsQ.count|wash}</dd>{/foreach}
+    {foreach $summary.by_assignee as $tsA}<dt>{$tsA.label|wash}</dt><dd>{$tsA.csat|wash} % &middot; {$tsA.count|wash}</dd>{/foreach}
     </dl>
 </section>
 </div>

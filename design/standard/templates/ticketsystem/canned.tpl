@@ -13,7 +13,7 @@
 <section class="ktl-card ts-card card card-body mb-3" aria-labelledby="ts-canned-form-h">
 <div class="ktl-card-head ts-card-head d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3"><h2 class="ktl-h2 ts-h2 h5 mb-0" id="ts-canned-form-h">{if $values.id}{'Change the canned reply'|i18n( $tsI )}{else}{'New canned reply'|i18n( $tsI )}{/if}</h2></div>
 <form class="ktl-form ts-form" method="post" action={'ticketsystem/canned'|ezurl} id="ts-canned-form">
-    <input type="hidden" name="{$ts_token_field|wash}" value="{$ts_token|wash}" /><input type="hidden" name="CannedID" value="{$values.id}" />
+    <input type="hidden" name="{$ts_token_field|wash}" value="{$ts_token|wash}" /><input type="hidden" name="CannedID" value="{$values.id|wash}" />
     <div class="ktl-field ts-field mb-3"><label class="form-label" for="ts-c-title">{'Title'|i18n( $tsI )}</label>
         <input class="ktl-input ts-input{if is_set( $field_errors.title )} is-invalid{/if} form-control" type="text" id="ts-c-title" name="CannedTitle" maxlength="200" required value="{$values.title|wash}"{if is_set( $field_errors.title )} aria-invalid="true" aria-describedby="ts-c-title-e"{/if} />
         {if is_set( $field_errors.title )}<p class="ktl-field-error ts-field-error invalid-feedback d-block" id="ts-c-title-e">{$field_errors.title|i18n( $tsI )|wash}</p>{/if}</div>
@@ -21,7 +21,7 @@
         <textarea class="ktl-input ts-input ts-textarea{if is_set( $field_errors.body )} is-invalid{/if} form-control" id="ts-c-body" name="CannedBody" rows="8" required aria-describedby="ts-c-help{if is_set( $field_errors.body )} ts-c-body-e{/if}"{if is_set( $field_errors.body )} aria-invalid="true"{/if}>{$values.body|wash}</textarea>
         {if is_set( $field_errors.body )}<p class="ktl-field-error ts-field-error invalid-feedback d-block" id="ts-c-body-e">{$field_errors.body|i18n( $tsI )|wash}</p>{/if}
         <div class="ktl-muted ts-muted text-body-secondary" id="ts-c-help"><p>{'Placeholders, filled in when the reply is inserted:'|i18n( $tsI )}</p>
-            <dl class="ktl-facts is-compact ts-facts" id="ts-c-placeholders">{foreach $placeholder_help as $tsP}<dt><code>{ldelim}{$tsP.name}{rdelim}</code></dt><dd>{$tsP.what|i18n( $tsI )|wash}</dd>{/foreach}</dl></div></div>
+            <dl class="ktl-facts is-compact ts-facts" id="ts-c-placeholders">{foreach $placeholder_help as $tsP}<dt><code>{ldelim}{$tsP.name|wash}{rdelim}</code></dt><dd>{$tsP.what|i18n( $tsI )|wash}</dd>{/foreach}</dl></div></div>
     <div class="ktl-field ts-field mb-3"><label class="form-label" for="ts-c-queue">{'Queue'|i18n( $tsI )}</label>
         <select class="ktl-input ts-input form-select" id="ts-c-queue" name="CannedCategory"><option value="">{'Every queue'|i18n( $tsI )}</option>
         {foreach $categories as $tsK => $tsL}<option value="{$tsK|wash}"{if $values.category|eq( $tsK )} selected="selected"{/if}>{$tsL|i18n( $tsI )|wash}</option>{/foreach}</select></div>
@@ -58,13 +58,13 @@
 {if $canned|count}
     <div class="ktl-table-wrap ts-table-wrap table-responsive"><table class="ktl-table ts-table table table-hover align-middle" id="ts-canned-list">
         <thead><tr><th scope="col">{'Title'|i18n( $tsI )}</th><th scope="col">{'Queue'|i18n( $tsI )}</th><th scope="col">{'Macro'|i18n( $tsI )}</th><th scope="col" class="ktl-num">{'Used'|i18n( $tsI )}</th><th scope="col"><span class="ktl-muted ts-muted text-body-secondary">{'Actions'|i18n( $tsI )}</span></th></tr></thead>
-        <tbody>{foreach $canned as $c}<tr data-ts-canned-id="{$c.id}">
+        <tbody>{foreach $canned as $c}<tr data-ts-canned-id="{$c.id|wash}">
             <td data-label="{'Title'|i18n( $tsI )|wash}"><strong>{$c.title|wash}</strong> <span class="ktl-badge ts-badge badge">{if $c.shared}{'shared'|i18n( $tsI )}{else}{'personal'|i18n( $tsI )}{/if}</span></td>
             <td data-label="{'Queue'|i18n( $tsI )|wash}">{if $c.category}{$c.category|i18n( $tsI )|wash}{else}{'Every queue'|i18n( $tsI )}{/if}</td>
             <td data-label="{'Macro'|i18n( $tsI )|wash}">{if $c.status}{'Status: %s'|i18n( $tsI,, hash( '%s', $c.status ) )|wash}<br>{/if}{if $c.priority}{'Priority: %s'|i18n( $tsI,, hash( '%s', $c.priority ) )|wash}<br>{/if}{if $c.assign_self}{'Assigns the sender'|i18n( $tsI )}{/if}</td>
-            <td data-label="{'Used'|i18n( $tsI )|wash}" class="ktl-num">{$c.uses}</td>
+            <td data-label="{'Used'|i18n( $tsI )|wash}" class="ktl-num">{$c.uses|wash}</td>
             <td data-label="{'Actions'|i18n( $tsI )|wash}">{if $c.may_edit}<a class="ktl-btn is-ghost ts-btn is-ghost btn btn-outline-secondary" href={concat( 'ticketsystem/canned/(edit)/', $c.id )|ezurl}>{'Change'|i18n( $tsI )}</a>
-                <form class="ts-inline-form" method="post" action={'ticketsystem/canned'|ezurl}><input type="hidden" name="{$ts_token_field|wash}" value="{$ts_token|wash}" /><input type="hidden" name="CannedID" value="{$c.id}" />
+                <form class="ts-inline-form" method="post" action={'ticketsystem/canned'|ezurl}><input type="hidden" name="{$ts_token_field|wash}" value="{$ts_token|wash}" /><input type="hidden" name="CannedID" value="{$c.id|wash}" />
                 <button type="submit" class="ktl-btn is-ghost ts-btn is-ghost btn btn-outline-secondary" name="CannedDelete" value="1">{'Delete'|i18n( $tsI )}</button></form>{/if}</td></tr>{/foreach}</tbody>
     </table></div>
 {else}<p class="ktl-empty-line ts-empty text-body-secondary" id="ts-canned-empty">{'No canned replies yet.'|i18n( $tsI )}</p>{/if}

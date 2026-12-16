@@ -14,9 +14,9 @@
 <section class="ktl-card ktl-empty ts-card ts-empty card card-body mb-3 text-body-secondary" id="ts-sla-off"><p>{'SLA timers are switched off ([SLASettings] Enabled).'|i18n( $tsI )}</p></section>
 {else}
 <nav class="ktl-tabs ts-tabs nav nav-tabs mb-3" aria-label="{'SLA state'|i18n( $tsI )|wash}" id="ts-sla-tabs">
-    <a class="ktl-tab ts-tab{if $state|eq( '' )} is-current active{/if} nav-link" href={'ticketsystem/sla'|ezurl}>{'All'|i18n( $tsI )} <span class="ktl-badge ts-badge badge">{sum( $board.counts.ok, $board.counts.warn, $board.counts.breached, $board.counts.paused )}</span></a>
+    <a class="ktl-tab ts-tab{if $state|eq( '' )} is-current active{/if} nav-link" href={'ticketsystem/sla'|ezurl}>{'All'|i18n( $tsI )} <span class="ktl-badge ts-badge badge">{sum( $board.counts.ok, $board.counts.warn, $board.counts.breached, $board.counts.paused )|wash}</span></a>
     {foreach hash( 'breached', 'Breached', 'warn', 'Due soon', 'ok', 'On track', 'paused', 'Paused' ) as $tsK => $tsL}
-    <a class="ktl-tab ts-tab{if $state|eq( $tsK )} is-current active{/if} nav-link" href={concat( 'ticketsystem/sla/(state)/', $tsK )|ezurl} data-ts-count="{$board.counts[$tsK]}">{$tsL|i18n( $tsI )} <span class="ktl-badge ts-badge badge">{$board.counts[$tsK]}</span></a>
+    <a class="ktl-tab ts-tab{if $state|eq( $tsK )} is-current active{/if} nav-link" href={concat( 'ticketsystem/sla/(state)/', $tsK )|ezurl} data-ts-count="{$board.counts[$tsK]|wash}">{$tsL|i18n( $tsI )|wash} <span class="ktl-badge ts-badge badge">{$board.counts[$tsK]|wash}</span></a>
     {/foreach}
 </nav>
 {if $board.tickets|count|eq( 0 )}
@@ -37,8 +37,8 @@
             {foreach $board.tickets as $t}
                 <tr data-ts-number="{$t.number|wash}" data-ts-sla="{$t.state|wash}">
                     <td data-label="{'Ticket'|i18n( $tsI )|wash}"><a href={concat( 'ticketsystem/view/', $t.number )|ezurl}><strong>{$t.subject|wash}</strong></a><br><span class="ktl-muted ktl-small ts-muted ts-small text-body-secondary small">{$t.number|wash} &middot; {$t.level_label|wash}</span></td>
-                    <td data-label="{'SLA'|i18n( $tsI )|wash}">{include uri='design:ticketsystem/parts/status.tpl' label=$t.label tone=$t.tone}{if $t.escalation|gt( 0 )} <span class="ktl-badge ts-badge ts-escalated badge">{'escalated'|i18n( $tsI )}</span>{/if}<br><span class="ktl-muted ktl-small ts-muted ts-small text-body-secondary small">{$t.target_label|i18n( $tsI )|wash} &middot; {$t.pct} %</span></td>
-                    <td data-label="{'Due'|i18n( $tsI )|wash}" class="ktl-nowrap"><time datetime="{$t.due|datetime( 'custom', '%Y-%m-%dT%H:%i:%s' )}">{$t.due|l10n( 'shortdatetime' )}</time><br><span class="ktl-muted ktl-small ts-muted ts-small text-body-secondary small">{$t.text|i18n( $tsI )|wash}</span></td>
+                    <td data-label="{'SLA'|i18n( $tsI )|wash}">{include uri='design:ticketsystem/parts/status.tpl' label=$t.label tone=$t.tone}{if $t.escalation|gt( 0 )} <span class="ktl-badge ts-badge ts-escalated badge">{'escalated'|i18n( $tsI )}</span>{/if}<br><span class="ktl-muted ktl-small ts-muted ts-small text-body-secondary small">{$t.target_label|i18n( $tsI )|wash} &middot; {$t.pct|wash} %</span></td>
+                    <td data-label="{'Due'|i18n( $tsI )|wash}" class="ktl-nowrap"><time datetime="{$t.due|datetime( 'custom', '%Y-%m-%dT%H:%i:%s' )|wash}">{$t.due|l10n( 'shortdatetime' )}</time><br><span class="ktl-muted ktl-small ts-muted ts-small text-body-secondary small">{$t.text|i18n( $tsI )|wash}</span></td>
                     <td data-label="{'Priority'|i18n( $tsI )|wash}" class="ktl-col-wide">{$t.priority_label|i18n( $tsI )|wash}<br><span class="ktl-muted ktl-small ts-muted ts-small text-body-secondary small">{$t.category_label|i18n( $tsI )|wash}</span></td>
                     <td data-label="{'Assigned to'|i18n( $tsI )|wash}" class="ktl-col-wide">{if $t.assignee}{$t.assignee|wash}{else}<span class="ktl-muted ts-muted text-body-secondary">{'nobody'|i18n( $tsI )}</span>{/if}</td>
                 </tr>
@@ -53,13 +53,13 @@
     {if $log|count}
     <ol class="ktl-rows ts-rows ts-escalations list-unstyled" id="ts-sla-log">
     {foreach $log as $tsE}
-        <li><a href={concat( 'ticketsystem/view/', $tsE.number )|ezurl}>{$tsE.number|wash}</a> &middot; {$tsE.action|i18n( $tsI )|wash}{if $tsE.target|ne( 'manual' )} ({$tsE.target|i18n( $tsI )|wash}, {$tsE.percent} %){else} ({'by staff'|i18n( $tsI )}){/if}{if $tsE.recipients|gt( 0 )} &middot; {'%sent of %count mails'|i18n( $tsI,, hash( '%sent', $tsE.sent, '%count', $tsE.recipients ) )|wash}{/if} <span class="ktl-muted ktl-small ts-muted ts-small text-body-secondary small">{$tsE.created|l10n( 'shortdatetime' )}</span></li>
+        <li><a href={concat( 'ticketsystem/view/', $tsE.number )|ezurl}>{$tsE.number|wash}</a> &middot; {$tsE.action|i18n( $tsI )|wash}{if $tsE.target|ne( 'manual' )} ({$tsE.target|i18n( $tsI )|wash}, {$tsE.percent|wash} %){else} ({'by staff'|i18n( $tsI )}){/if}{if $tsE.recipients|gt( 0 )} &middot; {'%sent of %count mails'|i18n( $tsI,, hash( '%sent', $tsE.sent, '%count', $tsE.recipients ) )|wash}{/if} <span class="ktl-muted ktl-small ts-muted ts-small text-body-secondary small">{$tsE.created|l10n( 'shortdatetime' )}</span></li>
     {/foreach}
     </ol>
     {else}
     <p class="ktl-muted ts-muted text-body-secondary">{'No escalation steps yet.'|i18n( $tsI )}</p>
     {/if}
-    <p class="ktl-muted ktl-small ts-muted ts-small text-body-secondary small">{'Steps:'|i18n( $tsI )} {foreach $steps as $tsS sequence array( '', ', ' ) as $tsSep}{$tsSep}{$tsS.percent} % {$tsS.action|i18n( $tsI )|wash}{/foreach}</p>
+    <p class="ktl-muted ktl-small ts-muted ts-small text-body-secondary small">{'Steps:'|i18n( $tsI )} {foreach $steps as $tsS sequence array( '', ', ' ) as $tsSep}{$tsSep|wash}{$tsS.percent|wash} % {$tsS.action|i18n( $tsI )|wash}{/foreach}</p>
 </section>
 {/if}
 {include uri='design:ticketsystem/parts/close.tpl'}

@@ -12,7 +12,7 @@
 <section class="ktl-card ts-card card card-body mb-3" aria-labelledby="ts-fields-form-h">
 <div class="ktl-card-head ts-card-head d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3"><h2 class="ktl-h2 ts-h2 h5 mb-0" id="ts-fields-form-h">{if $values.id}{'Change the field'|i18n( $tsI )}{else}{'New field'|i18n( $tsI )}{/if}</h2></div>
 <form class="ktl-form ts-form" method="post" action={'ticketsystem/fields'|ezurl} id="ts-fields-form">
-    <input type="hidden" name="{$ts_token_field|wash}" value="{$ts_token|wash}" /><input type="hidden" name="FieldID" value="{$values.id}" />
+    <input type="hidden" name="{$ts_token_field|wash}" value="{$ts_token|wash}" /><input type="hidden" name="FieldID" value="{$values.id|wash}" />
     <fieldset{if $may_manage|not} disabled="disabled"{/if}>
     <div class="ktl-field ts-field mb-3"><label class="form-label" for="ts-f-identifier">{'Identifier'|i18n( $tsI )}</label>
         <input class="ktl-input ts-input{if is_set( $field_errors.identifier )} is-invalid{/if} form-control" type="text" id="ts-f-identifier" name="FieldIdentifier" maxlength="29" pattern="[a-z][a-z0-9_]*" required value="{$values.identifier|wash}"{if $values.id} readonly="readonly"{/if}{if is_set( $field_errors.identifier )} aria-invalid="true" aria-describedby="ts-f-identifier-e"{/if} />
@@ -71,14 +71,14 @@
 {if $fields|count}
     <div class="ktl-table-wrap ts-table-wrap table-responsive"><table class="ktl-table ts-table table table-hover align-middle" id="ts-fields-list">
         <thead><tr><th scope="col">{'Name'|i18n( $tsI )}</th><th scope="col">{'Type'|i18n( $tsI )}</th><th scope="col">{'Queues'|i18n( $tsI )}</th><th scope="col">{'Flags'|i18n( $tsI )}</th><th scope="col" class="ktl-num">{'In use'|i18n( $tsI )}</th><th scope="col"><span class="ktl-muted ts-muted text-body-secondary">{'Actions'|i18n( $tsI )}</span></th></tr></thead>
-        <tbody>{foreach $fields as $f}<tr data-ts-field-id="{$f.id}">
+        <tbody>{foreach $fields as $f}<tr data-ts-field-id="{$f.id|wash}">
             <td data-label="{'Name'|i18n( $tsI )|wash}"><strong>{$f.name|wash}</strong> <code>{$f.identifier|wash}</code></td>
             <td data-label="{'Type'|i18n( $tsI )|wash}">{first_set( $types[$f.type], $f.type )|i18n( $tsI )|wash}</td>
             <td data-label="{'Queues'|i18n( $tsI )|wash}">{if $f.scope|eq( 'all' )}{'every queue'|i18n( $tsI )}{elseif $f.scope|eq( 'none' )}{'no queue'|i18n( $tsI )}{else}{foreach $f.categories as $tsC}{$tsC|i18n( $tsI )|wash}{delimiter}, {/delimiter}{/foreach}{/if}</td>
             <td data-label="{'Flags'|i18n( $tsI )|wash}">{if $f.required}{'required'|i18n( $tsI )} {/if}{if $f.staff_only}{'staff only'|i18n( $tsI )} {/if}{if $f.searchable}{'searchable'|i18n( $tsI )} {/if}{if $f.retired}{'retired'|i18n( $tsI )}{/if}</td>
-            <td data-label="{'In use'|i18n( $tsI )|wash}" class="ktl-num">{$f.values}</td>
+            <td data-label="{'In use'|i18n( $tsI )|wash}" class="ktl-num">{$f.values|wash}</td>
             <td data-label="{'Actions'|i18n( $tsI )|wash}"><a class="ktl-btn is-ghost ts-btn is-ghost btn btn-outline-secondary" href={concat( 'ticketsystem/fields/(edit)/', $f.id )|ezurl}>{if $may_manage}{'Change'|i18n( $tsI )}{else}{'View'|i18n( $tsI )}{/if}</a>
-                {if $may_manage}<form class="ts-inline-form" method="post" action={'ticketsystem/fields'|ezurl}><input type="hidden" name="{$ts_token_field|wash}" value="{$ts_token|wash}" /><input type="hidden" name="FieldID" value="{$f.id}" />
+                {if $may_manage}<form class="ts-inline-form" method="post" action={'ticketsystem/fields'|ezurl}><input type="hidden" name="{$ts_token_field|wash}" value="{$ts_token|wash}" /><input type="hidden" name="FieldID" value="{$f.id|wash}" />
                 {if $f.retired}<button type="submit" class="ktl-btn is-ghost ts-btn is-ghost btn btn-outline-secondary" name="FieldRestore" value="1">{'Restore'|i18n( $tsI )}</button>{else}<button type="submit" class="ktl-btn is-ghost ts-btn is-ghost btn btn-outline-secondary" name="FieldRetire" value="1">{'Retire'|i18n( $tsI )}</button>{/if}
                 <button type="submit" class="ktl-btn is-ghost ts-btn is-ghost btn btn-outline-secondary" name="FieldDelete" value="1">{'Delete'|i18n( $tsI )}</button></form>{/if}</td></tr>{/foreach}</tbody>
     </table></div>
