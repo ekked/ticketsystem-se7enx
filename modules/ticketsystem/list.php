@@ -105,7 +105,7 @@ if ( $open )
         'query' => array( 'id' => $qid, 'name' => (string)$open->attribute( 'name' ), 'may_edit' => $query->mayEdit( $open ),
                           'edit_url' => 'ticketsystem/queries/(edit)/' . $qid,
                           'csv_url' => ticketsystemQuery::mayExport( $access->isStaff(), $access->may( 'report' ) ) ? $base . '/(format)/csv' : '', 'left_out' => $n['left_out'], 'incomplete' => false ),
-        'columns' => $columns, 'views' => $views, 'save_url' => '', 'may_query' => $mayQuery,
+        'columns' => $columns, 'views' => $views, 'save_url' => '', 'may_query' => $mayQuery, 'truncated' => false,
         'tickets' => $rows, 'total' => $r['total'], 'offset' => $offset, 'limit' => $pageSize, 'sort' => $sort, 'order' => $order, 'filter' => $def['filter'],
         'pager_prev' => $offset > 0 ? $viewUrl( $sort, $order, max( 0, $offset - $pageSize ) ) : '',
         'pager_next' => $offset + $pageSize < $r['total'] ? $viewUrl( $sort, $order, $offset + $pageSize ) : '',
@@ -236,5 +236,5 @@ if ( $where !== null )
 $Result = ticketsystemView::render( $user, 'tickets', 'list', array(
     'desk' => false, 'tab' => $filter, 'tickets' => $rows, 'total' => $total, 'counts' => $counts, 'filter' => $filter, 'offset' => $offset, 'limit' => $limit,
     'may_create' => $access->may( 'create' ), 'is_staff' => false, 'scope' => $access->scope( 'read' ),
-    'query' => false, 'views' => $views, 'may_query' => $mayQuery, 'save_url' => '',
+    'query' => false, 'views' => $views, 'may_query' => $mayQuery, 'save_url' => '', 'truncated' => false,
 ), ticketsystemView::path() );

@@ -265,6 +265,30 @@ class ticketsystemAdmin4TemplatesTest extends TestCase
         }
     }
 
+    /**
+     * The template language has no literal false or true: a bare word is a string and counts as set, so
+     * first_set( $x, false ) is true whenever $x is missing (the list then said "only the newest are shown" on a saved
+     * view). false() and true() are the functions.
+     */
+    public function testNoBareBooleanWordsInTemplates()
+    {
+        $files = glob( __DIR__ . '/../design/{standard,admin4}/{templates,override/templates}/{,*/,*/*/,*/*/*/}*.tpl', GLOB_BRACE );
+        $this->assertNotEmpty( $files );
+        foreach ( $files as $tpl )
+        {
+            $src = preg_replace( '/\{\*.*?\*\}/s', '', file_get_contents( $tpl ) );
+            $this->assertSame( 0, preg_match( '/[(,]\s*(false|true)\s*[),]/', $src, $m ), basename( $tpl ) . ': ' . ( $m[0] ?? '' ) );
+        }
+    }
+
+    /** Every branch of the list view hands the field filter notice its flag, also a saved view and the customer list. */
+    public function testEveryListBranchSetsTruncated()
+    {
+        $src = file_get_contents( __DIR__ . '/../modules/ticketsystem/list.php' );
+        $this->assertSame( 3, substr_count( $src, "'save_url' =>" ), 'the three branches of the list' );
+        $this->assertSame( 3, substr_count( $src, "'truncated' =>" ), 'each branch sets truncated' );
+    }
+
     public function testNoFontAwesomeInCustomerTemplates()
     {
         $files = glob( __DIR__ . '/../design/standard/{templates,override/templates}/{,*/,*/*/,*/*/*/}*.tpl', GLOB_BRACE );

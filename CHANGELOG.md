@@ -13,6 +13,9 @@
 - Fixed: In dark mode the headings of the customer views (`.ts-h1`, `.ts-h2`, `.ts-h3`) and the icons of the card
   heads were nearly invisible inside a site frame with a light heading colour (Bootstrap's `--bs-heading-color`):
   they take the package's `--ts-ink` now. Test: `tests/ticketsystemAdmin4TemplatesTest.php`.
+- Fixed: A saved view and the customer list no longer say "The field filter matched more tickets than can be listed"
+  when nothing was cut: both `list.tpl` used a bare `false` (a string, so always set) as the fallback of
+  `first_set()`, and only the desk branch passed `truncated`. Test: `tests/ticketsystemAdmin4TemplatesTest.php`.
 
 ## 1.3.4 (2026-12-05)
 

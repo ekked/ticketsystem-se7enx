@@ -32,7 +32,7 @@
 {if $query.left_out|count}<div class="ktl-notice is-warn ts-notice is-warn" role="status" id="ts-query-notes"><p>{'Parts of this view no longer fit and were left out:'|i18n( $tsI )}</p><ul>{foreach $query.left_out as $tsLo}<li>{$tsLo|wash}</li>{/foreach}</ul></div>{/if}
 {if $query.incomplete}<div class="ktl-notice is-warn ts-notice is-warn" role="status" id="ts-query-incomplete"><p>{'More tickets match than are shown; narrow the view.'|i18n( $tsI )}</p></div>{/if}
 {/if}
-{if first_set( $truncated, false )}<p class="ktl-muted ts-muted" id="ts-filter-cut">{'The field filter matched more tickets than can be listed; only the newest are shown.'|i18n( $tsI )}</p>{/if}
+{if first_set( $truncated, false() )}<p class="ktl-muted ts-muted" id="ts-filter-cut">{'The field filter matched more tickets than can be listed; only the newest are shown.'|i18n( $tsI )}</p>{/if}
 
 {if and( first_set( $query, false() ), $tickets|count )}
 <section class="ktl-card ts-card" aria-labelledby="ts-list-h">

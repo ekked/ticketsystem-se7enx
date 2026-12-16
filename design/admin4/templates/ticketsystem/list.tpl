@@ -115,7 +115,7 @@
     {foreach $chips as $tsC}<li><a class="a4-tag" href={$tsC.url|ezurl} title="{'Remove this filter'|i18n( $tsI )|wash}">{$tsC.name|i18n( $tsI )|wash}: {$tsC.value|i18n( $tsI )|wash} <span aria-hidden="true">&times;</span></a></li>{/foreach}
 </ul>
 {/if}
-{if first_set( $truncated, false )}<p class="a4-notice is-info" id="ts-filter-cut">{'The field filter matched more tickets than can be listed; only the newest are shown.'|i18n( $tsI )}</p>{/if}
+{if first_set( $truncated, false() )}<p class="a4-notice is-info" id="ts-filter-cut">{'The field filter matched more tickets than can be listed; only the newest are shown.'|i18n( $tsI )}</p>{/if}
 {/if}
 
 {if $tickets|count}
