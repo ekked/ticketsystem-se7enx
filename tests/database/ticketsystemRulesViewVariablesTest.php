@@ -342,4 +342,45 @@ class ticketsystemRulesViewVariablesTest extends ticketsystemDatabaseTestCase
         // and a post without them is the same
         $this->assertSame( array( $default, $settings->defaultPriority() ), $this->openedWith( $agent, '', '' ) );
     }
+
+    /**
+     * A staff member who is the ticket's customer (opened it for themselves) replies as the customer: the reply form
+     * offers no status, and says why, instead of a choice the reply would not set.
+     */
+    public function testStaffWhoIsTheCustomerGetsNoReplyStatusChoice()
+    {
+        $set = ticketsystemSettings::instance()->statusSet();
+        $staff = $this->staffUser( 'own' );
+        $ticket = $this->openTicket( $staff, array( 'category' => 'technical' ) );
+
+        $own = ticketsystemView::ruleVariables( $this->serviceFor( $staff ), $ticket, $set->staffChoices[0] );
+        $this->assertSame( array(), $own['reply_choices'] );
+        $this->assertTrue( $own['reply_as_customer'] );
+        // setting a status through the status control stays a staff action
+        $this->assertTrue( $own['may_set_status'] );
+        $this->assertNotSame( array(), $own['staff_choices'] );
+
+        $colleague = ticketsystemView::ruleVariables( $this->serviceFor( $this->staffUser( 'col' ) ), $ticket, '' );
+        $this->assertNotSame( array(), $colleague['reply_choices'] );
+        $this->assertFalse( $colleague['reply_as_customer'] );
+
+        $customer = $this->customer( 'rc' );
+        $theirs = $this->openTicket( $customer );
+        $this->assertFalse( ticketsystemView::ruleVariables( $this->serviceFor( $customer ), $theirs, '' )['reply_as_customer'] );
+    }
+
+    /** What the view says matches what reply() does: the staff member's reply on their own ticket is the customer's. */
+    public function testStaffReplyOnTheirOwnTicketIsTheCustomersPost()
+    {
+        $set = ticketsystemSettings::instance()->statusSet();
+        $staff = $this->staffUser( 'own2' );
+        $ticket = $this->openTicket( $staff, array( 'category' => 'technical' ) );
+        $service = $this->serviceFor( $staff );
+        $this->assertTrue( $service->repliesAsCustomer( $ticket ) );
+        $r = $service->reply( $ticket, 'Another detail from me.' );
+        $this->assertTrue( $r['ok'], (string)$r['message'] );
+        $fresh = ticketsystemTicket::fetch( (int)$ticket->attribute( 'id' ) );
+        $this->assertSame( $set->role( 'CustomerReply' ), (string)$fresh->attribute( 'status' ) );
+        $this->assertFalse( (bool)$fresh->attribute( 'last_post_staff' ) );
+    }
 }

@@ -255,12 +255,17 @@
         {/if}
         {if $time_enabled}{include uri='design:ticketsystem/parts/time_fields.tpl' prefix='ts-reply' error=first_set( $field_errors.time, '' ) activity_error=first_set( $field_errors.activity, '' ) draft=$time_draft activities=$time_activities activity_default=$time_activity_default auto_text=$time_auto_text}{/if}
         {if $is_staff}
+        {if first_set( $reply_as_customer, false() )}
+        <p class="a4-help" id="ts-reply-as-customer">{"You are the customer of this ticket, so your reply is the customer's post: the ticket goes to %status for the other staff members."|i18n( $tsI,, hash( '%status', $reply_as_customer_status|i18n( $tsI ) ) )|wash}</p>
+        {/if}
+        {if first_set( $reply_as_customer, false() )|not}
         <div class="a4-field">
             <label for="ts-reply-status">{'Status after this reply'|i18n( $tsI )}</label>
             <select class="a4-input" id="ts-reply-status" name="TicketStatus">
             {foreach $reply_choices as $c}<option value="{$c.id|wash}"{if $c.id|eq( $staff_default )} selected="selected"{/if}>{$c.label|i18n( $tsI )|wash}</option>{/foreach}
             </select>
         </div>
+        {/if}
         {/if}
         <div class="a4-actions"><button type="submit" class="a4-btn a4-btn-primary" name="TicketReply" value="1" id="ts-send"><span class="a4-icon a4-bi-envelope" aria-hidden="true"></span>{'Send the reply'|i18n( $tsI )}</button></div>
     </form>

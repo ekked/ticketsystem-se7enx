@@ -41,6 +41,19 @@ class ticketsystemRulesTemplateTest extends TestCase
         }
     }
 
+    /** A staff member who is the ticket's customer gets a note instead of the reply's status select, in both designs. */
+    public function testReplyStatusGivesWayToTheCustomerNote()
+    {
+        foreach ( self::DESIGNS as $design )
+        {
+            $src = $this->template( $design );
+            $at = strpos( $src, 'id="ts-reply-status"' );
+            $this->assertNotFalse( $at, $design );
+            $this->assertStringContainsString( 'if first_set( $reply_as_customer, false() )|not', $this->openConditions( $src, $at ), $design );
+            $this->assertMatchesRegularExpression( '/\{if first_set\( \$reply_as_customer, false\(\) \)\}.*?id="ts-reply-as-customer".*?\|i18n\( \$tsI \)/s', $src, $design );
+        }
+    }
+
     /** The conditions of the {if} blocks still open at a position of the template. */
     private function openConditions( $src, $pos )
     {

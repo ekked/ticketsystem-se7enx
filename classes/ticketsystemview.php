@@ -58,8 +58,10 @@ class ticketsystemView
      * rules gives what the view always offered.
      *
      * @param string $statusChosen the status a canned reply asked for ("" for none)
-     * @return array staff_choices, reply_choices (arrays of id and label), staff_default, may_set_status, may_resolve,
-     *               may_reopen, field_rights (field => editable, required, readonly or hidden)
+     * @return array staff_choices, reply_choices (arrays of id and label), reply_as_customer (a staff member who is the
+     *               ticket's customer: their reply is the customer's and sets no status), reply_as_customer_status (the label
+     *               of the status that reply gives), staff_default, may_set_status,
+     *               may_resolve, may_reopen, field_rights (field => editable, required, readonly or hidden)
      */
     public static function ruleVariables( ticketsystemService $service, ticketsystemTicket $t, $statusChosen )
     {
@@ -96,6 +98,10 @@ class ticketsystemView
             } );
             $reply = $isStaff && $governed !== null ? array_map( $label, self::inSetOrder( $set, $replyStatuses ) ) : array();
         }
+        // a staff member who is the ticket's customer replies as the customer: the reply sets no chosen status
+        $replyAsCustomer = $isStaff && $service->repliesAsCustomer( $t );
+        if ( $replyAsCustomer )
+            $reply = array();
         $replyIds = array_column( $reply, 'id' );
         $statusChosen = (string)$statusChosen;
         $rights = $service->fieldRights( $t );
@@ -105,6 +111,8 @@ class ticketsystemView
         return array(
             'staff_choices' => $choices,
             'reply_choices' => $reply,
+            'reply_as_customer' => $replyAsCustomer,
+            'reply_as_customer_status' => $replyAsCustomer ? $set->label( $set->role( 'CustomerReply' ) ) : '',
             'staff_default' => $statusChosen !== '' && in_array( $statusChosen, $replyIds, true ) ? $statusChosen : $set->role( 'StaffReply' ),
             'may_set_status' => $maySet,
             // the set's own conditions stay (a table only narrows them): solving needs an open ticket, reopening a solved one

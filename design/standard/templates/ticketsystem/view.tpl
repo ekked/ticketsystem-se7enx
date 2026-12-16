@@ -112,12 +112,17 @@
         </div>
         {/if}
         {if $is_staff}
+        {if first_set( $reply_as_customer, false() )}
+        <p class="ktl-muted ktl-small ts-muted ts-small" id="ts-reply-as-customer">{"You are the customer of this ticket, so your reply is the customer's post: the ticket goes to %status for the other staff members."|i18n( $tsI,, hash( '%status', $reply_as_customer_status|i18n( $tsI ) ) )|wash}</p>
+        {/if}
+        {if first_set( $reply_as_customer, false() )|not}
         <div class="ktl-field ts-field">
             <label for="ts-reply-status">{'Status after this reply'|i18n( $tsI )}</label>
             <select class="ktl-input ts-input" id="ts-reply-status" name="TicketStatus">
             {foreach $reply_choices as $c}<option value="{$c.id|wash}"{if $c.id|eq( $staff_default )} selected="selected"{/if}>{$c.label|i18n( $tsI )|wash}</option>{/foreach}
             </select>
         </div>
+        {/if}
         {/if}
         <p class="ktl-actions ts-actions"><button type="submit" class="ktl-btn is-primary ts-btn is-primary" name="TicketReply" value="1" id="ts-send">{'Send the reply'|i18n( $tsI )}</button></p>
     </form>

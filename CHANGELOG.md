@@ -5,6 +5,11 @@
 - Fixed: "Save as view" keeps the custom field filters of the desk list (`cf_<identifier>`): the form opens with
   them set, a range of a number or date field as from and to. Before, only the status and the other built-in filters
   came along. Test: `tests/ticketsystemSavedQueryTest.php`.
+- Fixed: A staff member who is the ticket's customer (opened it for themselves or belongs to its account) no longer
+  gets the status select under the reply form. Their reply is the customer's post and gives the ticket the set's
+  `CustomerReply` status, so a chosen status was silently ignored; the form now says so instead
+  (`reply_as_customer`, `ticketsystemService::repliesAsCustomer()`). Setting a status with the status control is
+  unchanged. Tests: `tests/database/ticketsystemRulesViewVariablesTest.php`, `tests/ticketsystemRulesTemplateTest.php`.
 
 ## 1.3.4 (2026-12-05)
 
