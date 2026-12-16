@@ -27,6 +27,10 @@
   mail is claimed in `ticketsystem_mailin` before it is posted and given back when its handling breaks off, so the
   next run (or, for the pipe, the mail server: exit 75) reads it again instead of it being lost.
   Test: `tests/ticketsystemMailInLockTest.php`.
+- Fixed: Two replies at the same time (a mail and a staff reply) keep both counts. A reply locks the ticket's row and
+  reads `post_count` and `attachment_count` again inside its transaction (`SELECT ... FOR UPDATE`; SQLite holds the
+  database for the transaction, MongoDB has no row locks) instead of writing back the count it read before; before,
+  both posts became the same "(#5)". Test: `tests/ticketsystemCounterLockTest.php`.
 
 ## 1.3.4 (2026-12-05)
 

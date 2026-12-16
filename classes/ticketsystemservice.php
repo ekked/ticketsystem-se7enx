@@ -611,9 +611,10 @@ class ticketsystemService
         if ( !$ticketObject )
             return self::fail( 'This ticket cannot be found.' );
         $uid = $this->access->userId();
-        $count = (int)$t->attribute( 'post_count' ) + 1;
         $db = eZDB::instance();
         $db->begin();
+        self::lockCounters( $t );
+        $count = (int)$t->attribute( 'post_count' ) + 1;
         $post = self::publishNew( array(
             'parent_node_id' => (int)$t->attribute( 'node_id' ), 'class_identifier' => $this->settings->postClass(),
             'creator_id' => $uid,
@@ -647,8 +648,11 @@ class ticketsystemService
         if ( $files )
         {
             $stored = ( new ticketsystemFiles( $this->settings ) )->store( $t, $files, (int)$post->attribute( 'id' ), 0, $uid );
+            $db->begin();
+            self::lockCounters( $t );
             $t->setAttribute( 'attachment_count', (int)$t->attribute( 'attachment_count' ) + count( $stored ) );
             $t->store();
+            $db->commit();
         }
         if ( $next !== $before )
             self::event( $t, $uid, 'status', $before, $next );
@@ -662,6 +666,35 @@ class ticketsystemService
         $mail = $this->mailer->sendPost( $t, $post, $uid, false, $staff );
         return array( 'ok' => true, 'message' => implode( ' ', array_merge( array( 'Your reply was added. A copy is on its way to your e-mail.' ), $notes ) ), 'errors' => array(),
                       'post' => $post, 'mail' => $mail );
+    }
+
+    /**
+     * The query that locks a ticket's row and reads its counters again inside a transaction (pure): FOR UPDATE where
+     * the database has row locks, none on SQLite (a write transaction holds the whole database), '' on MongoDB.
+     */
+    public static function counterLockSql( $ticketId, $databaseName )
+    {
+        $name = strtolower( (string)$databaseName );
+        if ( strpos( $name, 'mongo' ) === 0 )
+            return '';
+        return 'SELECT post_count, attachment_count, note_count FROM ticketsystem_ticket WHERE id = ' . (int)$ticketId
+             . ( $name === 'sqlite' ? '' : ' FOR UPDATE' );
+    }
+
+    /**
+     * Locks the ticket's row for the open transaction and takes its counters from the database, so two posts at the
+     * same time count each other instead of both writing the count they read before.
+     */
+    protected static function lockCounters( ticketsystemTicket $t )
+    {
+        $db = eZDB::instance();
+        $sql = self::counterLockSql( (int)$t->attribute( 'id' ), $db->databaseName() );
+        if ( $sql === '' )
+            return;
+        $rows = $db->arrayQuery( $sql );
+        if ( is_array( $rows ) && $rows )
+            foreach ( array( 'post_count', 'attachment_count', 'note_count' ) as $k )
+                $t->setAttribute( $k, (int)$rows[0][$k] );
     }
 
     /** Whether the signed-in user belongs to the ticket's account (a staff member who opened it for themselves). */
