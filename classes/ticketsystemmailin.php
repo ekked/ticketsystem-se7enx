@@ -37,6 +37,12 @@ class ticketsystemMailIn
     const EXIT_BOUNCE = 77;
     const EXIT_TEMPFAIL = 75;
 
+    /**
+     * Seconds after which a claim still "working" counts as left behind: the run that took it was stopped (killed,
+     * timed out) before it could finish it or give it back, so the next run takes the mail over.
+     */
+    const STALE_CLAIM_SECONDS = 3600;
+
     /** @var ticketsystemSettings */
     protected $settings;
     /** @var string 'pipe' (a bounce is possible) or 'poll' */
@@ -124,6 +130,16 @@ class ticketsystemMailIn
             }
         }
         return false;
+    }
+
+    /**
+     * Whether a mail-in row is a claim left behind by a stopped run (pure): still "working" and older than
+     * STALE_CLAIM_SECONDS. A row with a result is never stale: that mail was handled.
+     */
+    public static function isStaleClaim( array $row, $now )
+    {
+        return isset( $row['result'] ) && (string)$row['result'] === 'working'
+            && isset( $row['created'] ) && (int)$row['created'] < (int)$now - self::STALE_CLAIM_SECONDS;
     }
 
     /**

@@ -25,12 +25,22 @@ class ticketsystemMailInLog extends ticketsystemRow
     /**
      * Takes a mail before it is posted: false when it was handled or is being handled already, else a row with the
      * result "working" (the unique message key keeps a second one out). finish() records the result, release() gives
-     * the mail back when its handling broke off, so the next run reads it again.
+     * the mail back when its handling broke off, so the next run reads it again. A claim left "working" by a run that
+     * was stopped without a chance to give it back is taken over after ticketsystemMailIn::STALE_CLAIM_SECONDS, so the
+     * mail is not reported as a duplicate for ever.
      */
-    public static function claim( $messageKey )
+    public static function claim( $messageKey, $now = null )
     {
-        if ( self::seen( $messageKey ) )
-            return false;
+        $now = $now === null ? time() : (int)$now;
+        $rows = self::fetchBy( array( 'message_key' => (string)$messageKey ), null, 0, 1 );
+        if ( $rows )
+        {
+            if ( !ticketsystemMailIn::isStaleClaim( $rows[0]->values(), $now ) )
+                return false;
+            $rows[0]->setAttribute( 'created', $now );
+            $rows[0]->store();
+            return true;
+        }
         self::add( $messageKey, 0, 0, 'working' );
         return true;
     }

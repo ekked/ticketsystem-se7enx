@@ -79,4 +79,16 @@ class ticketsystemMailInLockTest extends TestCase
         $this->assertStringContainsString( 'public static function release(', $log );
         $this->assertStringContainsString( 'public static function finish(', $log );
     }
+
+    public function testAClaimLeftBehindByAStoppedRunIsTakenOver()
+    {
+        $now = 1800000000;
+        $age = ticketsystemMailIn::STALE_CLAIM_SECONDS;
+        $this->assertFalse( ticketsystemMailIn::isStaleClaim( array( 'result' => 'working', 'created' => $now - 60 ), $now ), 'a run still at work keeps its mail' );
+        $this->assertTrue( ticketsystemMailIn::isStaleClaim( array( 'result' => 'working', 'created' => $now - $age - 1 ), $now ), 'a stopped run gives its mail up' );
+        $this->assertFalse( ticketsystemMailIn::isStaleClaim( array( 'result' => 'posted', 'created' => $now - 10 * $age ), $now ), 'a handled mail is never read again' );
+        $this->assertFalse( ticketsystemMailIn::isStaleClaim( array( 'result' => 'working' ), $now ) );
+        $log = file_get_contents( __DIR__ . '/../classes/ticketsystemmailinlog.php' );
+        $this->assertStringContainsString( 'ticketsystemMailIn::isStaleClaim(', $log, 'claim() takes a stale claim over' );
+    }
 }

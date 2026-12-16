@@ -62,7 +62,9 @@
 - Fixed: Mail-in posts a mail once. The poll takes a lock (`var/<site>/ticketsystem/mailin.lock`): a run that starts
   while the last one still reads the mailbox does nothing (`busy`) instead of posting the same unread mails again. A
   mail is claimed in `ticketsystem_mailin` before it is posted and given back when its handling breaks off, so the
-  next run (or, for the pipe, the mail server: exit 75) reads it again instead of it being lost.
+  next run (or, for the pipe, the mail server: exit 75) reads it again instead of it being lost. A claim of a run
+  that was stopped without giving it back (killed, timed out) is taken over by the next run after an hour
+  (`ticketsystemMailIn::STALE_CLAIM_SECONDS`), so the mail is not reported as a duplicate for ever.
   Test: `tests/ticketsystemMailInLockTest.php`.
 - Fixed: Two replies at the same time (a mail and a staff reply) keep both counts. A reply locks the ticket's row and
   reads `post_count` and `attachment_count` again inside its transaction (`SELECT ... FOR UPDATE`; SQLite holds the
