@@ -1,6 +1,10 @@
 # Changelog
 
-## Unreleased
+## 1.3.5 (2026-12-16)
+
+Behaviour changes: `[MailInSettings] RequireToken` is `enabled` by default now (sites that rely on the ticket number
+in the subject set it to `disabled` and fill `TrustedAuthServIds[]`); `[WatchSettings] CCOwnDomain` is on; a site
+with the Bootstrap 5 design and `Chrome=auto` shows the new frame `bootstrap5`.
 
 - Added: A third frame for the customer views and the staff views of a site, `bootstrap5`: on a siteaccess with the
   Bootstrap 5 design (`SiteDesign` or `AdditionalSiteDesignList` in `[ChromeSettings] Bootstrap5Designs[]`, default
