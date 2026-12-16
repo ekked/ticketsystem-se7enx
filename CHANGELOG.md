@@ -16,6 +16,11 @@
 - Fixed: A saved view and the customer list no longer say "The field filter matched more tickets than can be listed"
   when nothing was cut: both `list.tpl` used a bare `false` (a string, so always set) as the fallback of
   `first_set()`, and only the desk branch passed `truncated`. Test: `tests/ticketsystemAdmin4TemplatesTest.php`.
+- Fixed: `ticketsystem/queries` is in `[RoleSettings] PolicyOmitList[]` like the other views that check their policy
+  themselves. The view names no `functions`, so the kernel asked for `ticketsystem/*` first: only administrators
+  could open the saved views page, a staff member with `ticketsystem/query` got "Access denied" and could not save a
+  view. Sites that override `PolicyOmitList[]` add the line there too. Test: `tests/ticketsystemPolicyOmitListTest.php`
+  (every view has `functions` or an omit entry, and every omitted view checks its policy itself).
 
 ## 1.3.4 (2026-12-05)
 
